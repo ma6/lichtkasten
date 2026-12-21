@@ -122,6 +122,14 @@ access it. If you declined, Lichtkasten says so and opens **System Settings
 Lichtkasten reads JPEG, PNG, HEIC, TIFF, GIF, WebP and BMP, the RAW formats
 macOS knows, and MOV and MP4 videos.
 
+### Browse the photos
+
+The photos and videos of a folder appear as a grid of thumbnails, sorted by
+name (IMG_2 before IMG_10). The slider above the grid makes them larger or
+smaller; Lichtkasten remembers the size. Click a photo to select it, or move
+with the arrow keys, Page Up, Page Down, Home and End. Videos have a small
+play sign.
+
 If you may not write to a folder (a locked memory card, a read-only network
 share), you can still look at the photos in it. Lichtkasten tells you that
 it cannot save stars or tags there.
@@ -134,6 +142,10 @@ it cannot save stars or tags there.
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
+- Thumbnails are kept in `~/Library/Caches/com.martin-gude.lichtkasten`, never
+  next to your photos. You can delete that folder at any time; Lichtkasten
+  makes the thumbnails again when it needs them. Your photos are only read,
+  never changed.
 
 ## Good to know
 

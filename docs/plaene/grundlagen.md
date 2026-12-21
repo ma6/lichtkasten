@@ -129,7 +129,8 @@ Umfang und Tiefe ist Apple Fotos, nicht Lightroom. Für die Tickets heißt das:
     ist, wird abgebrochen.
   - Es arbeiten so viele Worker wie Kerne.
   - Cache in `~/Library/Caches/com.martin-gude.lichtkasten/thumbs/`,
-    Schlüssel aus Pfad-Hash, Größe und mtime, zwei Größenstufen.
+    Schlüssel aus Pfad-Hash, Größe und mtime, zwei Größenstufen
+    (entschieden in #6: 320 und 640 px an der langen Kante).
 - **Index als SQLite** (`rusqlite` mit `bundled`), ebenfalls im Cache.
   - Inhalt: Pfad, Größe, mtime, Aufnahmedatum, Maße, Sterne, Tags, Alben.
   - Wofür: Sortieren nach Datum, Suche und Alben, ohne 50.000 Dateien zu

@@ -259,6 +259,34 @@ mod tests {
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "nothing written next to the photo");
     }
 
+    /// Throughput of one worker: 100 photos of 1600×1067 px without an
+    /// embedded preview, the slow case. Run with --release --nocapture.
+    #[test]
+    #[ignore]
+    fn makes_100_thumbnails_quickly() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.bmp");
+        fs::write(&source, bmp(1600, 1067)).unwrap();
+        let photo = dir.path().join("photo.jpg");
+        let ok = Command::new("/usr/bin/sips")
+            .args(["-s", "format", "jpeg"])
+            .arg(&source)
+            .arg("--out")
+            .arg(&photo)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok);
+        let started = std::time::Instant::now();
+        for _ in 0..100 {
+            MacBackend.thumbnail(&photo, Kind::Image, 320).unwrap();
+        }
+        let each = started.elapsed() / 100;
+        println!("ein Vorschaubild in {} ms (ein Worker)", each.as_millis());
+        assert!(each < Duration::from_millis(100));
+    }
+
     /// A real video: LK_TEST_VIDEO=/path/to/clip.mov cargo test video -- --ignored
     #[test]
     #[ignore]

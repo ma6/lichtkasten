@@ -50,6 +50,16 @@ nicht bei jedem `cargo test`):
 ```sh
 cd src-tauri && cargo test --release -- --ignored scans_50000_photos_quickly --nocapture
 cd src-tauri && cargo test --release -- --ignored counts_50000_photos_quickly --nocapture
+cd src-tauri && cargo test --release -- --ignored makes_100_thumbnails_quickly --nocapture
+```
+
+Erstes Vorschaubild im Raster (Ziel unter 0,5 s): Der Debug-Build schreibt
+„erstes Vorschaubild nach … ms“ ins Terminal. Ordner mit 50.000 Fotos als
+APFS-Klone, die keinen Platz kosten:
+
+```sh
+mkdir /tmp/gross && for i in $(seq -w 1 50000); do cp -c foto.jpg /tmp/gross/IMG_$i.jpg; done
+scripts/dev.sh -- -- /tmp/gross
 ```
 
 Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
@@ -72,6 +82,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   routes/+layout.svelte  lädt Styles, Einstellungen, Theme, Sprache, Menüsprache
   routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy), Startbildschirm, geöffneter Ordner
   lib/folder/            geöffneter Ordner (folder) und Ordnerbaum (tree): Zustand, Einlesen, Tastatur
+  lib/grid/              Geometrie des Rasters: Spalten, sichtbare Zeilen, Scrollziel, Tasten
   routes/settings/       Einstellungsfenster (eigenes natives Fenster)
   routes/about/          „Über Lichtkasten“: Icon, Version, Links, Lizenz, Drittlizenzen
   lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
@@ -83,13 +94,14 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
   lib/styles/            tokens.css, base.css, settings.css, platform/<os>.css
-  lib/components/        Svelte-Komponenten (FolderTree: Ordnerbaum in der Seitenleiste)
+  lib/components/        Svelte-Komponenten (FolderTree: Ordnerbaum, PhotoGrid: Raster mit Vorschaubildern)
 static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeichnen
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt (mit „Ordner öffnen …“, „Zuletzt geöffnet“)
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
+  src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -141,6 +153,25 @@ für alle sichtbaren Ordner in einem Aufruf (nur Namen und Eintragstyp, kein
 `stat`). Versteckte Ordner, Pakete (`is_listed_folder`) und Verknüpfungen
 auf Ordner zeigt der Baum nicht. Die Logik für Anzeige und Tasten
 (`visibleNodes`, `keyAction`) ist rein und getestet.
+
+**Vorschaubilder und Raster:** `PhotoGrid` rendert nur die sichtbaren Zeilen
+plus zwei (`lib/grid/layout.ts`). Jede Zelle lädt
+`lk-thumb://localhost/<Pfad>?s=320|640&m=<mtime>` (`convertFileSrc`); die
+Größenstufe folgt aus Zellgröße × `devicePixelRatio`, `m` sorgt für eine neue
+URL, wenn sich das Foto ändert. In Rust (`src/thumbs/`) beantwortet das
+Schema einen Treffer im Cache sofort, sonst kommt der Auftrag in die
+Warteschlange (`queue.rs`): Worker je Kern (2 bis 8), zuerst was das Raster
+per `thumbs_visible` als sichtbar meldet, sonst der neueste Auftrag.
+Weggescrollte Aufträge bekommen eine Sichtliste später 410; das Raster
+schickt die Liste beim Scrollen höchstens alle 100 ms und 400 ms nach dem
+Stillstand noch einmal. Erzeugt werden die Bilder hinter `ImageBackend`
+(`macos.rs`): ImageIO mit eingebetteter Vorschau, wenn sie scharf genug ist,
+und EXIF-Drehung; Videos über AVFoundation um Sekunde 1. Der Cache liegt unter
+`~/Library/Caches/<identifier>/thumbs/`, Dateiname aus FNV-1a über Pfad,
+Stufe, mtime und Größe, geschrieben per Umbenennen. Löschen ist jederzeit
+gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb:`.
+Ein schneller Ordner erscheint erst sortiert und vollständig, ein langsamer
+nach 300 ms mit dem, was schon gelesen ist.
 
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
@@ -254,3 +285,8 @@ suchen“ in den Einstellungen schickt bei einem Fund `update://found`,
 vorn und installiert mit derselben Nachfrage) und schließt die
 Einstellungen. Schlüssel, `latest.json` und Release: siehe
 [build.md](build.md#updates).
+
+**Größe der Vorschaubilder:** `thumbSize` (Zellkante in CSS-Pixeln, 80 bis
+320, Standard 160). Kein Eintrag im Einstellungsfenster: Der Regler über dem
+Raster ist ihr einziger Ort. Beim Ziehen ändert sich nur der Zustand,
+gespeichert wird beim Loslassen.
