@@ -83,6 +83,11 @@ screen, and pick any folder: on your Mac, an external disk, a memory card or
 a network drive. Lichtkasten shows the photos and videos in it right where
 they are. Nothing is imported, copied or moved.
 
+The sidebar shows the folder's subfolders as a folder tree. Click a folder,
+or move with ↑ and ↓, to see its photos; → and ← expand and collapse it.
+Next to each folder is the number of photos and videos in it. Hidden
+folders, app packages and libraries such as a Photos library are left out.
+
 Folders you opened recently are under **File → Open Recent** and on the
 start screen. **Clear Menu** empties the list; the folders themselves stay
 untouched.

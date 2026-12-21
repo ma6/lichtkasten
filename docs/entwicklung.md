@@ -49,6 +49,7 @@ nicht bei jedem `cargo test`):
 
 ```sh
 cd src-tauri && cargo test --release -- --ignored scans_50000_photos_quickly --nocapture
+cd src-tauri && cargo test --release -- --ignored counts_50000_photos_quickly --nocapture
 ```
 
 Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
@@ -70,7 +71,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   app.html               lädt theme-init.js vor dem ersten Zeichnen
   routes/+layout.svelte  lädt Styles, Einstellungen, Theme, Sprache, Menüsprache
   routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy), Startbildschirm, geöffneter Ordner
-  lib/folder/            geöffneter Ordner: Einlesen über Channel, Sortierung
+  lib/folder/            geöffneter Ordner (folder) und Ordnerbaum (tree): Zustand, Einlesen, Tastatur
   routes/settings/       Einstellungsfenster (eigenes natives Fenster)
   routes/about/          „Über Lichtkasten“: Icon, Version, Links, Lizenz, Drittlizenzen
   lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
@@ -82,12 +83,12 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   lib/theme.ts           hell/dunkel nach dem System oder nach Wahl
   lib/platform.ts        Plattform-Erkennung und Verhaltensunterschiede
   lib/styles/            tokens.css, base.css, settings.css, platform/<os>.css
-  lib/components/        Svelte-Komponenten
+  lib/components/        Svelte-Komponenten (FolderTree: Ordnerbaum in der Seitenleiste)
 static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeichnen
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
   src/menu.rs            natives Menü, übersetzt (mit „Ordner öffnen …“, „Zuletzt geöffnet“)
-  src/folder.rs          Ordner einlesen, Schreibrecht prüfen (öffnet nie eine Datei)
+  src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
@@ -116,6 +117,15 @@ ist es geschlossen, entsteht es neu. Die Oberfläche holt den Pfad mit
 `take_pending_open` ab (auch gleich nach dem Laden, damit nichts verloren
 geht) und liest den Ordner mit `scan_folder`: Rust schickt `started`,
 Pakete zu 500 Einträgen, `finished` oder `failed` über einen `Channel`.
+
+**Ordnerbaum:** Der von außen geöffnete Ordner wird Wurzel (`openRoot` in
+`tree.svelte.ts`); ein Klick im Baum ruft nur `openFolder` und ändert weder
+Wurzel noch „Zuletzt geöffnet“. Unterordner liest `list_subfolders` erst
+beim Aufklappen; Zahlen und ob es Unterordner gibt, liefert `folder_stats`
+für alle sichtbaren Ordner in einem Aufruf (nur Namen und Eintragstyp, kein
+`stat`). Versteckte Ordner, Pakete (`is_listed_folder`) und Verknüpfungen
+auf Ordner zeigt der Baum nicht. Die Logik für Anzeige und Tasten
+(`visibleNodes`, `keyAction`) ist rein und getestet.
 
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
