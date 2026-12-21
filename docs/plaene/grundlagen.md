@@ -227,9 +227,20 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
    Neustart. Gespeichert wird nur die Liste der Pfade im Store; das ist kein
    Bilddatum und bricht das Grundprinzip nicht. Verschobene oder gelöschte
    Bilder erscheinen als „nicht gefunden“ (#18).
-2. **Kartenquelle (#29):** Kacheln von OpenStreetMap senden ungefähre Orte an
-   einen Server. Die README verspricht bisher, dass Lichtkasten außer GitHub
-   keinen Server fragt. Die Alternative ist MapKit nativ, das ist aufwendiger.
+2. ~~**Kartenquelle (#29)**~~ – entschieden: [OpenFreeMap](https://openfreemap.org)
+   (kostenlos, ohne Registrierung und API-Schlüssel, Daten von
+   OpenStreetMap), angezeigt mit MapLibre GL JS (BSD-3-Clause).
+   - Nicht `tile.openstreetmap.org`: Dessen Nutzungsregeln verlangen für
+     verbreitete Apps eine vorherige Genehmigung und erlauben Sperren ohne
+     Vorwarnung.
+   - Datenschutz: Kacheln werden erst geladen, wenn du die Karte öffnest, nie
+     im Hintergrund. Der Server sieht IP-Adresse und Kartenausschnitt, nicht
+     die Fotos oder ihre Koordinaten. Beim ersten Öffnen sagt ein Satz, was
+     gesendet wird; die README nennt den Dienst unter „Privacy“.
+   - Kein Verlass auf Verfügbarkeit: Die Adresse des Kartenstils steht an
+     einer Stelle, damit sie sich wechseln lässt (auch zu einer eigenen
+     Instanz). Ist der Dienst nicht erreichbar, zeigt die Karte das in Worten
+     und die Fotos bleiben als Liste nach Orten erreichbar.
 3. **Sidecar-Name bestätigen:** `bild.jpg.xmp` (eindeutig) statt `bild.xmp`
    (Lightroom). Empfehlung: `bild.jpg.xmp` schreiben, beide lesen. Muss vor
    #12 feststehen.
