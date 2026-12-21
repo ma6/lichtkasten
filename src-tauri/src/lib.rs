@@ -14,6 +14,9 @@ struct AppState {
     menu_lang: Mutex<menu::Lang>,
     /// A folder waiting for the main window to pick it up (open_folder).
     pending_open: Mutex<Option<PendingOpen>>,
+    /// Paths that macOS handed over while the app was still starting
+    /// (Opened can come before setup has run); `None` once setup is done.
+    early_open: Mutex<Option<Vec<PathBuf>>>,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -115,6 +118,9 @@ pub(crate) fn refresh_menu(app: &AppHandle) {
 /// hands it to the main window, creating the window if it was closed.
 /// Nothing is copied: the path is all that moves.
 pub(crate) fn open_folder(app: &AppHandle, path: PathBuf, select: Option<String>) {
+    // Finder and the dock send folders with a trailing slash; drop it so
+    // the recent list does not hold the same folder twice.
+    let path: PathBuf = path.components().collect();
     let path = path.to_string_lossy().into_owned();
     recent::add(app, &path);
     refresh_menu(app);
@@ -264,23 +270,28 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .setup(|app| {
+        // Managed before setup: Opened may arrive first when Finder or the
+        // lichtkasten command launches the app.
+        .manage(AppState {
             // The menu, like the UI, follows the system language; the main
             // window rebuilds it when the user picks another one.
-            app.manage(AppState {
-                menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
-                pending_open: Mutex::new(None),
-            });
+            menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
+            pending_open: Mutex::new(None),
+            early_open: Mutex::new(Some(Vec::new())),
+        })
+        .setup(|app| {
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             // Paths on the command line (mostly the dev build; the
             // lichtkasten command and Finder use Opened below).
-            let args: Vec<PathBuf> = std::env::args_os()
+            let mut paths: Vec<PathBuf> = std::env::args_os()
                 .skip(1)
                 .filter(|a| !a.to_string_lossy().starts_with('-'))
                 .filter_map(|a| std::path::absolute(a).ok())
                 .collect();
-            open_paths_from_outside(app.handle(), &args);
+            let early = app.state::<AppState>().early_open.lock().expect("early open lock").take();
+            paths.extend(early.unwrap_or_default());
+            open_paths_from_outside(app.handle(), &paths);
             Ok(())
         })
         .on_menu_event(|app, event| {
@@ -339,6 +350,11 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = event {
                 let paths: Vec<PathBuf> = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                // Still starting: setup opens them once the window exists.
+                if let Some(early) = app.state::<AppState>().early_open.lock().expect("early open lock").as_mut() {
+                    early.extend(paths);
+                    return;
+                }
                 open_paths_from_outside(app, &paths);
             }
             #[cfg(not(target_os = "macos"))]
