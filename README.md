@@ -130,6 +130,12 @@ smaller; Lichtkasten remembers the size. Click a photo to select it, or move
 with the arrow keys, Page Up, Page Down, Home and End. Videos have a small
 play sign.
 
+To get rid of a photo, select it and choose **File → Move to Trash** (⌘⌫).
+It goes to the Trash together with its sidecar file, never straight into
+oblivion; **Edit → Undo** (⌘Z) or **Undo** in the notice brings it back.
+Network drives without a Trash keep their photos: delete them in the Finder
+if you really want them gone.
+
 If you may not write to a folder (a locked memory card, a read-only network
 share), you can still look at the photos in it. Lichtkasten tells you that
 it cannot save stars or tags there.

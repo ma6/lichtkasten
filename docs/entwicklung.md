@@ -51,6 +51,7 @@ nicht bei jedem `cargo test`):
 cd src-tauri && cargo test --release -- --ignored scans_50000_photos_quickly --nocapture
 cd src-tauri && cargo test --release -- --ignored counts_50000_photos_quickly --nocapture
 cd src-tauri && cargo test --release -- --ignored makes_100_thumbnails_quickly --nocapture
+cd src-tauri && cargo test -- --ignored real_trash_round_trip   # echter Papierkorb, legt zurück
 ```
 
 Erstes Vorschaubild im Raster (Ziel unter 0,5 s): Der Debug-Build schreibt
@@ -173,6 +174,18 @@ Stufe, mtime und Größe, geschrieben per Umbenennen. Löschen ist jederzeit
 gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb:`.
 Ein schneller Ordner erscheint erst sortiert und vollständig, ein langsamer
 nach 300 ms mit dem, was schon gelesen ist.
+
+**Papierkorb:** „In den Papierkorb legen“ (⌘⌫, Menü „Datei“) schickt
+`menu://trash` ans Hauptfenster; `trashSelected` ruft `trash_photo`
+(`src/trash.rs`). Das geht nur über `NSFileManager trashItemAtURL`, nie
+endgültig; ohne Papierkorb (manche Netzlaufwerke) gibt es `noTrash`. Das
+Sidecar `name.xmp` wandert mit, `stem.xmp` nur, wenn kein anderes Foto den
+Stamm teilt (`own_sidecars`). Jeder Befehl ist ein Schritt auf einem
+Rückgängig-Stapel im Speicher (50 Schritte). „Widerrufen“ ist ein eigener
+Menüeintrag (`menu://undo` ans Fenster vorn): In einem Textfeld macht er
+`execCommand("undo")`, sonst `undo_trash`, das erst alles prüft und dann
+per `rename` zurücklegt, nie überschreibt. Den Menüeintrag schaltet das
+Hauptfenster mit `set_photo_menu` an und aus, ohne das Menü neu zu bauen.
 
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,

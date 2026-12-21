@@ -212,7 +212,9 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
 - #24 Als Kopie speichern
 - #25 Exportieren in wählbarer Größe und Qualität
 - #26 Diashow im Vollbild
-- #27 Umbenennen, Verschieben und in den Papierkorb legen
+- #27 Umbenennen und Verschieben
+- #36 Fotos in den Papierkorb legen (aus #27 abgespalten)
+- #37 Mehrere Fotos im Raster auswählen
 
 ### prio-c
 
