@@ -43,7 +43,11 @@
     "macOS": {
       "minimumSystemVersion": "13.0",
       "signingIdentity": "-",
-      "entitlements": "Entitlements.plist"
+      "entitlements": "Entitlements.plist",
+      "files": {
+        "Resources/de.lproj/InfoPlist.strings": "InfoPlist/de.lproj/InfoPlist.strings",
+        "Resources/en.lproj/InfoPlist.strings": "InfoPlist/en.lproj/InfoPlist.strings"
+      }
     },
     "resources": {
       "../LICENSE": "LICENSE",

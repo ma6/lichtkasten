@@ -1,0 +1,6 @@
+/* Texts macOS shows when Lichtkasten first opens a protected folder (TCC). Keep in step with Info.plist. */
+"NSDesktopFolderUsageDescription" = "Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf deinem Schreibtisch anzeigen.";
+"NSDocumentsFolderUsageDescription" = "Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder in deinem Ordner Dokumente anzeigen.";
+"NSDownloadsFolderUsageDescription" = "Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder in deinem Ordner Downloads anzeigen.";
+"NSRemovableVolumesUsageDescription" = "Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Speicherkarten und externen Platten anzeigen.";
+"NSNetworkVolumesUsageDescription" = "Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Netzlaufwerken anzeigen.";

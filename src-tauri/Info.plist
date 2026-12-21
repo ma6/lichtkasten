@@ -9,5 +9,17 @@
     <string>de</string>
     <string>en</string>
   </array>
+  <!-- macOS asks once per protected area (TCC). German is the development
+       region; InfoPlist/<lang>.lproj/InfoPlist.strings translates. -->
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf deinem Schreibtisch anzeigen.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder in deinem Ordner Dokumente anzeigen.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder in deinem Ordner Downloads anzeigen.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Speicherkarten und externen Platten anzeigen.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Netzlaufwerken anzeigen.</string>
 </dict>
 </plist>
