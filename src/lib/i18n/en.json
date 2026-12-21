@@ -25,6 +25,7 @@
     "videos_one": "1 video",
     "readOnly": "This folder is read-only. You can view the photos but not add stars or tags or move photos to the Trash.",
     "listLabel": "Photos and videos in “{name}”",
+    "chosen": "{n} of {total} selected",
     "empty": "There are no photos or videos in this folder.",
     "emptyWithFolders": "There are no photos or videos in this folder, but {n} subfolders. Choose one in the folder tree.",
     "emptyWithFolders_one": "There are no photos or videos in this folder, but one subfolder. Choose it in the folder tree.",
@@ -70,6 +71,8 @@
     "done": "“{name}” is in the Trash.",
     "undo": "Undo",
     "restored": "“{name}” is back.",
+    "doneMany": "{n} photos are in the Trash.",
+    "restoredMany": "{n} photos are back.",
     "error": {
       "notFound": "The photo is no longer there. Perhaps it was moved or deleted in the Finder.",
       "readOnly": "This folder is read-only. Lichtkasten can’t move anything from it to the Trash.",

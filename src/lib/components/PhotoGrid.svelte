@@ -13,20 +13,23 @@
   import { t } from "$lib/i18n/index.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
   import { cachedSize, gridLayout, moveSelection, scrollTopFor, visibleRows } from "$lib/grid/layout";
+  import { EMPTY, click, moveTo, type Selection } from "$lib/grid/selection";
 
   interface Props {
     /** Folder path the entries are in. */
     path: string;
     entries: Entry[];
-    /** Name of the selected photo, or null. */
-    selected: string | null;
+    /** The selected photos and the current one (grid/selection.ts). */
+    selection: Selection;
     /** Cell edge in CSS pixels, from the slider. */
     cell: number;
     label: string;
-    onselect: (name: string) => void;
+    onselect: (selection: Selection) => void;
   }
 
-  let { path, entries, selected, cell, label, onselect }: Props = $props();
+  let { path, entries, selection, cell, label, onselect }: Props = $props();
+  const selected = $derived(selection.selected);
+  const names = $derived(entries.map((e) => e.name));
 
   /** Same as --space-6 and --space-1 in tokens.css; the layout needs numbers. */
   const PADDING = 32;
@@ -127,12 +130,17 @@
     clearTimeout(settled);
   });
 
-  /** One listener for all cells: they come and go while scrolling. */
+  /** One listener for all cells: they come and go while scrolling. A
+   * click beside the photos clears the selection, as in the Finder. */
   function onclick(event: MouseEvent) {
     const cell = (event.target as Element).closest<HTMLElement>("[data-name]");
-    if (!cell?.dataset.name) return;
-    onselect(cell.dataset.name);
     scroller?.focus({ preventScroll: true });
+    if (!cell?.dataset.name) {
+      if (!event.metaKey && !event.shiftKey) onselect(EMPTY);
+      return;
+    }
+    const index = names.indexOf(cell.dataset.name);
+    onselect(click(selection, names, index, { toggle: event.metaKey, extend: event.shiftKey }));
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -141,7 +149,7 @@
     const next = moveSelection(selectedIndex, event.key, layout.cols, entries.length, pageRows);
     if (next === null) return;
     event.preventDefault();
-    onselect(entries[next].name);
+    onselect(moveTo(selection, names, next, event.shiftKey));
   }
 </script>
 
@@ -152,6 +160,7 @@
   aria-label={label}
   aria-rowcount={layout.rows}
   aria-colcount={layout.cols}
+  aria-multiselectable="true"
   aria-activedescendant={selectedIndex >= 0 ? `photo-${selectedIndex}` : undefined}
   bind:this={scroller}
   bind:clientWidth={outerWidth}
@@ -173,9 +182,9 @@
         {#each cellsOf(row) as entry, col (entry.name)}
           <div
             id="photo-{row * layout.cols + col}"
-            class={["cell", { selected: entry.name === selected }]}
+            class={["cell", { selected: selection.chosen.has(entry.name), current: entry.name === selected }]}
             role="gridcell"
-            aria-selected={entry.name === selected}
+            aria-selected={selection.chosen.has(entry.name)}
             aria-label={failed.has(entry.name) ? t("grid.unreadable", { name: entry.name }) : entry.name}
             title={entry.name}
             tabindex="-1"
@@ -261,6 +270,13 @@
     border-radius: inherit;
     box-shadow: inset 0 0 0 var(--focus-width) var(--accent);
     pointer-events: none;
+  }
+
+  /* The current photo, when the grid has the keyboard focus: a focus ring
+     outside the cell, so it shows among several selected ones. */
+  .grid:focus-visible .cell.current {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
   }
 
   .cell.selected img {

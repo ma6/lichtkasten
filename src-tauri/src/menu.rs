@@ -26,6 +26,8 @@ pub const CLEAR_RECENT_ID: &str = "clear-recent";
 pub const TRASH_ID: &str = "trash";
 /// Our own Undo, so ⌘Z can also take a move to the Trash back.
 pub const UNDO_ID: &str = "undo";
+/// Our own Select All: all photos in the grid, text in a text field (#37).
+pub const SELECT_ALL_ID: &str = "select-all";
 
 /// Supported UI languages. Anything else falls back to English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +163,7 @@ pub fn build<R: Runtime>(
     // Not the predefined item: that goes to the WebView's text editing
     // only. The frontend undoes text in a field and photo moves elsewhere.
     let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
+    let select_all = MenuItem::with_id(app, SELECT_ALL_ID, l.select_all, true, Some("CmdOrCtrl+A"))?;
 
     let edit = Submenu::with_items(
         app,
@@ -173,7 +176,7 @@ pub fn build<R: Runtime>(
             &PredefinedMenuItem::cut(app, Some(l.cut))?,
             &PredefinedMenuItem::copy(app, Some(l.copy))?,
             &PredefinedMenuItem::paste(app, Some(l.paste))?,
-            &PredefinedMenuItem::select_all(app, Some(l.select_all))?,
+            &select_all,
         ],
     )?;
 

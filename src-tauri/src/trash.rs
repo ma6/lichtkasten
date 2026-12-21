@@ -31,11 +31,14 @@ pub enum TrashError {
     Other,
 }
 
-/// One command's moves: the photo first, then its sidecars.
+/// One photo's moves: the photo first, then its sidecars.
 #[derive(Debug, Clone)]
-struct Step {
+struct PhotoMoves {
     moves: Vec<(PathBuf, PathBuf)>,
 }
+
+/// One command: every photo it moved (several with a multiple selection, #37).
+type Step = Vec<PhotoMoves>;
 
 #[derive(Default)]
 pub struct TrashState {
@@ -46,7 +49,7 @@ pub struct TrashState {
 #[serde(rename_all = "camelCase")]
 pub struct Restored {
     folder: String,
-    entry: Entry,
+    entries: Vec<Entry>,
 }
 
 /// The sidecars that belong to `name` alone: `name.xmp` always, `stem.xmp`
@@ -76,7 +79,7 @@ fn trash_with(
     dir: &Path,
     name: &str,
     mover: impl Fn(&Path) -> Result<PathBuf, TrashError>,
-) -> Result<Step, TrashError> {
+) -> Result<PhotoMoves, TrashError> {
     let photo = dir.join(name);
     if !photo.is_file() {
         return Err(TrashError::NotFound);
@@ -93,26 +96,31 @@ fn trash_with(
             moves.push((path, to));
         }
     }
-    Ok(Step { moves })
+    Ok(PhotoMoves { moves })
 }
 
-/// Puts a step back. Checks everything first, so it either all comes back
-/// or nothing moves: never overwrites, never half a photo with no sidecar.
-fn restore(step: &Step) -> Result<(), TrashError> {
-    let (_, photo_in_trash) = step.moves.first().ok_or(TrashError::NothingToUndo)?;
-    if !photo_in_trash.exists() {
+/// Puts a step back and returns the photos that came back. Photos taken out
+/// of the Trash meanwhile are skipped. Checks everything first, so it either
+/// all comes back or nothing moves: never overwrites, never half a photo.
+fn restore(step: &[PhotoMoves]) -> Result<Vec<PathBuf>, TrashError> {
+    if step.is_empty() {
+        return Err(TrashError::NothingToUndo);
+    }
+    let present: Vec<&PhotoMoves> =
+        step.iter().filter(|photo| photo.moves.first().is_some_and(|(_, trashed)| trashed.exists())).collect();
+    if present.is_empty() {
         return Err(TrashError::GoneFromTrash);
     }
-    if step.moves.iter().any(|(original, _)| original.exists()) {
+    if present.iter().flat_map(|photo| &photo.moves).any(|(original, _)| original.exists()) {
         return Err(TrashError::Occupied);
     }
-    for (original, trashed) in &step.moves {
+    for (original, trashed) in present.iter().flat_map(|photo| &photo.moves) {
         // A sidecar taken out of the Trash meanwhile is simply missing.
         if trashed.exists() {
             fs::rename(trashed, original).map_err(|_| TrashError::Other)?;
         }
     }
-    Ok(())
+    Ok(present.iter().map(|photo| photo.moves[0].0.clone()).collect())
 }
 
 #[cfg(target_os = "macos")]
@@ -145,17 +153,38 @@ fn move_to_trash(_: &Path) -> Result<PathBuf, TrashError> {
     Err(TrashError::NoTrash)
 }
 
-/// Moves one photo of `folder` to the Trash.
+/// Moves photos of `folder` to the Trash, as one step for ⌘Z. Returns the
+/// names that moved; fails only if none did (the reason of the first).
 #[tauri::command]
-pub async fn trash_photo(app: AppHandle, folder: String, name: String) -> Result<(), TrashError> {
+pub async fn trash_photos(app: AppHandle, folder: String, names: Vec<String>) -> Result<Vec<String>, TrashError> {
     crate::blocking(move || {
-        let step = trash_with(Path::new(&folder), &name, move_to_trash)?;
+        let dir = Path::new(&folder);
+        let mut step = Step::new();
+        let mut moved = Vec::new();
+        let mut first_error = None;
+        for name in names {
+            match trash_with(dir, &name, move_to_trash) {
+                Ok(photo) => {
+                    step.push(photo);
+                    moved.push(name);
+                }
+                // A read-only folder or a disk without a Trash fails for
+                // every photo alike: no need to try the rest.
+                Err(error @ (TrashError::ReadOnly | TrashError::NoTrash)) if moved.is_empty() => return Err(error),
+                Err(error) => {
+                    first_error.get_or_insert(error);
+                }
+            }
+        }
+        if moved.is_empty() {
+            return Err(first_error.unwrap_or(TrashError::NotFound));
+        }
         let state = app.state::<TrashState>();
         let mut undo = state.undo.lock().expect("undo lock");
         undo.push(step);
         let excess = undo.len().saturating_sub(UNDO_STEPS);
         undo.drain(..excess);
-        Ok(())
+        Ok(moved)
     })
     .await
 }
@@ -167,11 +196,11 @@ pub async fn undo_trash(app: AppHandle) -> Result<Restored, TrashError> {
         let state = app.state::<TrashState>();
         let step = state.undo.lock().expect("undo lock").pop().ok_or(TrashError::NothingToUndo)?;
         match restore(&step) {
-            Ok(()) => {
-                let photo = &step.moves[0].0;
-                let entry = folder::entry_at(photo).ok_or(TrashError::Other)?;
-                let folder = photo.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-                Ok(Restored { folder, entry })
+            Ok(photos) => {
+                let folder =
+                    photos[0].parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                let entries = photos.iter().filter_map(|photo| folder::entry_at(photo)).collect();
+                Ok(Restored { folder, entries })
             }
             // The name may be free again later: keep the step.
             Err(TrashError::Occupied) => {
@@ -233,11 +262,11 @@ mod tests {
     #[test]
     fn moves_photo_and_sidecar_and_puts_them_back() {
         let (_root, photos, trash) = setup();
-        let step = trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap();
-        assert_eq!(step.moves.len(), 2);
+        let step = vec![trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap()];
+        assert_eq!(step[0].moves.len(), 2);
         assert!(!photos.join("a.jpg").exists() && !photos.join("a.jpg.xmp").exists());
         assert!(photos.join("b.jpg").exists());
-        restore(&step).unwrap();
+        assert_eq!(restore(&step).unwrap(), [photos.join("a.jpg")]);
         assert_eq!(fs::read(photos.join("a.jpg")).unwrap(), b"a.jpg");
         assert!(photos.join("a.jpg.xmp").exists());
     }
@@ -245,7 +274,7 @@ mod tests {
     #[test]
     fn never_overwrites_when_putting_back() {
         let (_root, photos, trash) = setup();
-        let step = trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap();
+        let step = vec![trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap()];
         fs::write(photos.join("a.jpg"), b"new").unwrap();
         assert_eq!(restore(&step), Err(TrashError::Occupied));
         assert_eq!(fs::read(photos.join("a.jpg")).unwrap(), b"new");
@@ -255,7 +284,7 @@ mod tests {
     #[test]
     fn says_so_when_the_trash_was_emptied() {
         let (_root, photos, trash) = setup();
-        let step = trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap();
+        let step = vec![trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap()];
         fs::remove_file(trash.join("a.jpg")).unwrap();
         assert_eq!(restore(&step), Err(TrashError::GoneFromTrash));
         assert!(!photos.join("a.jpg.xmp").exists(), "nothing comes back half");
@@ -265,7 +294,32 @@ mod tests {
     fn refuses_missing_photos() {
         let (_root, photos, trash) = setup();
         assert_eq!(trash_with(&photos, "gone.jpg", fake_trash(&trash)).unwrap_err(), TrashError::NotFound);
-        assert_eq!(restore(&Step { moves: vec![] }), Err(TrashError::NothingToUndo));
+        assert_eq!(restore(&[]), Err(TrashError::NothingToUndo));
+    }
+
+    #[test]
+    fn several_photos_come_back_together_and_skip_the_ones_gone() {
+        let (_root, photos, trash) = setup();
+        let step = vec![
+            trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap(),
+            trash_with(&photos, "b.jpg", fake_trash(&trash)).unwrap(),
+        ];
+        fs::remove_file(trash.join("b.jpg")).unwrap();
+        assert_eq!(restore(&step).unwrap(), [photos.join("a.jpg")]);
+        assert!(photos.join("a.jpg.xmp").exists());
+        assert!(!photos.join("b.jpg").exists());
+    }
+
+    #[test]
+    fn several_photos_never_come_back_half() {
+        let (_root, photos, trash) = setup();
+        let step = vec![
+            trash_with(&photos, "a.jpg", fake_trash(&trash)).unwrap(),
+            trash_with(&photos, "b.jpg", fake_trash(&trash)).unwrap(),
+        ];
+        fs::write(photos.join("b.jpg"), b"new").unwrap();
+        assert_eq!(restore(&step), Err(TrashError::Occupied));
+        assert!(!photos.join("a.jpg").exists(), "a stays in the Trash too");
     }
 
     /// Uses the real Trash: cargo test real_trash -- --ignored
@@ -275,8 +329,8 @@ mod tests {
     fn real_trash_round_trip() {
         let dir = tempfile::tempdir_in(std::env::var("HOME").unwrap()).unwrap();
         fs::write(dir.path().join("lichtkasten-test.jpg"), b"x").unwrap();
-        let step = trash_with(dir.path(), "lichtkasten-test.jpg", move_to_trash).unwrap();
-        assert!(step.moves[0].1.to_string_lossy().contains(".Trash"));
+        let step = vec![trash_with(dir.path(), "lichtkasten-test.jpg", move_to_trash).unwrap()];
+        assert!(step[0].moves[0].1.to_string_lossy().contains(".Trash"));
         restore(&step).unwrap();
         assert!(dir.path().join("lichtkasten-test.jpg").exists());
     }

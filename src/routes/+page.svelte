@@ -17,6 +17,8 @@
     closeFolder,
     folder,
     openFolder,
+    selection,
+    setSelection,
     trashSelected,
     undoTrash,
     type RecentFolder,
@@ -27,6 +29,7 @@
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import { CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
+  import { all } from "$lib/grid/selection";
 
   let recent = $state<RecentFolder[]>([]);
   /** Something is being dragged over the window. */
@@ -109,9 +112,15 @@
     trashNoticeTimer = setTimeout(() => (trashNotice = null), 8000);
   }
 
-  function afterTrash(result: TrashResult, done: string) {
+  /** `kind` is "done" (moved to the Trash) or "restored". */
+  function afterTrash(result: TrashResult, kind: "done" | "restored") {
     if (result.ok) {
-      showTrashNotice(t(done, { name: result.name }), done === "trash.done");
+      const n = result.names.length;
+      const text =
+        n === 1
+          ? t(`trash.${kind}`, { name: result.names[0] })
+          : t(`trash.${kind}Many`, { count: n, n: formatNumber(n, i18n.locale) });
+      showTrashNotice(text, kind === "done");
       refreshStats(folder.path);
     } else {
       showTrashNotice(t(`trash.error.${result.error}`), false);
@@ -120,22 +129,49 @@
 
   async function moveToTrash() {
     const result = await trashSelected();
-    if (result) afterTrash(result, "trash.done");
+    if (result) afterTrash(result, "done");
   }
 
   async function undo() {
-    afterTrash(await undoTrash(), "trash.restored");
+    afterTrash(await undoTrash(), "restored");
+  }
+
+  /** Whether a text field has the focus: then ⌘Z and ⌘A are about its text. */
+  function editingText(): boolean {
+    const active = document.activeElement;
+    return (
+      (active instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(active.type)) ||
+      active instanceof HTMLTextAreaElement ||
+      (active instanceof HTMLElement && active.isContentEditable)
+    );
   }
 
   /** ⌘Z: text in a field first, as everywhere on the Mac; else the last move to the Trash. */
   function onUndo() {
-    const active = document.activeElement;
-    const editing =
-      (active instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(active.type)) ||
-      active instanceof HTMLTextAreaElement ||
-      (active instanceof HTMLElement && active.isContentEditable);
-    if (editing) document.execCommand("undo");
+    if (editingText()) document.execCommand("undo");
     else void undo();
+  }
+
+  /** ⌘A: text in a field, else all photos of the folder. */
+  function onSelectAll() {
+    if (editingText()) document.execCommand("selectAll");
+    else if (folder.status === "done") setSelection(all(selection(), folder.entries.map((e) => e.name)));
+  }
+
+  // With several photos selected, say how many, once the clicking settles.
+  let chosenTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const n = folder.chosen.size;
+    clearTimeout(chosenTimer);
+    if (n > 1) chosenTimer = setTimeout(() => announce(chosenText()), 400);
+  });
+
+  function chosenText(): string {
+    const total = folder.entries.length;
+    return t("folder.chosen", {
+      n: formatNumber(folder.chosen.size, i18n.locale),
+      total: formatNumber(total, i18n.locale),
+    });
   }
 
   // "Move to Trash" in the menu only when there is something to move.
@@ -186,6 +222,7 @@
       listen("recent://changed", () => void loadRecent()),
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
+      listen("menu://select-all", onSelectAll),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -285,7 +322,7 @@
           {#if folder.status === "loading"}
             <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
           {:else}
-            <p class="text-secondary">{summary()}</p>
+            <p class="text-secondary">{folder.chosen.size > 1 ? `${summary()} · ${chosenText()}` : summary()}</p>
           {/if}
           <input
             class="size"
@@ -320,10 +357,10 @@
         <PhotoGrid
           path={folder.path}
           entries={folder.entries}
-          selected={folder.selected}
+          selection={selection()}
           cell={settings.thumbSize}
           label={t("folder.listLabel", { name: folder.name })}
-          onselect={(name) => (folder.selected = name)}
+          onselect={setSelection}
         />
       {/if}
     {/if}

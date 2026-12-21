@@ -5,7 +5,8 @@
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import { folder, folderName, openFolder, sortByName, type FailReason } from "./folder.svelte";
+import { folderName, openFolder, setSelection, sortByName, type FailReason } from "./folder.svelte";
+import { only } from "$lib/grid/selection";
 
 export interface Subfolder {
   name: string;
@@ -129,7 +130,7 @@ export function openRoot(path: string, select: string | null = null): Promise<vo
   rootState.root = path;
   void expand(path);
   const loading = openFolder(path);
-  folder.selected = select;
+  setSelection(only(select));
   return loading;
 }
 

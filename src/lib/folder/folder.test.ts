@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderName, insertEntry, removeEntry, sortByName, type Entry } from "./folder.svelte";
+import { folderName, insertEntry, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({ name, kind: "image", size: 1, modified: null, hasSidecar: false });
 
@@ -13,14 +13,6 @@ describe("folder", () => {
     expect(folderName("/Users/søren/Bilder/Urlaub 2024")).toBe("Urlaub 2024");
     expect(folderName("/Volumes/Karte/")).toBe("Karte");
     expect(folderName("/")).toBe("/");
-  });
-
-  it("removes a photo and picks the next one, or the one before at the end", () => {
-    const list = ["a.jpg", "b.jpg", "c.jpg"].map(entry);
-    expect(removeEntry(list, "b.jpg")).toEqual({ entries: [list[0], list[2]], next: "c.jpg" });
-    expect(removeEntry(list, "c.jpg").next).toBe("b.jpg");
-    expect(removeEntry([list[0]], "a.jpg")).toEqual({ entries: [], next: null });
-    expect(removeEntry(list, "x.jpg")).toEqual({ entries: list, next: null });
   });
 
   it("puts a photo back in its place by name", () => {

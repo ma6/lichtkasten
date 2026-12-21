@@ -2,6 +2,7 @@
 // the photos in batches over a Channel; nothing is copied or imported.
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import { afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 
 export type Kind = "image" | "raw" | "video";
 
@@ -61,9 +62,23 @@ export const folder = $state({
   videos: 0,
   folders: 0,
   reason: null as FailReason | null,
-  /** A photo to point at, when a single photo was opened from outside. */
+  /** The current photo (keyboard focus, single view), see grid/selection.ts. */
   selected: null as string | null,
+  /** All selected photos (#37); contains `selected`. Replaced, never mutated. */
+  chosen: new Set<string>() as ReadonlySet<string>,
+  /** Where a ⇧ range starts. */
+  anchor: null as string | null,
 });
+
+export function selection(): Selection {
+  return { selected: folder.selected, chosen: folder.chosen, anchor: folder.anchor };
+}
+
+export function setSelection(next: Selection): void {
+  folder.selected = next.selected;
+  folder.chosen = next.chosen;
+  folder.anchor = next.anchor;
+}
 
 /** Counts calls, so events of a scan that was overtaken are dropped. */
 let generation = 0;
@@ -81,6 +96,8 @@ export function openFolder(path: string): Promise<void> {
     folders: 0,
     reason: null,
     selected: null,
+    chosen: new Set<string>(),
+    anchor: null,
   });
   if (!isTauri()) return Promise.resolve();
 
@@ -151,14 +168,6 @@ function trashError(error: unknown): TrashError {
   return TRASH_ERRORS.includes(error as TrashError) ? (error as TrashError) : "other";
 }
 
-/** The list without `name`, and the photo to select next: the one after it, else the one before. */
-export function removeEntry(entries: Entry[], name: string): { entries: Entry[]; next: string | null } {
-  const index = entries.findIndex((e) => e.name === name);
-  if (index < 0) return { entries, next: null };
-  const rest = entries.slice(0, index).concat(entries.slice(index + 1));
-  return { entries: rest, next: rest[Math.min(index, rest.length - 1)]?.name ?? null };
-}
-
 /** The list with `entry` in its place by name (replacing one of the same name). */
 export function insertEntry(entries: Entry[], entry: Entry): Entry[] {
   const rest = entries.filter((e) => e.name !== entry.name);
@@ -171,41 +180,47 @@ function count(kind: Kind, delta: number) {
   else folder.images += delta;
 }
 
-export type TrashResult = { ok: true; name: string } | { ok: false; error: TrashError };
+export type TrashResult = { ok: true; names: string[] } | { ok: false; error: TrashError };
 
-/** Moves the selected photo to the Trash (#36); then the next one is selected. */
+/** Moves the selected photos to the Trash (#36, #37); then the next one is selected. */
 export async function trashSelected(): Promise<TrashResult | null> {
-  const name = folder.selected;
   const path = folder.path;
-  if (name === null || folder.status !== "done") return null;
+  const before = folder.entries.map((e) => e.name);
+  const names = chosenInOrder(selection(), before);
+  if (names.length === 0 && folder.selected !== null) names.push(folder.selected);
+  if (names.length === 0 || folder.status !== "done") return null;
+  let moved: string[];
   try {
-    await invoke("trash_photo", { folder: path, name });
+    moved = await invoke("trash_photos", { folder: path, names });
   } catch (error) {
     return { ok: false, error: trashError(error) };
   }
   if (folder.path === path) {
-    const gone = folder.entries.find((e) => e.name === name);
-    const { entries, next } = removeEntry(folder.entries, name);
-    folder.entries = entries;
-    if (gone) count(gone.kind, -1);
-    if (folder.selected === name) folder.selected = next;
+    const gone = new Set(moved);
+    for (const entry of folder.entries) if (gone.has(entry.name)) count(entry.kind, -1);
+    folder.entries = folder.entries.filter((e) => !gone.has(e.name));
+    setSelection(afterRemoval(selection(), before, folder.entries.map((e) => e.name)));
   }
-  return { ok: true, name };
+  return { ok: true, names: moved };
 }
 
-/** Takes the newest move to the Trash back; selects the photo if its folder is open. */
+/** Takes the newest move to the Trash back; selects the photos if their folder is open. */
 export async function undoTrash(): Promise<TrashResult> {
-  let restored: { folder: string; entry: Entry };
+  let restored: { folder: string; entries: Entry[] };
   try {
     restored = await invoke("undo_trash");
   } catch (error) {
     return { ok: false, error: trashError(error) };
   }
-  if (restored.folder === folder.path && folder.status === "done") {
-    const known = folder.entries.some((e) => e.name === restored.entry.name);
-    folder.entries = insertEntry(folder.entries, restored.entry);
-    if (!known) count(restored.entry.kind, 1);
-    folder.selected = restored.entry.name;
+  const names = restored.entries.map((e) => e.name);
+  if (restored.folder === folder.path && folder.status === "done" && names.length > 0) {
+    let entries = folder.entries;
+    for (const entry of restored.entries) {
+      if (!entries.some((e) => e.name === entry.name)) count(entry.kind, 1);
+      entries = insertEntry(entries, entry);
+    }
+    folder.entries = entries;
+    setSelection({ selected: names[0], chosen: new Set(names), anchor: names[0] });
   }
-  return { ok: true, name: restored.entry.name };
+  return { ok: true, names };
 }

@@ -25,6 +25,7 @@
     "videos_one": "1 Video",
     "readOnly": "Dieser Ordner ist schreibgeschützt. Du kannst die Bilder ansehen, aber keine Sterne oder Tags setzen und keine Fotos in den Papierkorb legen.",
     "listLabel": "Fotos und Videos in „{name}“",
+    "chosen": "{n} von {total} ausgewählt",
     "empty": "In diesem Ordner sind keine Bilder oder Videos.",
     "emptyWithFolders": "In diesem Ordner sind keine Bilder oder Videos, aber {n} Unterordner. Wähl einen im Ordnerbaum aus.",
     "emptyWithFolders_one": "In diesem Ordner sind keine Bilder oder Videos, aber ein Unterordner. Wähl ihn im Ordnerbaum aus.",
@@ -70,6 +71,8 @@
     "done": "„{name}“ liegt im Papierkorb.",
     "undo": "Widerrufen",
     "restored": "„{name}“ ist zurück.",
+    "doneMany": "{n} Fotos liegen im Papierkorb.",
+    "restoredMany": "{n} Fotos sind zurück.",
     "error": {
       "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
       "readOnly": "Dieser Ordner ist schreibgeschützt. Lichtkasten kann daraus nichts in den Papierkorb legen.",

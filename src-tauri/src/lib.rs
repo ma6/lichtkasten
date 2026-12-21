@@ -354,13 +354,14 @@ pub fn run() {
                 let _ = app.emit_to("main", "recent://changed", ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
-            } else if id == menu::UNDO_ID {
+            } else if id == menu::UNDO_ID || id == menu::SELECT_ALL_ID {
                 // To the window in front: it knows whether a text field has
-                // the focus (text undo) or not (the main window undoes a
-                // move to the Trash).
+                // the focus (text) or not (the main window undoes a move to
+                // the Trash or selects all photos).
+                let event = if id == menu::UNDO_ID { "menu://undo" } else { "menu://select-all" };
                 let windows = app.webview_windows();
                 if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
-                    let _ = window.emit_to(window.label(), "menu://undo", ());
+                    let _ = window.emit_to(window.label(), event, ());
                 }
             } else if event.id() == menu::SETTINGS_ID {
                 // The frontend owns the translated window title; ask it to
@@ -395,7 +396,7 @@ pub fn run() {
             folder::folder_stats,
             thumbs::thumbs_visible,
             set_photo_menu,
-            trash::trash_photo,
+            trash::trash_photos,
             trash::undo_trash,
             recent::recent_folders,
             recent::remove_recent_folder,
