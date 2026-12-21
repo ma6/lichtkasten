@@ -280,7 +280,12 @@ pub fn run() {
             pending_open: Mutex::new(None),
             early_open: Mutex::new(Some(Vec::new())),
         })
+        .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
+            thumbs::handle(ctx.app_handle(), request, responder)
+        })
         .setup(|app| {
+            // Before the window: its first thumbnails ask for this.
+            app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             // Paths on the command line (mostly the dev build; the
@@ -339,6 +344,7 @@ pub fn run() {
             folder::scan_folder,
             folder::list_subfolders,
             folder::folder_stats,
+            thumbs::thumbs_visible,
             recent::recent_folders,
             recent::remove_recent_folder,
             recent::clear_recent_folders

@@ -113,6 +113,7 @@ pub enum ScanEvent {
 /// Reads `path` and streams what it finds. Runs on the blocking pool.
 #[tauri::command]
 pub async fn scan_folder(path: String, on_event: Channel<ScanEvent>) {
+    crate::thumbs::scan_started();
     crate::blocking(move || {
         scan(Path::new(&path), |event| {
             // The window may have closed meanwhile; nothing to tell then.

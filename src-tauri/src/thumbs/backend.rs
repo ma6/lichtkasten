@@ -11,6 +11,7 @@ pub enum ThumbError {
     /// The file is there but cannot be decoded (damaged, unknown format).
     Unreadable,
     /// This platform has no backend yet.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Unsupported,
 }
 
