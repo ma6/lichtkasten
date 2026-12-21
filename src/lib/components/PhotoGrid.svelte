@@ -234,23 +234,36 @@
     cursor: default;
   }
 
+  /* Absolute, so a tall photo never takes its own height and spills out
+     of the cell. */
   .cell img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    box-sizing: border-box;
     object-fit: contain;
   }
 
+  /* The selection must stand out at a glance, after a click as after a
+     key, in light and dark: a ring in the accent colour, the photo set
+     back a little inside it. */
   .cell.selected {
-    box-shadow: inset 0 0 0 var(--focus-width) var(--selection);
     background: var(--selection);
   }
 
-  .grid:focus-visible .cell.selected {
-    box-shadow: inset 0 0 0 var(--focus-width) var(--focus-ring);
+  /* The ring is its own layer above the photo, so nothing covers it. */
+  .cell.selected::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 var(--focus-width) var(--accent);
+    pointer-events: none;
   }
 
   .cell.selected img {
-    padding: var(--focus-width);
+    padding: calc(var(--focus-width) + var(--space-1));
   }
 
   .unreadable {
