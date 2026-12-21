@@ -241,8 +241,8 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
      einer Stelle, damit sie sich wechseln lässt (auch zu einer eigenen
      Instanz). Ist der Dienst nicht erreichbar, zeigt die Karte das in Worten
      und die Fotos bleiben als Liste nach Orten erreichbar.
-3. **Sidecar-Name bestätigen:** `bild.jpg.xmp` (eindeutig) statt `bild.xmp`
-   (Lightroom). Empfehlung: `bild.jpg.xmp` schreiben, beide lesen. Muss vor
-   #12 feststehen.
+3. ~~**Sidecar-Name**~~ – entschieden: Lichtkasten schreibt `bild.jpg.xmp`
+   (eindeutig) und liest zusätzlich `bild.xmp` (Lightroom, Capture One), in
+   die es nie schreibt (#12).
 4. ~~**Vorlage**~~ – erledigt: „Ablage“ → „Datei“ ist auch in
    `ma6/tauri-mac-template` korrigiert (ma6/tauri-mac-template#1).
