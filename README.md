@@ -76,8 +76,28 @@ runs straight from the `.dmg`, drag it to Applications first.
 
 ## Getting started
 
-<!-- How to use the app, one section per task. Use the English terms from
-     docs/sprache.md and en.json exactly as they appear in the app. -->
+### Open a folder
+
+Choose **File → Open Folder…** (⌘O) or click **Open Folder…** on the start
+screen, and pick any folder: on your Mac, an external disk, a memory card or
+a network drive. Lichtkasten shows the photos and videos in it right where
+they are. Nothing is imported, copied or moved.
+
+Folders you opened recently are under **File → Open Recent** and on the
+start screen. **Clear Menu** empties the list; the folders themselves stay
+untouched.
+
+The first time you open a folder on your desktop, in Documents or Downloads,
+on an external disk or on a network drive, macOS asks whether Lichtkasten may
+access it. If you declined, Lichtkasten says so and opens **System Settings
+→ Privacy & Security → Files and Folders**, where you can allow it.
+
+Lichtkasten reads JPEG, PNG, HEIC, TIFF, GIF, WebP and BMP, the RAW formats
+macOS knows, and MOV and MP4 videos.
+
+If you may not write to a folder (a locked memory card, a read-only network
+share), you can still look at the photos in it. Lichtkasten tells you that
+it cannot save stars or tags there.
 
 ## Privacy
 

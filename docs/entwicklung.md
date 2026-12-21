@@ -44,6 +44,13 @@ cargo clippy --all-targets  # Rust-Lints (in src-tauri)
 scripts/check-licenses.sh   # alle Abhängigkeiten MIT-kompatibel?
 ```
 
+Messung für große Ordner (50.000 leere Dateien, Ziel unter 0,5 s; läuft
+nicht bei jedem `cargo test`):
+
+```sh
+cd src-tauri && cargo test --release -- --ignored scans_50000_photos_quickly --nocapture
+```
+
 Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
 keine Ausrufezeichen, keine Großbuchstaben als Gestaltung, Auslassungspunkte
 nach [sprache.md](sprache.md).
@@ -62,7 +69,8 @@ Englisch, Tastatur (Tab, Fokusring), VoiceOver für neue Statusmeldungen.
 src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   app.html               lädt theme-init.js vor dem ersten Zeichnen
   routes/+layout.svelte  lädt Styles, Einstellungen, Theme, Sprache, Menüsprache
-  routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy) und Inhalt
+  routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy), Startbildschirm, geöffneter Ordner
+  lib/folder/            geöffneter Ordner: Einlesen über Channel, Sortierung
   routes/settings/       Einstellungsfenster (eigenes natives Fenster)
   routes/about/          „Über Lichtkasten“: Icon, Version, Links, Lizenz, Drittlizenzen
   lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
@@ -78,7 +86,10 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
 static/theme-init.js     setzt Theme, Plattform und Sprache vor dem ersten Zeichnen
 src-tauri/               Rust-Kern
   src/lib.rs             Fenster, Plugins, Befehle
-  src/menu.rs            natives Menü, übersetzt
+  src/menu.rs            natives Menü, übersetzt (mit „Ordner öffnen …“, „Zuletzt geöffnet“)
+  src/folder.rs          Ordner einlesen, Schreibrecht prüfen (öffnet nie eine Datei)
+  src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
+  Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
   Entitlements.plist     Hardened Runtime, Ausnahmen
@@ -96,6 +107,31 @@ gibt die Oberfläche mit. Kommt der Befehl aus dem nativen Menü, schickt Rust
 `menu://open-settings` bzw. `menu://open-about` ans Hauptfenster, das dann
 mit Titel öffnet. Neue Fenster brauchen ihr Label in
 `capabilities/default.json`.
+
+**Ordner öffnen:** Jeder Weg (Menü ⌘O, Button, „Zuletzt geöffnet“, später
+Drag-and-drop und „Öffnen mit“) endet in `open_folder` in `lib.rs`. Die
+Funktion trägt den Pfad in „Zuletzt geöffnet“ ein, baut das Menü neu, legt
+den Pfad in `pending_open` und schickt `folder://pending` ans Hauptfenster;
+ist es geschlossen, entsteht es neu. Die Oberfläche holt den Pfad mit
+`take_pending_open` ab (auch gleich nach dem Laden, damit nichts verloren
+geht) und liest den Ordner mit `scan_folder`: Rust schickt `started`,
+Pakete zu 500 Einträgen, `finished` oder `failed` über einen `Channel`.
+
+**Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
+einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
+Wechseldatenträger, Netzlaufwerke); die Texte stehen in `Info.plist`
+(Deutsch, Entwicklungsregion) und `InfoPlist/<lang>.lproj`. Eine
+Ablehnung kommt als EPERM an und wird zu `deniedByMacos` mit einem Button zu
+den Systemeinstellungen. Die Freigaben hängen an der Signatur: Der Dev-Build
+und ad hoc signierte Builds fragen nach jedem Neubau neu, Releases mit dem
+Zertifikat „Apple Development“ nicht.
+
+Geprüft (#3, ad hoc signierter Bundle-Build): Ein Ordner, der über den
+Öffnen-Dialog gewählt wird, gilt als Zustimmung. macOS fragt dann nicht
+nach, auch nicht für Schreibtisch, Dokumente oder ein eingehängtes Image.
+Rückfragen sind nur zu erwarten, wenn Lichtkasten ohne Dialog auf einen
+geschützten Ort zugreift, etwa über „Zuletzt geöffnet“ nach einem Neustart
+oder beim Überwachen (#11); das wird dort geprüft.
 
 **Befehle und Hauptthread:**
 - Ein `#[tauri::command]` ohne `async` läuft auf dem Hauptthread, und solange
