@@ -143,7 +143,13 @@ nie zwei Lichtkasten und keine Single-Instance-Bibliothek. Startet die App
 durch ein `Opened`, kommt das Ereignis vor `setup`: `AppState` wird deshalb
 am Builder registriert, und `early_open` sammelt die Pfade, bis `setup` sie
 öffnet. Finder schickt Ordner mit `/` am Ende; `open_folder` entfernt es.
-Bei Ordnern zeigt der Finder kein „Öffnen mit“ (dafür #35). Zum Testen im
+Bei Ordnern zeigt der Finder kein „Öffnen mit“; dafür bietet Lichtkasten
+den Dienst „In Lichtkasten öffnen“ (`NSServices` in `Info.plist`, nur
+`public.folder`, übersetzt in `InfoPlist/<lang>.lproj/ServicesMenu.strings`).
+`services.rs` meldet in `setup` einen Provider mit `openFolder:userData:error:`
+an; die Pfade gehen wie `Opened` durch `receive_paths`, also auch beim
+Kaltstart über `early_open`. Testen ohne Finder: Bundle mit `lsregister -f`
+registrieren, `pbs -update`, dann `NSPerformService("In Lichtkasten öffnen", …)`. Zum Testen im
 Dev-Build: `scripts/dev.sh -- <pfad>`.
 
 **Ordnerbaum:** Der von außen geöffnete Ordner wird Wurzel (`openRoot` in

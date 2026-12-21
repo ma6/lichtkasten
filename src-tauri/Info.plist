@@ -63,5 +63,28 @@
       </array>
     </dict>
   </array>
+  <!-- "In Lichtkasten öffnen" in the Finder's context menu for folders (#35):
+       the Finder offers no "Open With" for folders. Photos and videos have
+       "Open With" already, so only folders. An empty NSRequiredContext shows
+       the service without enabling it in System Settings first.
+       ServicesMenu.strings translates the title. -->
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>In Lichtkasten öffnen</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>openFolder</string>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.folder</string>
+      </array>
+      <key>NSRequiredContext</key>
+      <dict/>
+    </dict>
+  </array>
 </dict>
 </plist>

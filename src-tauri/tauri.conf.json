@@ -47,6 +47,8 @@
       "files": {
         "Resources/de.lproj/InfoPlist.strings": "InfoPlist/de.lproj/InfoPlist.strings",
         "Resources/en.lproj/InfoPlist.strings": "InfoPlist/en.lproj/InfoPlist.strings",
+        "Resources/de.lproj/ServicesMenu.strings": "InfoPlist/de.lproj/ServicesMenu.strings",
+        "Resources/en.lproj/ServicesMenu.strings": "InfoPlist/en.lproj/ServicesMenu.strings",
         "Resources/bin/lichtkasten": "bin/lichtkasten"
       }
     },

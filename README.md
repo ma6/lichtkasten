@@ -86,6 +86,9 @@ they are. Nothing is imported, copied or moved.
 You can also open a folder, photo or video from the Finder: right-click it
 and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten
 window or its icon in the Dock. A single photo opens its folder with the photo highlighted.
+The Finder has no **Open With** for folders; right-click a folder and choose
+**Quick Actions → Open in Lichtkasten** (or **Services → Open in
+Lichtkasten**, depending on your macOS version) instead.
 Lichtkasten never makes itself the default app for photos or folders.
 
 **From the terminal:**

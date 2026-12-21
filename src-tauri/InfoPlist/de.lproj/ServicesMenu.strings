@@ -1,0 +1,2 @@
+/* Title of the service in the Finder's context menu for folders (Info.plist, NSServices). */
+"In Lichtkasten öffnen" = "In Lichtkasten öffnen";

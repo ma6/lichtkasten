@@ -1,6 +1,8 @@
 mod folder;
 mod menu;
 mod recent;
+#[cfg(target_os = "macos")]
+mod services;
 mod thumbs;
 mod trash;
 
@@ -162,6 +164,17 @@ pub(crate) fn open_folder(app: &AppHandle, path: PathBuf, select: Option<String>
     }
 }
 
+/// Paths handed over by macOS (Finder, dock, `open`, the Finder service).
+/// While the app is still starting they wait for setup, which opens them
+/// once the window exists.
+pub(crate) fn receive_paths(app: &AppHandle, paths: Vec<PathBuf>) {
+    if let Some(early) = app.state::<AppState>().early_open.lock().expect("early open lock").as_mut() {
+        early.extend(paths);
+        return;
+    }
+    open_paths_from_outside(app, &paths);
+}
+
 /// Opens what came from outside (Finder, dock, drop, command line).
 /// Returns false if none of it is a folder, photo or video.
 fn open_paths_from_outside(app: &AppHandle, paths: &[PathBuf]) -> bool {
@@ -310,6 +323,8 @@ pub fn run() {
         .setup(|app| {
             // Before the window: its first thumbnails ask for this.
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
+            #[cfg(target_os = "macos")]
+            services::register(app.handle());
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             // Paths on the command line (mostly the dev build; the
@@ -393,13 +408,7 @@ pub fn run() {
             // the lichtkasten command (see Info.plist, document types).
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = event {
-                let paths: Vec<PathBuf> = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
-                // Still starting: setup opens them once the window exists.
-                if let Some(early) = app.state::<AppState>().early_open.lock().expect("early open lock").as_mut() {
-                    early.extend(paths);
-                    return;
-                }
-                open_paths_from_outside(app, &paths);
+                receive_paths(app, urls.iter().filter_map(|u| u.to_file_path().ok()).collect());
             }
             #[cfg(not(target_os = "macos"))]
             let _ = (app, event);
