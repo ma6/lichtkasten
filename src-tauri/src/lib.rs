@@ -1,6 +1,7 @@
 mod folder;
 mod menu;
 mod recent;
+mod thumbs;
 
 use std::path::PathBuf;
 use std::sync::Mutex;

@@ -1,0 +1,271 @@
+//! Thumbnails with ImageIO (photos, RAW as macOS develops it) and
+//! AVFoundation (videos). Both only read the original.
+
+use std::path::Path;
+use std::ptr::NonNull;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use block2::RcBlock;
+use objc2_av_foundation::{AVAssetImageGenerator, AVURLAsset};
+use objc2_core_foundation::{
+    CFBoolean, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString, CFType, CGSize, CFURL,
+};
+use objc2_core_graphics::CGImage;
+use objc2_core_media::CMTime;
+use objc2_foundation::{NSError, NSString, NSURL};
+use objc2_image_io::{
+    kCGImageDestinationLossyCompressionQuality, kCGImageSourceCreateThumbnailFromImageAlways,
+    kCGImageSourceCreateThumbnailFromImageIfAbsent, kCGImageSourceCreateThumbnailWithTransform,
+    kCGImageSourceThumbnailMaxPixelSize, CGImageDestination, CGImageSource,
+};
+
+use super::backend::{ImageBackend, ThumbError};
+use crate::folder::Kind;
+
+/// JPEG quality of the cached thumbnails.
+const QUALITY: f64 = 0.8;
+/// An embedded preview smaller than this share of the asked size is too
+/// blurry (old cameras store 160 px); then the full image is decoded.
+const EMBEDDED_ENOUGH: f64 = 0.75;
+/// How long a video may take before it counts as unreadable.
+const VIDEO_TIMEOUT: Duration = Duration::from_secs(15);
+
+pub struct MacBackend;
+
+impl ImageBackend for MacBackend {
+    fn thumbnail(&self, path: &Path, kind: Kind, max_px: u32) -> Result<Vec<u8>, ThumbError> {
+        let image = if kind.is_video() { video_frame(path, max_px)? } else { photo(path, max_px)? };
+        jpeg(&image)
+    }
+}
+
+fn photo(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
+    let url = CFURL::from_file_path(path).ok_or(ThumbError::Unreadable)?;
+    // SAFETY: no options.
+    let source = unsafe { CGImageSource::with_url(&url, None) }.ok_or(ThumbError::Unreadable)?;
+    let make = |always: bool| {
+        let size = CFNumber::new_i32(max_px as i32);
+        let yes = CFBoolean::new(true);
+        // SAFETY: the static keys come from ImageIO and live for the program.
+        let from = unsafe {
+            if always {
+                kCGImageSourceCreateThumbnailFromImageAlways
+            } else {
+                kCGImageSourceCreateThumbnailFromImageIfAbsent
+            }
+        };
+        let keys: [&CFString; 3] =
+            [unsafe { kCGImageSourceThumbnailMaxPixelSize }, unsafe { kCGImageSourceCreateThumbnailWithTransform }, from];
+        let values: [&CFType; 3] = [&size, yes, yes];
+        let options = CFDictionary::from_slices(&keys, &values);
+        // SAFETY: keys and values have the types ImageIO documents.
+        unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
+    };
+    let first = make(false).ok_or(ThumbError::Unreadable)?;
+    let long_edge = CGImage::width(Some(&first)).max(CGImage::height(Some(&first)));
+    if (long_edge as f64) < f64::from(max_px) * EMBEDDED_ENOUGH {
+        // Small embedded preview: decode the photo itself, unless the
+        // photo is just small (then the result is the same size again).
+        if let Some(full) = make(true) {
+            return Ok(full);
+        }
+    }
+    Ok(first)
+}
+
+fn video_frame(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
+    let path = path.to_str().ok_or(ThumbError::Unreadable)?;
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+    // SAFETY: a file URL and no options.
+    let asset = unsafe { AVURLAsset::URLAssetWithURL_options(&url, None) };
+    // SAFETY: plain property setters on a generator we own.
+    let generator = unsafe { AVAssetImageGenerator::assetImageGeneratorWithAsset(&asset) };
+    let side = f64::from(max_px);
+    unsafe {
+        generator.setAppliesPreferredTrackTransform(true);
+        generator.setMaximumSize(CGSize { width: side, height: side });
+        // Around the first second; short videos snap to their start.
+        let tolerance = CMTime::with_seconds(1.0, 600);
+        generator.setRequestedTimeToleranceBefore(tolerance);
+        generator.setRequestedTimeToleranceAfter(tolerance);
+    }
+    let (tx, rx) = mpsc::sync_channel::<Option<CFRetained<CGImage>>>(1);
+    let handler = RcBlock::new(move |image: *mut CGImage, _actual: CMTime, _error: *mut NSError| {
+        // The image is not retained for us: retain it before the block ends.
+        let image = NonNull::new(image).map(|image| unsafe { CFRetained::retain(image) });
+        let _ = tx.try_send(image);
+    });
+    // SAFETY: the block is Send (only a SyncSender inside) and lives until
+    // the call returns; AVFoundation copies it.
+    unsafe {
+        generator.generateCGImageAsynchronouslyForTime_completionHandler(CMTime::with_seconds(1.0, 600), &handler);
+    }
+    match rx.recv_timeout(VIDEO_TIMEOUT) {
+        Ok(Some(image)) => Ok(image),
+        _ => {
+            unsafe { generator.cancelAllCGImageGeneration() };
+            Err(ThumbError::Unreadable)
+        }
+    }
+}
+
+fn jpeg(image: &CGImage) -> Result<Vec<u8>, ThumbError> {
+    let data = CFMutableData::new(None, 0).ok_or(ThumbError::Unreadable)?;
+    let jpeg_type = CFString::from_static_str("public.jpeg");
+    // SAFETY: one image, no options.
+    let destination =
+        unsafe { CGImageDestination::with_data(&data, &jpeg_type, 1, None) }.ok_or(ThumbError::Unreadable)?;
+    let quality = CFNumber::new_f64(QUALITY);
+    let keys: [&CFString; 1] = [unsafe { kCGImageDestinationLossyCompressionQuality }];
+    let values: [&CFType; 1] = [&quality];
+    let properties = CFDictionary::from_slices(&keys, &values);
+    // SAFETY: a number for the quality key, as ImageIO documents.
+    let written = unsafe {
+        destination.add_image(image, Some(properties.as_opaque()));
+        destination.finalize()
+    };
+    if !written {
+        return Err(ThumbError::Unreadable);
+    }
+    Ok(data.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use objc2_core_foundation::CFData;
+
+    use super::*;
+
+    /// Width and height of a JPEG the backend made.
+    fn size_of(jpeg: &[u8]) -> (usize, usize) {
+        let data = CFData::from_bytes(jpeg);
+        let source = unsafe { CGImageSource::with_data(&data, None) }.expect("a JPEG");
+        let image = unsafe { source.image_at_index(0, None) }.expect("an image");
+        (CGImage::width(Some(&image)), CGImage::height(Some(&image)))
+    }
+
+    /// A plain 24-bit BMP, which sips turns into the formats under test.
+    fn bmp(width: u32, height: u32) -> Vec<u8> {
+        let row = (width * 3).div_ceil(4) * 4;
+        let pixels = row * height;
+        let mut out = Vec::new();
+        out.extend(b"BM");
+        out.extend((54 + pixels).to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(54u32.to_le_bytes());
+        out.extend(40u32.to_le_bytes());
+        out.extend(width.to_le_bytes());
+        out.extend(height.to_le_bytes());
+        out.extend(1u16.to_le_bytes());
+        out.extend(24u16.to_le_bytes());
+        out.extend([0u8; 24]);
+        for y in 0..height {
+            for x in 0..row {
+                out.push(((x + y) % 251) as u8);
+            }
+        }
+        out
+    }
+
+    fn convert(dir: &Path, format: &str, name: &str) -> PathBuf {
+        let source = dir.join("source.bmp");
+        if !source.exists() {
+            fs::write(&source, bmp(1200, 800)).unwrap();
+        }
+        let out = dir.join(name);
+        let status = Command::new("/usr/bin/sips")
+            .args(["-s", "format", format])
+            .arg(&source)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .expect("sips")
+            .status;
+        assert!(status.success(), "sips could not make {name}");
+        out
+    }
+
+    /// Puts an EXIF block saying "turn 90° clockwise" (orientation 6)
+    /// right after the JPEG's start marker, as cameras held upright do.
+    fn with_orientation_6(jpeg: &[u8]) -> Vec<u8> {
+        let exif: [u8; 36] = [
+            0xFF, 0xE1, 0x00, 0x22, b'E', b'x', b'i', b'f', 0, 0, // APP1, length 34
+            b'M', b'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // TIFF header
+            0x00, 0x01, // one entry
+            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, // Orientation = 6
+            0x00, 0x00, 0x00, 0x00, // no next IFD
+        ];
+        let mut out = jpeg[..2].to_vec();
+        out.extend(exif);
+        out.extend(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn makes_thumbnails_of_common_formats() {
+        let dir = tempfile::tempdir().unwrap();
+        for (format, name) in [("jpeg", "a.jpg"), ("png", "a.png"), ("heic", "a.heic"), ("tiff", "a.tiff")] {
+            let path = convert(dir.path(), format, name);
+            let jpeg = MacBackend.thumbnail(&path, Kind::Image, 320).unwrap();
+            // HEIC rounds the short edge to an even number.
+            let (w, h) = size_of(&jpeg);
+            assert!(w == 320 && (213..=214).contains(&h), "{name}: {w}×{h}");
+            assert_eq!(&jpeg[..2], &[0xFF, 0xD8], "{name} is a JPEG");
+        }
+    }
+
+    #[test]
+    fn turns_photos_the_right_way_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let plain = convert(dir.path(), "jpeg", "plain.jpg");
+        let upright = dir.path().join("upright.jpg");
+        fs::write(&upright, with_orientation_6(&fs::read(&plain).unwrap())).unwrap();
+        let jpeg = MacBackend.thumbnail(&upright, Kind::Image, 320).unwrap();
+        assert_eq!(size_of(&jpeg), (213, 320));
+    }
+
+    #[test]
+    fn honours_the_larger_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = convert(dir.path(), "jpeg", "a.jpg");
+        let jpeg = MacBackend.thumbnail(&path, Kind::Image, 640).unwrap();
+        assert_eq!(size_of(&jpeg), (640, 427));
+    }
+
+    #[test]
+    fn damaged_files_are_unreadable() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("broken.jpg");
+        fs::write(&path, b"not a photo").unwrap();
+        assert_eq!(MacBackend.thumbnail(&path, Kind::Image, 320), Err(ThumbError::Unreadable));
+        let video = dir.path().join("broken.mov");
+        fs::write(&video, b"not a video").unwrap();
+        assert_eq!(MacBackend.thumbnail(&video, Kind::Video, 320), Err(ThumbError::Unreadable));
+    }
+
+    #[test]
+    fn originals_stay_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = convert(dir.path(), "jpeg", "a.jpg");
+        let before = (fs::read(&path).unwrap(), fs::metadata(&path).unwrap().modified().unwrap());
+        MacBackend.thumbnail(&path, Kind::Image, 320).unwrap();
+        let after = (fs::read(&path).unwrap(), fs::metadata(&path).unwrap().modified().unwrap());
+        assert_eq!(before, after);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "nothing written next to the photo");
+    }
+
+    /// A real video: LK_TEST_VIDEO=/path/to/clip.mov cargo test video -- --ignored
+    #[test]
+    #[ignore]
+    fn makes_a_thumbnail_of_a_video() {
+        let path = PathBuf::from(std::env::var("LK_TEST_VIDEO").expect("LK_TEST_VIDEO"));
+        let jpeg = MacBackend.thumbnail(&path, Kind::Video, 320).unwrap();
+        let (w, h) = size_of(&jpeg);
+        assert_eq!(w.max(h), 320);
+    }
+}
