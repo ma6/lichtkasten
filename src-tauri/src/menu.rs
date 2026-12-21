@@ -29,6 +29,10 @@ pub const UNDO_ID: &str = "undo";
 /// Our own Select All: all photos in the grid, text in a text field (#37).
 pub const SELECT_ALL_ID: &str = "select-all";
 
+/// Zoom in the single view, thumbnail size in the grid (#7). Followed by
+/// in, out, actual or fit; the frontend decides what it means where.
+pub const ZOOM_PREFIX: &str = "zoom:";
+
 /// Supported UI languages. Anything else falls back to English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
@@ -71,6 +75,10 @@ pub struct Labels {
     pub select_all: &'static str,
     pub view: &'static str,
     pub fullscreen: &'static str,
+    pub zoom_in: &'static str,
+    pub zoom_out: &'static str,
+    pub actual_size: &'static str,
+    pub zoom_to_fit: &'static str,
     pub window: &'static str,
     pub minimize: &'static str,
     pub zoom: &'static str,
@@ -101,6 +109,10 @@ pub fn labels(lang: Lang) -> Labels {
             select_all: "Alles auswählen",
             view: "Darstellung",
             fullscreen: "Vollbildmodus",
+            zoom_in: "Vergrößern",
+            zoom_out: "Verkleinern",
+            actual_size: "Originalgröße",
+            zoom_to_fit: "Einpassen",
             window: "Fenster",
             minimize: "Im Dock ablegen",
             zoom: "Zoomen",
@@ -128,6 +140,10 @@ pub fn labels(lang: Lang) -> Labels {
             select_all: "Select All",
             view: "View",
             fullscreen: "Enter Full Screen",
+            zoom_in: "Zoom In",
+            zoom_out: "Zoom Out",
+            actual_size: "Actual Size",
+            zoom_to_fit: "Zoom to Fit",
             window: "Window",
             minimize: "Minimize",
             zoom: "Zoom",
@@ -184,7 +200,16 @@ pub fn build<R: Runtime>(
         app,
         l.view,
         true,
-        &[&PredefinedMenuItem::fullscreen(app, Some(l.fullscreen))?],
+        &[
+            // As in Preview. ⌘= is where + sits on a US keyboard; macOS
+            // moves it to + on others, and the WebView takes ⌘+ as well.
+            &MenuItem::with_id(app, format!("{ZOOM_PREFIX}in"), l.zoom_in, true, Some("CmdOrCtrl+="))?,
+            &MenuItem::with_id(app, format!("{ZOOM_PREFIX}out"), l.zoom_out, true, Some("CmdOrCtrl+-"))?,
+            &MenuItem::with_id(app, format!("{ZOOM_PREFIX}actual"), l.actual_size, true, Some("CmdOrCtrl+0"))?,
+            &MenuItem::with_id(app, format!("{ZOOM_PREFIX}fit"), l.zoom_to_fit, true, Some("CmdOrCtrl+9"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::fullscreen(app, Some(l.fullscreen))?,
+        ],
     )?;
 
     let window = Submenu::with_items(

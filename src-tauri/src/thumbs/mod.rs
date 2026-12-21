@@ -164,6 +164,16 @@ pub fn handle_image(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSc
     tauri::async_runtime::spawn_blocking(move || responder.respond(thumbs.serve_image(&request)));
 }
 
+/// Width and height of a photo as shown, for the zoom of the single view
+/// (the photo it shows may be smaller than the original). None if unknown.
+#[tauri::command]
+pub async fn photo_size(path: String) -> Option<(u32, u32)> {
+    tauri::async_runtime::spawn_blocking(move || backend::system().size(std::path::Path::new(&path)))
+        .await
+        .ok()
+        .flatten()
+}
+
 fn web_format(name: &str) -> Option<&'static str> {
     let (_, ext) = name.rsplit_once('.')?;
     let ext = ext.to_ascii_lowercase();

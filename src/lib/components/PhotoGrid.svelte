@@ -25,9 +25,11 @@
     cell: number;
     label: string;
     onselect: (selection: Selection) => void;
+    /** Double-click or Return: show this photo large (#7). */
+    onopen: (name: string) => void;
   }
 
-  let { path, entries, selection, cell, label, onselect }: Props = $props();
+  let { path, entries, selection, cell, label, onselect, onopen }: Props = $props();
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
@@ -143,8 +145,18 @@
     onselect(click(selection, names, index, { toggle: event.metaKey, extend: event.shiftKey }));
   }
 
+  function ondblclick(event: MouseEvent) {
+    const cell = (event.target as Element).closest<HTMLElement>("[data-name]");
+    if (cell?.dataset.name && !event.metaKey && !event.shiftKey) onopen(cell.dataset.name);
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if ((event.key === "Enter" || event.key === " ") && selected !== null) {
+      event.preventDefault();
+      onopen(selected);
+      return;
+    }
     const pageRows = Math.floor(viewport / layout.rowHeight);
     const next = moveSelection(selectedIndex, event.key, layout.cols, entries.length, pageRows);
     if (next === null) return;
@@ -167,6 +179,7 @@
   bind:clientHeight={viewport}
   onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
   {onclick}
+  {ondblclick}
   {onkeydown}
 >
   <div class="canvas" style:height="{layout.height + 2 * PADDING}px">

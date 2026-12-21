@@ -24,6 +24,10 @@ pub trait ImageBackend: Send + Sync {
     /// the image itself (never an embedded preview), the right way up, at
     /// most `max_px` on its long edge, or full size with None.
     fn rendition(&self, path: &Path, max_px: Option<u32>) -> Result<Vec<u8>, ThumbError>;
+
+    /// Width and height of the photo as shown, the right way up, read from
+    /// its header without decoding it.
+    fn size(&self, path: &Path) -> Option<(u32, u32)>;
 }
 
 /// The backend of this platform.
@@ -45,5 +49,9 @@ impl ImageBackend for NoBackend {
 
     fn rendition(&self, _: &Path, _: Option<u32>) -> Result<Vec<u8>, ThumbError> {
         Err(ThumbError::Unsupported)
+    }
+
+    fn size(&self, _: &Path) -> Option<(u32, u32)> {
+        None
     }
 }

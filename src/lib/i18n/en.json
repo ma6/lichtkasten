@@ -67,6 +67,18 @@
     "video": "Video",
     "unreadable": "“{name}” can’t be shown"
   },
+  "view": {
+    "back": "Back",
+    "position": "{n} of {total}",
+    "previous": "Previous Photo",
+    "next": "Next Photo",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "fit": "Fit",
+    "zoomToFit": "Zoom to Fit",
+    "actualSize": "Actual Size"
+  },
   "trash": {
     "done": "“{name}” is in the Trash.",
     "undo": "Undo",

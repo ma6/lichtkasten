@@ -1,0 +1,509 @@
+<script lang="ts">
+  // One photo large, in place of the grid (#7). ← and → leaf through the
+  // folder in the grid's order; Esc, Space or "Back" return to the grid.
+  // Photos come over lk-image (thumbs/mod.rs): JPEG, PNG, GIF and WebP as
+  // they are, the other formats at screen size and, once zoomed in past
+  // that, at full size. Videos show their still until #15 plays them.
+  import { untrack } from "svelte";
+  import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+  import { i18n, t } from "$lib/i18n/index.svelte";
+  import { formatNumber } from "$lib/format";
+  import { announce } from "$lib/announcer.svelte";
+  import type { Entry } from "$lib/folder/folder.svelte";
+  import {
+    clampPan,
+    displaySize,
+    fitRatio,
+    panAfterZoom,
+    percent,
+    pinch,
+    ratioOf,
+    renditionSize,
+    toggle,
+    zoomIn,
+    zoomOut,
+    type Size,
+    type Zoom,
+  } from "$lib/view/zoom";
+
+  interface Props {
+    path: string;
+    entries: Entry[];
+    /** The photo shown: the grid's current photo. */
+    name: string;
+    onshow: (name: string) => void;
+    onclose: () => void;
+  }
+
+  let { path, entries, name, onshow, onclose }: Props = $props();
+
+  /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
+  const WEB = /\.(jpe?g|png|gif|webp)$/i;
+
+  let stage = $state<HTMLDivElement>();
+  let viewWidth = $state(0);
+  let viewHeight = $state(0);
+  let zoom = $state<Zoom>("fit");
+  let panX = $state(0);
+  let panY = $state(0);
+  /** The photo's size as shown, from Rust (header) or the loaded image. */
+  let photo = $state<Size | null>(null);
+  /** The full-size rendition has loaded (HEIC, TIFF, RAW only). */
+  let fullLoaded = $state(false);
+  let failed = $state(false);
+  let dragging = $state(false);
+
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
+  const index = $derived(entries.findIndex((e) => e.name === name));
+  const entry = $derived(index >= 0 ? entries[index] : undefined);
+  const isVideo = $derived(entry?.kind === "video");
+  const view = $derived({ width: viewWidth, height: viewHeight });
+  const fit = $derived(photo ? fitRatio(photo, view, dpr) : 1);
+  const ratio = $derived(ratioOf(zoom, fit));
+  const shown = $derived(photo ? displaySize(photo, ratio, dpr) : null);
+  const zoomed = $derived(zoom !== "fit");
+  const screenSize = $derived(renditionSize(view, dpr));
+  /** HEIC and the like need the full-size copy once the photo is shown
+   * with more pixels than the screen-size copy has. */
+  const wantsFull = $derived(
+    !isVideo &&
+      !WEB.test(name) &&
+      photo !== null &&
+      screenSize !== "full" &&
+      Math.max(photo.width, photo.height) * ratio > screenSize,
+  );
+  const position = $derived(
+    t("view.position", {
+      n: formatNumber(index + 1, i18n.locale),
+      total: formatNumber(entries.length, i18n.locale),
+    }),
+  );
+
+  function fullPath(file: string): string {
+    return path.endsWith("/") ? path + file : `${path}/${file}`;
+  }
+
+  function urlOf(target: Entry, size: number | "full"): string | undefined {
+    if (!isTauri()) return undefined;
+    const base = convertFileSrc(fullPath(target.name), target.kind === "video" ? "lk-thumb" : "lk-image");
+    const s = target.kind === "video" ? 640 : size;
+    return `${base}?s=${s}&m=${target.modified ?? 0}`;
+  }
+
+  // Another photo: back to fit, ask Rust for its size, warm up the neighbours.
+  $effect(() => {
+    const current = entry;
+    if (!current) return;
+    untrack(() => {
+      zoom = "fit";
+      panX = 0;
+      panY = 0;
+      photo = null;
+      fullLoaded = false;
+      failed = false;
+      announce(`${current.name}, ${position}`);
+      if (current.kind !== "video" && isTauri()) {
+        void invoke<[number, number] | null>("photo_size", { path: fullPath(current.name) }).then((size) => {
+          if (size && entry === current) photo = { width: size[0], height: size[1] };
+        });
+      }
+      for (const near of [entries[index + 1], entries[index - 1]]) {
+        const url = near && urlOf(near, screenSize);
+        if (url) new Image().src = url;
+      }
+    });
+  });
+
+  // The grid's current photo was removed (Trash) and nothing is left.
+  $effect(() => {
+    if (index < 0) onclose();
+  });
+
+  function onload(event: Event) {
+    const img = event.currentTarget as HTMLImageElement;
+    // Videos and photos Rust could not measure: the image tells.
+    if (photo === null) photo = { width: img.naturalWidth, height: img.naturalHeight };
+  }
+
+  function go(delta: number) {
+    const next = entries[index + delta];
+    if (next) onshow(next.name);
+  }
+
+  /** Zooms, keeping the point under `at` (from the stage's centre) in place. */
+  function setZoom(next: Zoom, at = { x: 0, y: 0 }) {
+    if (!photo || isVideo) return;
+    const before = ratio;
+    const after = ratioOf(next, fit);
+    zoom = next;
+    if (next === "fit") {
+      panX = 0;
+      panY = 0;
+      return;
+    }
+    const size = displaySize(photo, after, dpr);
+    panX = clampPan(panAfterZoom(panX, at.x, before, after), size.width, viewWidth);
+    panY = clampPan(panAfterZoom(panY, at.y, before, after), size.height, viewHeight);
+  }
+
+  /** From the menu (⌘+, ⌘−, ⌘0, ⌘9) and the buttons. */
+  export function zoomStep(step: string) {
+    if (step === "in") setZoom(zoomIn(zoom, fit));
+    else if (step === "out") setZoom(zoomOut(zoom, fit));
+    else if (step === "actual") setZoom(1);
+    else if (step === "fit") setZoom("fit");
+  }
+
+  function fromCentre(event: MouseEvent): { x: number; y: number } {
+    const box = stage?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    return { x: event.clientX - box.left - box.width / 2, y: event.clientY - box.top - box.height / 2 };
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.metaKey && (event.key === "+" || event.key === "=")) {
+      // ⌘+ on keyboards where + is not on the = key (the menu has ⌘=).
+      event.preventDefault();
+      zoomStep("in");
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const keys: Record<string, () => void> = {
+      ArrowLeft: () => go(-1),
+      ArrowRight: () => go(1),
+      ArrowUp: () => go(-1),
+      ArrowDown: () => go(1),
+      Home: () => go(-index),
+      End: () => go(entries.length - 1 - index),
+      Escape: onclose,
+      " ": onclose,
+    };
+    const action = keys[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  }
+
+  function ondblclick(event: MouseEvent) {
+    setZoom(toggle(zoom, fit), fromCentre(event));
+  }
+
+  /** Two fingers move a zoomed photo; pinching (⌃ + wheel in WebKit) zooms. */
+  function onwheel(event: WheelEvent) {
+    event.preventDefault();
+    if (event.ctrlKey) {
+      setZoom(pinch(zoom, fit, Math.exp(-event.deltaY / 100)), fromCentre(event));
+    } else if (zoomed && shown) {
+      panX = clampPan(panX - event.deltaX, shown.width, viewWidth);
+      panY = clampPan(panY - event.deltaY, shown.height, viewHeight);
+    }
+  }
+
+  // Safari's own pinch events (WKWebView on macOS).
+  let gestureStart: Zoom = "fit";
+  function ongesturestart(event: Event) {
+    event.preventDefault();
+    gestureStart = zoom;
+  }
+  function ongesturechange(event: Event & { scale?: number; clientX?: number; clientY?: number }) {
+    event.preventDefault();
+    const at = fromCentre(event as unknown as MouseEvent);
+    setZoom(pinch(gestureStart, fit, event.scale ?? 1), at);
+  }
+
+  let dragFrom = { x: 0, y: 0, panX: 0, panY: 0 };
+  function onpointerdown(event: PointerEvent) {
+    if (!zoomed || event.button !== 0) return;
+    dragging = true;
+    dragFrom = { x: event.clientX, y: event.clientY, panX, panY };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+  function onpointermove(event: PointerEvent) {
+    if (!dragging || !shown) return;
+    panX = clampPan(dragFrom.panX + event.clientX - dragFrom.x, shown.width, viewWidth);
+    panY = clampPan(dragFrom.panY + event.clientY - dragFrom.y, shown.height, viewHeight);
+  }
+  function onpointerup() {
+    dragging = false;
+  }
+
+  // Keep a zoomed photo over the stage when the window changes size.
+  $effect(() => {
+    if (!shown) return;
+    const width = viewWidth;
+    const height = viewHeight;
+    untrack(() => {
+      panX = clampPan(panX, shown.width, width);
+      panY = clampPan(panY, shown.height, height);
+    });
+  });
+
+  // Gesture events are not in Svelte's typings: attach them by hand.
+  $effect(() => {
+    const el = stage;
+    if (!el) return;
+    el.addEventListener("gesturestart", ongesturestart);
+    el.addEventListener("gesturechange", ongesturechange);
+    el.addEventListener("wheel", onwheel, { passive: false });
+    return () => {
+      el.removeEventListener("gesturestart", ongesturestart);
+      el.removeEventListener("gesturechange", ongesturechange);
+      el.removeEventListener("wheel", onwheel);
+    };
+  });
+
+  let root = $state<HTMLElement>();
+  $effect(() => {
+    root?.focus({ preventScroll: true });
+  });
+
+  const imgStyle = $derived(
+    shown
+      ? `width:${shown.width}px;height:${shown.height}px;transform:translate(calc(-50% + ${panX}px), calc(-50% + ${panY}px))`
+      : "max-width:100%;max-height:100%;transform:translate(-50%,-50%)",
+  );
+</script>
+
+<!-- The keys work anywhere in the view, also with a button focused. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section
+  class="single"
+  aria-label={entry ? `${entry.name}, ${position}` : ""}
+  tabindex="-1"
+  bind:this={root}
+  {onkeydown}
+>
+  <div class="bar">
+    <button class="button" type="button" onclick={onclose}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+      {t("view.back")}
+    </button>
+    <div class="title">
+      <span class="name selectable" title={name}>{name}</span>
+      <span class="text-secondary">{position}</span>
+    </div>
+    <div class="zoom" role="group" aria-label={t("view.zoom")}>
+      <button class="button" type="button" disabled={isVideo || zoom === "fit"} title={t("view.zoomOut")} aria-label={t("view.zoomOut")} onclick={() => zoomStep("out")}>−</button>
+      <button class="button percent" type="button" disabled={isVideo} title={zoomed ? t("view.zoomToFit") : t("view.actualSize")} onclick={() => zoomStep(zoomed ? "fit" : "actual")}>
+        {zoomed ? `${percent(ratio)} %` : t("view.fit")}
+      </button>
+      <button class="button" type="button" disabled={isVideo} title={t("view.zoomIn")} aria-label={t("view.zoomIn")} onclick={() => zoomStep("in")}>+</button>
+    </div>
+  </div>
+
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={["stage", { zoomed, dragging }]}
+    bind:this={stage}
+    bind:clientWidth={viewWidth}
+    bind:clientHeight={viewHeight}
+    {ondblclick}
+    {onpointerdown}
+    {onpointermove}
+    {onpointerup}
+    onpointercancel={onpointerup}
+  >
+    {#if entry}
+      {#if failed}
+        <p class="text-secondary unreadable">{t("grid.unreadable", { name: entry.name })}</p>
+      {:else}
+        {#key entry.name}
+          <img
+            src={urlOf(entry, screenSize)}
+            alt={entry.name}
+            style={imgStyle}
+            draggable="false"
+            {onload}
+            onerror={() => (failed = true)}
+          />
+          {#if wantsFull || fullLoaded}
+            <img
+              class={["full", { ready: fullLoaded }]}
+              src={urlOf(entry, "full")}
+              alt=""
+              style={imgStyle}
+              draggable="false"
+              onload={() => (fullLoaded = true)}
+            />
+          {/if}
+        {/key}
+        {#if isVideo}
+          <span class="video" aria-label={t("grid.video")} role="img">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor" /></svg>
+          </span>
+        {/if}
+      {/if}
+    {/if}
+
+    {#if index > 0}
+      <button class="side previous" type="button" aria-label={t("view.previous")} title={t("view.previous")} onclick={() => go(-1)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+      </button>
+    {/if}
+    {#if index < entries.length - 1}
+      <button class="side next" type="button" aria-label={t("view.next")} title={t("view.next")} onclick={() => go(1)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+      </button>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .single {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    outline: none;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: var(--border-width) solid var(--separator);
+  }
+
+  .bar .button svg {
+    width: 12px;
+    height: 12px;
+    vertical-align: -1px;
+  }
+
+  .bar > .button {
+    justify-self: start;
+  }
+
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zoom {
+    justify-self: end;
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .percent {
+    min-width: 7em;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface-sunken);
+    touch-action: none;
+  }
+
+  .stage.zoomed {
+    cursor: grab;
+  }
+
+  .stage.dragging {
+    cursor: grabbing;
+  }
+
+  .stage img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    max-width: none;
+    user-select: none;
+  }
+
+  .stage img.full {
+    opacity: 0;
+  }
+
+  .stage img.full.ready {
+    opacity: 1;
+  }
+
+  .unreadable {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .video {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--text) 65%, transparent);
+    pointer-events: none;
+  }
+
+  .video svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* The arrows at the sides appear when the pointer is over the photo. */
+  .side {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--text) 55%, transparent);
+    opacity: 0;
+    transition: opacity 0.15s;
+    cursor: pointer;
+  }
+
+  .side svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .stage:hover .side,
+  .side:focus-visible {
+    opacity: 1;
+  }
+
+  .side:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .previous {
+    left: var(--space-3);
+  }
+
+  .next {
+    right: var(--space-3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .side {
+      transition: none;
+    }
+  }
+</style>

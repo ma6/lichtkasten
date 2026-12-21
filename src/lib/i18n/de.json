@@ -67,6 +67,18 @@
     "video": "Video",
     "unreadable": "„{name}“ lässt sich nicht anzeigen"
   },
+  "view": {
+    "back": "Zurück",
+    "position": "{n} von {total}",
+    "previous": "Vorheriges Foto",
+    "next": "Nächstes Foto",
+    "zoom": "Zoom",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "fit": "Einpassen",
+    "zoomToFit": "Einpassen",
+    "actualSize": "Originalgröße"
+  },
   "trash": {
     "done": "„{name}“ liegt im Papierkorb.",
     "undo": "Widerrufen",

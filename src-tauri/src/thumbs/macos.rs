@@ -17,6 +17,7 @@ use objc2_foundation::{NSError, NSString, NSURL};
 use objc2_image_io::{
     kCGImageDestinationLossyCompressionQuality, kCGImageSourceCreateThumbnailFromImageAlways,
     kCGImageSourceCreateThumbnailFromImageIfAbsent, kCGImageSourceCreateThumbnailWithTransform,
+    kCGImagePropertyOrientation, kCGImagePropertyPixelHeight, kCGImagePropertyPixelWidth,
     kCGImageSourceThumbnailMaxPixelSize, CGImageDestination, CGImageSource,
 };
 
@@ -45,6 +46,23 @@ impl ImageBackend for MacBackend {
         let source = open(path)?;
         let image = decode(&source, max_px, true).ok_or(ThumbError::Unreadable)?;
         jpeg(&image, RENDITION_QUALITY)
+    }
+
+    fn size(&self, path: &Path) -> Option<(u32, u32)> {
+        let source = open(path).ok()?;
+        // SAFETY: no options.
+        let properties = unsafe { source.properties_at_index(0, None) }?;
+        let number = |key: &CFString| -> Option<i64> {
+            // SAFETY: a CFString key; ImageIO stores these values as CFNumber.
+            let value = unsafe { properties.value((key as *const CFString).cast()) };
+            let number = unsafe { value.cast::<CFNumber>().as_ref() }?;
+            number.as_i64()
+        };
+        let width = u32::try_from(number(unsafe { kCGImagePropertyPixelWidth })?).ok()?;
+        let height = u32::try_from(number(unsafe { kCGImagePropertyPixelHeight })?).ok()?;
+        // Orientations 5 to 8 turn the photo by 90°.
+        let turned = matches!(number(unsafe { kCGImagePropertyOrientation }), Some(5..=8));
+        Some(if turned { (height, width) } else { (width, height) })
     }
 }
 
@@ -269,6 +287,9 @@ mod tests {
         let upright = dir.path().join("upright.jpg");
         fs::write(&upright, with_orientation_6(&fs::read(&plain).unwrap())).unwrap();
         assert_eq!(size_of(&MacBackend.rendition(&upright, None).unwrap()), (800, 1200));
+        assert_eq!(MacBackend.size(&upright), Some((800, 1200)), "size the right way up");
+        assert_eq!(MacBackend.size(&dir.path().join("a.heic")), Some((1200, 800)));
+        assert_eq!(MacBackend.size(&dir.path().join("gone.jpg")), None);
     }
 
     #[test]

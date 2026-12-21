@@ -31,7 +31,14 @@ struct PendingOpen {
     path: String,
     /// A photo to select in it, when a single photo was opened.
     select: Option<String>,
+    /// Show that photo in the single view at once: only the debug switch
+    /// `--view` asks for it, so the single view can be tested from the
+    /// command line.
+    view: bool,
 }
+
+/// Set once by `--view` on the command line of a debug build.
+static VIEW_ON_START: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells the main window that a folder waits in `take_pending_open`.
 const FOLDER_PENDING_EVENT: &str = "folder://pending";
@@ -149,7 +156,11 @@ pub(crate) fn open_folder(app: &AppHandle, path: PathBuf, select: Option<String>
     let path = path.to_string_lossy().into_owned();
     recent::add(app, &path);
     refresh_menu(app);
-    *app.state::<AppState>().pending_open.lock().expect("pending open lock") = Some(PendingOpen { path, select });
+    *app.state::<AppState>().pending_open.lock().expect("pending open lock") = Some(PendingOpen {
+        path,
+        select,
+        view: VIEW_ON_START.swap(false, std::sync::atomic::Ordering::Relaxed),
+    });
     match app.get_webview_window("main") {
         Some(window) => {
             let _ = window.unminimize();
@@ -330,6 +341,9 @@ pub fn run() {
             services::register(app.handle());
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
+            if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
+                VIEW_ON_START.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
             // Paths on the command line (mostly the dev build; the
             // lichtkasten command and Finder use Opened below).
             let mut paths: Vec<PathBuf> = std::env::args_os()
@@ -357,6 +371,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "recent://changed", ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
+            } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
+                let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::SELECT_ALL_ID {
                 // To the window in front: it knows whether a text field has
                 // the focus (text) or not (the main window undoes a move to
@@ -398,6 +414,7 @@ pub fn run() {
             folder::list_subfolders,
             folder::folder_stats,
             thumbs::thumbs_visible,
+            thumbs::photo_size,
             set_photo_menu,
             trash::trash_photos,
             trash::undo_trash,

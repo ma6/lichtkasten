@@ -3,7 +3,7 @@
   // opaque surface. Shows the open folder, or the start screen with the
   // recent folders. Opens Settings and About for the native menu, because
   // only the frontend knows the translated window titles.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -28,8 +28,9 @@
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
-  import { CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
-  import { all } from "$lib/grid/selection";
+  import SingleView from "$lib/components/SingleView.svelte";
+  import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
+  import { all, only } from "$lib/grid/selection";
 
   let recent = $state<RecentFolder[]>([]);
   /** Something is being dragged over the window. */
@@ -41,6 +42,9 @@
   /** After a move to the Trash or its undo: what happened, with Undo if it can be undone. */
   let trashNotice = $state<{ text: string; canUndo: boolean } | null>(null);
   let trashNoticeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** One photo large instead of the grid (#7): the folder's current photo. */
+  let viewing = $state(false);
+  let singleView = $state<ReturnType<typeof SingleView>>();
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -69,10 +73,12 @@
 
   /** Picks up a folder Rust has opened (menu, dialog, later drag and drop). */
   async function takePending() {
-    const pending = await invoke<{ path: string; select: string | null } | null>("take_pending_open");
+    const pending = await invoke<{ path: string; select: string | null; view: boolean } | null>("take_pending_open");
     if (pending === null) return;
+    viewing = false;
     void loadRecent();
     await openRoot(pending.path, pending.select);
+    if (pending.view && folder.selected !== null) viewing = true;
   }
 
   /** A recent folder from the start screen: through Rust, like the menu. */
@@ -128,6 +134,8 @@
   }
 
   async function moveToTrash() {
+    // The single view trashes the photo it shows, nothing else.
+    if (viewing) setSelection(only(folder.selected));
     const result = await trashSelected();
     if (result) afterTrash(result, "done");
   }
@@ -155,7 +163,7 @@
   /** ⌘A: text in a field, else all photos of the folder. */
   function onSelectAll() {
     if (editingText()) document.execCommand("selectAll");
-    else if (folder.status === "done") setSelection(all(selection(), folder.entries.map((e) => e.name)));
+    else if (folder.status === "done" && !viewing) setSelection(all(selection(), folder.entries.map((e) => e.name)));
   }
 
   // With several photos selected, say how many, once the clicking settles.
@@ -186,6 +194,39 @@
     if (folder.images > 0 || folder.videos === 0) parts.push(count("folder.images", folder.images));
     if (folder.videos > 0) parts.push(count("folder.videos", folder.videos));
     return parts.join(", ");
+  }
+
+  /** Shows one photo large; the grid keeps it selected for the way back. */
+  function openView(name: string) {
+    setSelection(only(name));
+    viewing = true;
+  }
+
+  function closeView() {
+    viewing = false;
+    // Back to the grid with the keyboard where it was.
+    queueMicrotask(() => document.querySelector<HTMLElement>(".grid")?.focus({ preventScroll: true }));
+  }
+
+  // Another folder: back to the grid. (An emptied folder closes the view
+  // from inside, see SingleView.)
+  $effect(() => {
+    void folder.path;
+    untrack(() => (viewing = false));
+  });
+
+  /** ⌘+ ⌘− ⌘0 ⌘9: the photo in the single view, the thumbnails in the grid. */
+  function onZoom(step: string) {
+    if (viewing) {
+      singleView?.zoomStep(step);
+      return;
+    }
+    if (folder.status === "idle") return;
+    const factor = step === "in" ? 1.25 : step === "out" ? 0.8 : 0;
+    const size = factor === 0 ? CELL_DEFAULT : clampCell(Math.round(settings.thumbSize * factor));
+    if (size === settings.thumbSize) return;
+    settings.thumbSize = size;
+    void setSetting("thumbSize", size);
   }
 
   /** The slider: resizes while dragging, stores the size when let go. */
@@ -223,6 +264,7 @@
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
+      listen<string>("menu://zoom", (event) => onZoom(event.payload)),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -314,6 +356,15 @@
           {/if}
         </div>
       </div>
+    {:else if viewing && folder.selected !== null}
+      <SingleView
+        bind:this={singleView}
+        path={folder.path}
+        entries={folder.entries}
+        name={folder.selected}
+        onshow={(name) => setSelection(only(name))}
+        onclose={closeView}
+      />
     {:else}
       <header class="folder-head">
         <h1>{folder.name}</h1>
@@ -361,6 +412,7 @@
           cell={settings.thumbSize}
           label={t("folder.listLabel", { name: folder.name })}
           onselect={setSelection}
+          onopen={openView}
         />
       {/if}
     {/if}
