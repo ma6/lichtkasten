@@ -1,3 +1,4 @@
+mod folder;
 mod menu;
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -175,7 +176,8 @@ pub fn run() {
             open_about,
             set_menu_language,
             licence_text,
-            system_locale
+            system_locale,
+            folder::scan_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

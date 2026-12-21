@@ -68,8 +68,12 @@ Umfang und Tiefe ist Apple Fotos, nicht Lightroom. Für die Tickets heißt das:
 
 ### 2. Ordner ohne Schreibrecht
 
-- **Prüfung beim Öffnen:** Lichtkasten legt eine Testdatei an und löscht sie
-  gleich wieder. `access()` allein ist auf Netzlaufwerken unzuverlässig.
+- **Prüfung beim Öffnen, ohne zu schreiben** (geändert in #3): `statfs`
+  (Volume schreibgeschützt eingehängt) und `access(W_OK)`. Eine Testdatei
+  würde bei jedem Öffnen Dropbox, iCloud oder Time Machine anstoßen.
+  `access()` kann auf Netzlaufwerken zu optimistisch sein; das letzte Wort
+  hat deshalb der erste echte Schreibvorgang (#12). Scheitert er, gilt der
+  Ordner ab dann als schreibgeschützt.
 - **Was in einem schreibgeschützten Ordner geht:**
   - Ansehen, blättern, zoomen, EXIF.
   - Bilder in die Ablage legen.

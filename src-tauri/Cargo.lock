@@ -1888,6 +1888,7 @@ dependencies = [
 name = "lichtkasten"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "sys-locale",
@@ -1899,6 +1900,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-store",
  "tauri-plugin-updater",
+ "tempfile",
  "window-vibrancy",
 ]
 
