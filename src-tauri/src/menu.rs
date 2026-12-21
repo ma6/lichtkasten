@@ -72,7 +72,7 @@ pub fn labels(lang: Lang) -> Labels {
             hide_others: "Andere ausblenden",
             show_all: "Alle einblenden",
             quit: format!("{APP_NAME} beenden"),
-            file: "Ablage",
+            file: "Datei",
             close_window: "Fenster schließen",
             edit: "Bearbeiten",
             undo: "Widerrufen",
@@ -214,6 +214,13 @@ mod tests {
             assert!(l.about.contains(APP_NAME));
             assert!(l.quit.contains(APP_NAME));
         }
+    }
+
+    #[test]
+    fn file_menu_has_its_current_macos_name() {
+        // macOS calls the menu "Datei" today, no longer "Ablage".
+        assert_eq!(labels(Lang::De).file, "Datei");
+        assert_eq!(labels(Lang::En).file, "File");
     }
 
     #[test]
