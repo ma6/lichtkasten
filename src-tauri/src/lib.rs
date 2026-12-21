@@ -288,6 +288,8 @@ pub fn run() {
             open_recent_folder,
             open_privacy_settings,
             folder::scan_folder,
+            folder::list_subfolders,
+            folder::folder_stats,
             recent::recent_folders,
             recent::remove_recent_folder,
             recent::clear_recent_folders

@@ -20,6 +20,31 @@ const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "heic", "heif", "tif",
 const RAW_EXTENSIONS: &[&str] = &["dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "pef", "srw"];
 /// What the webview can play (H.264, HEVC).
 const VIDEO_EXTENSIONS: &[&str] = &["mov", "mp4", "m4v"];
+/// Folders that Finder shows as one file: never part of the folder tree.
+const PACKAGE_EXTENSIONS: &[&str] = &[
+    "app",
+    "bundle",
+    "framework",
+    "plugin",
+    "photoslibrary",
+    "lrdata",
+    "lrlibrary",
+    "fcpbundle",
+    "imovielibrary",
+    "rtfd",
+];
+
+/// Whether a directory entry is a folder the tree shows: a real folder (no
+/// link, so no loops), not hidden, not a package.
+pub fn is_listed_folder(name: &str, file_type: std::fs::FileType) -> bool {
+    if !file_type.is_dir() || name.starts_with('.') {
+        return false;
+    }
+    match name.rsplit_once('.') {
+        Some((_, ext)) => !PACKAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()),
+        None => true,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,7 +172,9 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         }
         let Ok(file_type) = entry.file_type() else { continue };
         if file_type.is_dir() {
-            folders += 1;
+            if is_listed_folder(&name, file_type) {
+                folders += 1;
+            }
             continue;
         }
         let Some(kind) = kind_of(&name) else { continue };
@@ -184,6 +211,83 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         emit(ScanEvent::Batch { entries: batch });
     }
     emit(ScanEvent::Finished { images, videos, folders });
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Subfolder {
+    pub name: String,
+    pub path: String,
+}
+
+/// The folders directly inside `path`, as the tree shows them; unsorted.
+pub fn subfolders(path: &Path) -> Result<Vec<Subfolder>, FailReason> {
+    let read = std::fs::read_dir(path).map_err(|e| reason_of(&e))?;
+    Ok(read
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let file_type = entry.file_type().ok()?;
+            is_listed_folder(&name, file_type)
+                .then(|| Subfolder { path: entry.path().to_string_lossy().into_owned(), name })
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn list_subfolders(path: String) -> Result<Vec<Subfolder>, FailReason> {
+    crate::blocking(move || subfolders(Path::new(&path))).await
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderStat {
+    pub path: String,
+    pub images: usize,
+    pub videos: usize,
+    pub has_subfolders: bool,
+    pub readable: bool,
+}
+
+/// Counts photos, videos and subfolders by name and entry type only: no
+/// stat, so even 50,000 files take a few milliseconds.
+pub fn stat(path: &Path) -> FolderStat {
+    let mut result = FolderStat {
+        path: path.to_string_lossy().into_owned(),
+        images: 0,
+        videos: 0,
+        has_subfolders: false,
+        readable: false,
+    };
+    let Ok(read) = std::fs::read_dir(path) else { return result };
+    result.readable = true;
+    for entry in read.flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        let Ok(file_type) = entry.file_type() else { continue };
+        if file_type.is_dir() {
+            result.has_subfolders |= is_listed_folder(&name, file_type);
+        } else if !name.starts_with('.') {
+            // Links count by name; scan checks their target when listing.
+            match kind_of(&name) {
+                Some(Kind::Video) => result.videos += 1,
+                Some(_) => result.images += 1,
+                None => {}
+            }
+        }
+    }
+    result
+}
+
+/// Counts for the folders the tree shows, one message per folder.
+#[tauri::command]
+pub async fn folder_stats(paths: Vec<String>, on_stat: Channel<FolderStat>) {
+    crate::blocking(move || {
+        for path in paths {
+            if on_stat.send(stat(Path::new(&path))).is_err() {
+                break;
+            }
+        }
+    })
+    .await
 }
 
 /// `photo.jpg.xmp` (Lichtkasten, darktable) or `photo.xmp` (Lightroom),
@@ -358,6 +462,70 @@ mod tests {
         let events = collect(&closed);
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(events, [ScanEvent::Failed { reason: FailReason::NoPermission }]);
+    }
+
+    #[test]
+    fn the_tree_shows_real_folders_only() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["Urlaub 2024", "Geburtstag Łucja", ".git", "Fotos.photoslibrary", "Tool.APP", "v1.2"] {
+            fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        touch(dir.path(), "a.jpg");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.path().join("Urlaub 2024"), dir.path().join("Verknüpfung")).unwrap();
+
+        let mut names: Vec<_> = subfolders(dir.path()).unwrap().into_iter().map(|s| s.name).collect();
+        names.sort();
+        assert_eq!(names, ["Geburtstag Łucja", "Urlaub 2024", "v1.2"]);
+        assert_eq!(
+            collect(dir.path()).last(),
+            Some(&ScanEvent::Finished { images: 1, videos: 0, folders: 3 }),
+            "packages and hidden folders are no subfolders in the summary either"
+        );
+        assert_eq!(subfolders(&dir.path().join("gone")), Err(FailReason::NotFound));
+    }
+
+    #[test]
+    fn counts_photos_videos_and_subfolders() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["a.jpg", "b.NEF", "c.mov", "d.txt", ".e.jpg"] {
+            touch(dir.path(), name);
+        }
+        let st = stat(dir.path());
+        assert_eq!((st.images, st.videos, st.has_subfolders, st.readable), (2, 1, false, true));
+        fs::create_dir(dir.path().join("Library.photoslibrary")).unwrap();
+        assert!(!stat(dir.path()).has_subfolders, "a package is no subfolder");
+        fs::create_dir(dir.path().join("2024")).unwrap();
+        assert!(stat(dir.path()).has_subfolders);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn marks_folders_without_access_as_unreadable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let closed = dir.path().join("closed");
+        fs::create_dir(&closed).unwrap();
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+        let st = stat(&closed);
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!st.readable);
+    }
+
+    /// `cargo test --release -- --ignored counts_50000_photos_quickly --nocapture`
+    #[test]
+    #[ignore = "measurement, see docs/entwicklung.md"]
+    fn counts_50000_photos_quickly() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..50_000 {
+            fs::File::create(dir.path().join(format!("IMG_{i:05}.jpg"))).unwrap();
+        }
+        let start = std::time::Instant::now();
+        let st = stat(dir.path());
+        let took = start.elapsed();
+        println!("counted {} after {took:?}", st.images);
+        assert_eq!(st.images, 50_000);
+        assert!(took.as_millis() < 100, "took {took:?}");
     }
 
     /// `cargo test --release -- --ignored scans_50000_photos_quickly --nocapture`
