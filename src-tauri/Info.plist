@@ -21,5 +21,47 @@
   <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Speicherkarten und externen Platten anzeigen.</string>
   <key>NSNetworkVolumesUsageDescription</key>
   <string>Lichtkasten zeigt die Fotos in den Ordnern, die du öffnest. Ohne Zugriff kann es keine Bilder auf Netzlaufwerken anzeigen.</string>
+  <!-- Folders, photos and videos: Lichtkasten appears under "Open With",
+       accepts them on its dock icon and from `open`. Alternate: it never
+       becomes the default app for anything. -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Folder</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.folder</string>
+      </array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Image</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.image</string>
+      </array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Movie</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.movie</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>

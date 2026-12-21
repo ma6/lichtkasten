@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -211,6 +211,28 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         emit(ScanEvent::Batch { entries: batch });
     }
     emit(ScanEvent::Finished { images, videos, folders });
+}
+
+/// What to show for paths handed in from outside (Finder, dock, drop,
+/// command line): a folder, and optionally the photo to select in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenTarget {
+    pub folder: PathBuf,
+    pub select: Option<String>,
+}
+
+/// The first of `paths` Lichtkasten can show: a folder as itself, a photo
+/// or video as its folder with the file selected. `None` if none fits.
+pub fn resolve_open(paths: &[PathBuf]) -> Option<OpenTarget> {
+    paths.iter().find_map(|path| {
+        let meta = std::fs::metadata(path).ok()?;
+        if meta.is_dir() {
+            return Some(OpenTarget { folder: path.clone(), select: None });
+        }
+        let name = path.file_name()?.to_str()?;
+        kind_of(name)?;
+        Some(OpenTarget { folder: path.parent()?.to_path_buf(), select: Some(name.to_owned()) })
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -510,6 +532,30 @@ mod tests {
         let st = stat(&closed);
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(!st.readable);
+    }
+
+    #[test]
+    fn resolves_what_was_handed_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let photos = dir.path().join("Urlaub");
+        fs::create_dir(&photos).unwrap();
+        for name in ["IMG_1.jpg", "clip.mov", "Bericht.pdf"] {
+            touch(&photos, name);
+        }
+        let folder = |path: &Path| OpenTarget { folder: path.to_path_buf(), select: None };
+        let photo = |name: &str| OpenTarget { folder: photos.clone(), select: Some(name.into()) };
+
+        assert_eq!(resolve_open(std::slice::from_ref(&photos)), Some(folder(&photos)));
+        assert_eq!(resolve_open(&[photos.join("IMG_1.jpg")]), Some(photo("IMG_1.jpg")));
+        assert_eq!(resolve_open(&[photos.join("clip.mov")]), Some(photo("clip.mov")));
+        assert_eq!(resolve_open(&[photos.join("Bericht.pdf")]), None);
+        assert_eq!(resolve_open(&[dir.path().join("gone")]), None);
+        assert_eq!(resolve_open(&[]), None);
+        assert_eq!(
+            resolve_open(&[photos.join("Bericht.pdf"), dir.path().join("gone"), photos.join("IMG_1.jpg")]),
+            Some(photo("IMG_1.jpg")),
+            "the first one that can be shown wins"
+        );
     }
 
     /// `cargo test --release -- --ignored counts_50000_photos_quickly --nocapture`

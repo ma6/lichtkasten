@@ -58,6 +58,8 @@ export const folder = $state({
   videos: 0,
   folders: 0,
   reason: null as FailReason | null,
+  /** A photo to point at, when a single photo was opened from outside. */
+  selected: null as string | null,
 });
 
 /** Counts calls, so events of a scan that was overtaken are dropped. */
@@ -75,6 +77,7 @@ export function openFolder(path: string): Promise<void> {
     videos: 0,
     folders: 0,
     reason: null,
+    selected: null,
   });
   if (!isTauri()) return Promise.resolve();
 

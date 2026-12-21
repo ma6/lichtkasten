@@ -13,7 +13,14 @@ struct AppState {
     /// Language of the native menu, so it can be rebuilt at any time.
     menu_lang: Mutex<menu::Lang>,
     /// A folder waiting for the main window to pick it up (open_folder).
-    pending_open: Mutex<Option<String>>,
+    pending_open: Mutex<Option<PendingOpen>>,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct PendingOpen {
+    path: String,
+    /// A photo to select in it, when a single photo was opened.
+    select: Option<String>,
 }
 
 /// Tells the main window that a folder waits in `take_pending_open`.
@@ -107,11 +114,11 @@ pub(crate) fn refresh_menu(app: &AppHandle) {
 /// drag and drop (#4) and "Open With" (#5). Remembers it as recent and
 /// hands it to the main window, creating the window if it was closed.
 /// Nothing is copied: the path is all that moves.
-pub(crate) fn open_folder(app: &AppHandle, path: PathBuf) {
+pub(crate) fn open_folder(app: &AppHandle, path: PathBuf, select: Option<String>) {
     let path = path.to_string_lossy().into_owned();
     recent::add(app, &path);
     refresh_menu(app);
-    *app.state::<AppState>().pending_open.lock().expect("pending open lock") = Some(path);
+    *app.state::<AppState>().pending_open.lock().expect("pending open lock") = Some(PendingOpen { path, select });
     match app.get_webview_window("main") {
         Some(window) => {
             let _ = window.unminimize();
@@ -126,9 +133,30 @@ pub(crate) fn open_folder(app: &AppHandle, path: PathBuf) {
     }
 }
 
+/// Opens what came from outside (Finder, dock, drop, command line).
+/// Returns false if none of it is a folder, photo or video.
+fn open_paths_from_outside(app: &AppHandle, paths: &[PathBuf]) -> bool {
+    match folder::resolve_open(paths) {
+        Some(target) => {
+            open_folder(app, target.folder, target.select);
+            true
+        }
+        None => false,
+    }
+}
+
+/// Paths dropped on the window.
+#[tauri::command]
+async fn open_paths(app: AppHandle, paths: Vec<String>) -> bool {
+    let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    // resolve_open stats the paths: off the main thread.
+    let handle = app.clone();
+    blocking(move || open_paths_from_outside(&handle, &paths)).await
+}
+
 /// The folder waiting for the main window, once.
 #[tauri::command]
-fn take_pending_open(app: AppHandle) -> Option<String> {
+fn take_pending_open(app: AppHandle) -> Option<PendingOpen> {
     app.state::<AppState>().pending_open.lock().expect("pending open lock").take()
 }
 
@@ -137,7 +165,7 @@ fn show_folder_dialog(app: &AppHandle) {
     let handle = app.clone();
     app.dialog().file().pick_folder(move |picked| {
         if let Some(path) = picked.and_then(|p| p.into_path().ok()) {
-            open_folder(&handle, path);
+            open_folder(&handle, path, None);
         }
     });
 }
@@ -151,7 +179,7 @@ fn choose_folder(app: AppHandle) {
 /// A folder from the recent list on the start screen.
 #[tauri::command]
 fn open_recent_folder(app: AppHandle, path: String) {
-    open_folder(&app, PathBuf::from(path));
+    open_folder(&app, PathBuf::from(path), None);
 }
 
 /// System Settings at Privacy & Security › Files and Folders, where the
@@ -245,6 +273,14 @@ pub fn run() {
             });
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
+            // Paths on the command line (mostly the dev build; the
+            // lichtkasten command and Finder use Opened below).
+            let args: Vec<PathBuf> = std::env::args_os()
+                .skip(1)
+                .filter(|a| !a.to_string_lossy().starts_with('-'))
+                .filter_map(|a| std::path::absolute(a).ok())
+                .collect();
+            open_paths_from_outside(app.handle(), &args);
             Ok(())
         })
         .on_menu_event(|app, event| {
@@ -254,7 +290,7 @@ pub fn run() {
             } else if let Some(index) = id.strip_prefix(menu::RECENT_PREFIX) {
                 let list = recent::load(app);
                 if let Some(path) = index.parse::<usize>().ok().and_then(|i| list.get(i)) {
-                    open_folder(app, PathBuf::from(path));
+                    open_folder(app, PathBuf::from(path), None);
                 }
             } else if id == menu::CLEAR_RECENT_ID {
                 recent::save(app, &[]);
@@ -284,6 +320,7 @@ pub fn run() {
             licence_text,
             system_locale,
             take_pending_open,
+            open_paths,
             choose_folder,
             open_recent_folder,
             open_privacy_settings,
@@ -294,6 +331,17 @@ pub fn run() {
             recent::remove_recent_folder,
             recent::clear_recent_folders
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Finder ("Open With", double-click), the dock icon, `open` and
+            // the lichtkasten command (see Info.plist, document types).
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                let paths: Vec<PathBuf> = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                open_paths_from_outside(app, &paths);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

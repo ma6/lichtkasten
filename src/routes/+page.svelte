@@ -3,7 +3,7 @@
   // opaque surface. Shows the open folder, or the start screen with the
   // recent folders. Opens Settings and About for the native menu, because
   // only the frontend knows the translated window titles.
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -47,10 +47,10 @@
 
   /** Picks up a folder Rust has opened (menu, dialog, later drag and drop). */
   async function takePending() {
-    const path = await invoke<string | null>("take_pending_open");
-    if (path === null) return;
+    const pending = await invoke<{ path: string; select: string | null } | null>("take_pending_open");
+    if (pending === null) return;
     void loadRecent();
-    await openRoot(path);
+    await openRoot(pending.path, pending.select);
   }
 
   /** A recent folder from the start screen: through Rust, like the menu. */
@@ -77,6 +77,16 @@
     if (folder.videos > 0) parts.push(count("folder.videos", folder.videos));
     return parts.join(", ");
   }
+
+  // A photo opened from outside: show where it is in its folder.
+  let filesList = $state<HTMLUListElement>();
+  $effect(() => {
+    if (folder.status !== "done" || !folder.selected) return;
+    const name = folder.selected;
+    void tick().then(() =>
+      filesList?.querySelector(`[data-name="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "center" }),
+    );
+  });
 
   // Window title: the folder's name, for the Window menu and Mission Control.
   $effect(() => {
@@ -206,9 +216,13 @@
         </div>
       {:else}
         <!-- Placeholder until the grid with thumbnails (#6). -->
-        <ul class="files" aria-label={t("folder.listLabel", { name: folder.name })}>
+        <ul class="files" aria-label={t("folder.listLabel", { name: folder.name })} bind:this={filesList}>
           {#each folder.entries as entry (entry.name)}
-            <li>
+            <li
+              data-name={entry.name}
+              class={{ selected: entry.name === folder.selected }}
+              aria-current={entry.name === folder.selected ? "true" : undefined}
+            >
               <span class="file-name">{entry.name}</span>
               <span class="text-secondary">{formatFileSize(entry.size, i18n.locale)}</span>
             </li>
@@ -339,6 +353,10 @@
     /* Keeps 50,000 rows cheap until the virtual grid arrives (#6). */
     content-visibility: auto;
     contain-intrinsic-size: auto 28px;
+  }
+
+  .files li.selected {
+    background: var(--selection);
   }
 
   .file-name {

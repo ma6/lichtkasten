@@ -5,7 +5,7 @@
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import { folderName, openFolder, sortByName, type FailReason } from "./folder.svelte";
+import { folder, folderName, openFolder, sortByName, type FailReason } from "./folder.svelte";
 
 export interface Subfolder {
   name: string;
@@ -120,12 +120,17 @@ export function resetTree(): void {
   requested.clear();
 }
 
-/** A folder opened from outside the tree (menu, dialog, recent): new root. */
-export function openRoot(path: string): Promise<void> {
+/**
+ * A folder opened from outside the tree (menu, dialog, recent, Finder,
+ * drop): new root. `select` names a photo in it to point at.
+ */
+export function openRoot(path: string, select: string | null = null): Promise<void> {
   resetTree();
   rootState.root = path;
   void expand(path);
-  return openFolder(path);
+  const loading = openFolder(path);
+  folder.selected = select;
+  return loading;
 }
 
 export async function expand(path: string): Promise<void> {
