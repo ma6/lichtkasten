@@ -192,18 +192,12 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
                 Err(_) => continue,
             }
         };
-        let modified = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64);
-        let has_sidecar = !kind.is_video() && has_sidecar(&name, &lower);
         if kind.is_video() {
             videos += 1;
         } else {
             images += 1;
         }
-        batch.push(Entry { name, kind, size: meta.len(), modified, has_sidecar });
+        batch.push(entry_for(name, kind, &meta, &lower));
         if batch.len() == BATCH_SIZE {
             emit(ScanEvent::Batch { entries: std::mem::replace(&mut batch, Vec::with_capacity(BATCH_SIZE)) });
         }
@@ -315,6 +309,31 @@ pub async fn folder_stats(paths: Vec<String>, on_stat: Channel<FolderStat>) {
 
 /// `photo.jpg.xmp` (Lichtkasten, darktable) or `photo.xmp` (Lightroom),
 /// compared without case, as on the default macOS file systems.
+/// The entry for one photo or video, as the scan reports it.
+fn entry_for(name: String, kind: Kind, meta: &std::fs::Metadata, lower_names: &HashSet<String>) -> Entry {
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64);
+    let has_sidecar = !kind.is_video() && has_sidecar(&name, lower_names);
+    Entry { name, kind, size: meta.len(), modified, has_sidecar }
+}
+
+/// The entry for a single file, the same the scan would report (used when
+/// a photo comes back from the Trash). None if it is not a photo or video.
+pub fn entry_at(path: &Path) -> Option<Entry> {
+    let name = path.file_name()?.to_str()?.to_owned();
+    let kind = kind_of(&name)?;
+    let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
+    let lower: HashSet<String> = std::fs::read_dir(path.parent()?)
+        .ok()?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .map(|n| n.to_lowercase())
+        .collect();
+    Some(entry_for(name, kind, &meta, &lower))
+}
+
 fn has_sidecar(name: &str, lower_names: &HashSet<String>) -> bool {
     let name = name.to_lowercase();
     if lower_names.contains(&format!("{name}.xmp")) {

@@ -2,6 +2,7 @@ mod folder;
 mod menu;
 mod recent;
 mod thumbs;
+mod trash;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -280,6 +281,7 @@ pub fn run() {
             pending_open: Mutex::new(None),
             early_open: Mutex::new(Some(Vec::new())),
         })
+        .manage(trash::TrashState::default())
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
             thumbs::handle(ctx.app_handle(), request, responder)
         })
@@ -345,6 +347,8 @@ pub fn run() {
             folder::list_subfolders,
             folder::folder_stats,
             thumbs::thumbs_visible,
+            trash::trash_photo,
+            trash::undo_trash,
             recent::recent_folders,
             recent::remove_recent_folder,
             recent::clear_recent_folders
