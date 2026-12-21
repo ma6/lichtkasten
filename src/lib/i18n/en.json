@@ -7,8 +7,53 @@
   },
   "home": {
     "title": "Welcome",
-    "empty": "Lichtkasten is taking shape here: a viewer for the photos in your folders that leaves the files where they are. Colour scheme, language and updates are in Settings.",
+    "empty": "Open a folder to see its photos. Lichtkasten leaves the files where they are and never changes an original.",
+    "openFolder": "Open Folder…",
     "openSettings": "Settings…"
+  },
+  "recent": {
+    "title": "Recent",
+    "unavailable": "not available",
+    "clear": "Clear List"
+  },
+  "folder": {
+    "loading": "Reading “{name}”…",
+    "loaded": "“{name}”: {summary}",
+    "images": "{n} photos",
+    "images_one": "1 photo",
+    "videos": "{n} videos",
+    "videos_one": "1 video",
+    "readOnly": "This folder is read-only. You can view the photos but not add stars or tags.",
+    "listLabel": "Photos and videos in “{name}”",
+    "empty": "There are no photos or videos in this folder.",
+    "emptyWithFolders": "There are no photos or videos in this folder, but {n} subfolders. Open one of them.",
+    "emptyWithFolders_one": "There are no photos or videos in this folder, but one subfolder. Open it.",
+    "openOther": "Open Another Folder…",
+    "removeRecent": "Remove from List",
+    "retry": "Try Again",
+    "openPrivacySettings": "Open System Settings…",
+    "error": {
+      "notFound": {
+        "title": "“{name}” is no longer there",
+        "text": "The folder may have been moved, renamed or deleted, or its disk is not connected. Connect the disk or open another folder."
+      },
+      "notAFolder": {
+        "title": "“{name}” is not a folder",
+        "text": "Lichtkasten opens folders. Choose a folder."
+      },
+      "deniedByMacos": {
+        "title": "macOS does not let Lichtkasten open “{name}”",
+        "text": "Allow access in System Settings under Privacy & Security › Files and Folders, then open the folder again."
+      },
+      "noPermission": {
+        "title": "You may not read “{name}”",
+        "text": "Ask the person who owns the folder for access, or open another folder."
+      },
+      "other": {
+        "title": "“{name}” could not be read",
+        "text": "Try again or open another folder."
+      }
+    }
   },
   "settings": {
     "title": "Settings",

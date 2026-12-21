@@ -7,8 +7,53 @@
   },
   "home": {
     "title": "Willkommen",
-    "empty": "Hier entsteht Lichtkasten: ein Bildbetrachter für die Fotos in deinen Ordnern, der die Dateien lässt, wo sie sind. Farbschema, Sprache und Updates findest du in den Einstellungen.",
+    "empty": "Öffne einen Ordner, um seine Fotos zu sehen. Lichtkasten lässt die Dateien, wo sie sind, und verändert keine Originale.",
+    "openFolder": "Ordner öffnen …",
     "openSettings": "Einstellungen …"
+  },
+  "recent": {
+    "title": "Zuletzt geöffnet",
+    "unavailable": "nicht verfügbar",
+    "clear": "Liste leeren"
+  },
+  "folder": {
+    "loading": "Liest „{name}“ …",
+    "loaded": "„{name}“: {summary}",
+    "images": "{n} Bilder",
+    "images_one": "1 Bild",
+    "videos": "{n} Videos",
+    "videos_one": "1 Video",
+    "readOnly": "Dieser Ordner ist schreibgeschützt. Du kannst die Bilder ansehen, aber keine Sterne oder Tags setzen.",
+    "listLabel": "Fotos und Videos in „{name}“",
+    "empty": "In diesem Ordner sind keine Bilder oder Videos.",
+    "emptyWithFolders": "In diesem Ordner sind keine Bilder oder Videos, aber {n} Unterordner. Öffne einen davon.",
+    "emptyWithFolders_one": "In diesem Ordner sind keine Bilder oder Videos, aber ein Unterordner. Öffne ihn.",
+    "openOther": "Anderen Ordner öffnen …",
+    "removeRecent": "Aus der Liste entfernen",
+    "retry": "Erneut versuchen",
+    "openPrivacySettings": "Systemeinstellungen öffnen …",
+    "error": {
+      "notFound": {
+        "title": "„{name}“ ist nicht mehr da",
+        "text": "Vielleicht wurde der Ordner verschoben, umbenannt oder gelöscht, oder die Platte ist nicht angeschlossen. Schließ die Platte an oder öffne einen anderen Ordner."
+      },
+      "notAFolder": {
+        "title": "„{name}“ ist kein Ordner",
+        "text": "Lichtkasten öffnet Ordner. Wähl einen Ordner aus."
+      },
+      "deniedByMacos": {
+        "title": "macOS erlaubt Lichtkasten keinen Zugriff auf „{name}“",
+        "text": "Erlaube den Zugriff in den Systemeinstellungen unter Datenschutz & Sicherheit › Dateien und Ordner. Öffne den Ordner danach noch einmal."
+      },
+      "noPermission": {
+        "title": "Du hast keine Leserechte für „{name}“",
+        "text": "Bitte die Person, der der Ordner gehört, um Zugriff, oder öffne einen anderen Ordner."
+      },
+      "other": {
+        "title": "„{name}“ ließ sich nicht lesen",
+        "text": "Versuch es noch einmal oder öffne einen anderen Ordner."
+      }
+    }
   },
   "settings": {
     "title": "Einstellungen",

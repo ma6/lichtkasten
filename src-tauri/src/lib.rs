@@ -148,6 +148,26 @@ fn choose_folder(app: AppHandle) {
     show_folder_dialog(&app);
 }
 
+/// A folder from the recent list on the start screen.
+#[tauri::command]
+fn open_recent_folder(app: AppHandle, path: String) {
+    open_folder(&app, PathBuf::from(path));
+}
+
+/// System Settings at Privacy & Security › Files and Folders, where the
+/// user allows what macOS refused (TCC). Opened from Rust, so the opener
+/// scope of the webview stays limited to web links.
+#[tauri::command]
+fn open_privacy_settings(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders",
+            None::<&str>,
+        )
+        .map_err(|e| e.to_string())
+}
+
 /// The app's own licence ("license") or the third-party notices ("notices"),
 /// read from the bundle; during development from the repository.
 #[tauri::command]
@@ -265,6 +285,8 @@ pub fn run() {
             system_locale,
             take_pending_open,
             choose_folder,
+            open_recent_folder,
+            open_privacy_settings,
             folder::scan_folder,
             recent::recent_folders,
             recent::remove_recent_folder,
