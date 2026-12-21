@@ -61,6 +61,10 @@
     "items_one": "1 Bild oder Video",
     "noAccess": "kein Zugriff"
   },
+  "drop": {
+    "release": "Zum Öffnen loslassen",
+    "unsupported": "Lichtkasten zeigt nur Ordner, Bilder und Videos."
+  },
   "settings": {
     "title": "Einstellungen",
     "sections": {

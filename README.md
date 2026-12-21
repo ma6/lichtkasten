@@ -84,8 +84,8 @@ a network drive. Lichtkasten shows the photos and videos in it right where
 they are. Nothing is imported, copied or moved.
 
 You can also open a folder, photo or video from the Finder: right-click it
-and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten icon
-in the Dock. A single photo opens its folder with the photo highlighted.
+and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten
+window or its icon in the Dock. A single photo opens its folder with the photo highlighted.
 Lichtkasten never makes itself the default app for photos or folders.
 
 **From the terminal:**

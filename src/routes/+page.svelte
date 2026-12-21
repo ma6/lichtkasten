@@ -7,6 +7,7 @@
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
+  import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatFileSize, formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
@@ -18,6 +19,11 @@
   import FolderTree from "$lib/components/FolderTree.svelte";
 
   let recent = $state<RecentFolder[]>([]);
+  /** Something is being dragged over the window. */
+  let dropping = $state(false);
+  /** Shown for a few seconds when a drop held nothing to open. */
+  let dropNotice = $state("");
+  let dropNoticeTimer: ReturnType<typeof setTimeout> | undefined;
   let appTitle = "";
 
   function openSettings() {
@@ -70,6 +76,19 @@
     await loadRecent();
   }
 
+  async function onDrop(paths: string[]) {
+    if (paths.length === 0) return;
+    const opened = await invoke<boolean>("open_paths", { paths });
+    clearTimeout(dropNoticeTimer);
+    if (opened) {
+      dropNotice = "";
+      return;
+    }
+    dropNotice = t("drop.unsupported");
+    announce(dropNotice);
+    dropNoticeTimer = setTimeout(() => (dropNotice = ""), 5000);
+  }
+
   function summary(): string {
     const parts: string[] = [];
     const count = (key: string, n: number) => t(key, { count: n, n: formatNumber(n, i18n.locale) });
@@ -111,6 +130,15 @@
       listen("menu://open-about", openAbout),
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadRecent()),
+      getCurrentWebview().onDragDropEvent((event) => {
+        const drag = event.payload;
+        if (drag.type === "enter" || drag.type === "over") dropping = true;
+        else if (drag.type === "leave") dropping = false;
+        else {
+          dropping = false;
+          void onDrop(drag.paths);
+        }
+      }),
       listen(UPDATE_FOUND, () => void updater.check(true)),
       listen(UPDATE_INSTALL, () => void installFromSettings()),
     ];
@@ -141,6 +169,10 @@
 
   <main class="content">
     <div class="titlebar" data-tauri-drag-region></div>
+
+    {#if dropNotice}
+      <p class="drop-notice" role="status">{dropNotice}</p>
+    {/if}
 
     {#if folder.status === "idle"}
       <div class="start">
@@ -231,6 +263,12 @@
       {/if}
     {/if}
   </main>
+
+  {#if dropping}
+    <div class="drop-overlay" aria-hidden="true">
+      <p>{t("drop.release")}</p>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -249,6 +287,35 @@
     border-right: var(--border-width) solid var(--separator);
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .layout {
+    position: relative;
+  }
+
+  .drop-overlay {
+    position: absolute;
+    inset: var(--space-2);
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    pointer-events: none;
+  }
+
+  .drop-overlay p {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-medium);
+    color: var(--accent-ink);
+  }
+
+  .drop-notice {
+    margin: var(--space-3) var(--space-6) 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+    color: var(--status-info);
   }
 
   .sidebar-end {

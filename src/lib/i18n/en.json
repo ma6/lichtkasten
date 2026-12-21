@@ -61,6 +61,10 @@
     "items_one": "1 photo or video",
     "noAccess": "no access"
   },
+  "drop": {
+    "release": "Release to open",
+    "unsupported": "Lichtkasten shows only folders, photos and videos."
+  },
   "settings": {
     "title": "Settings",
     "sections": {
