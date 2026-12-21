@@ -18,6 +18,10 @@ Nutzende ist. Sie nutzt die englischen Begriffe aus dem Glossar und
 
 - **Anrede:** „Du“, kollegial. Auf Englisch knapp und direkt mit „you“.
   Die Anrede wird nie gemischt.
+- **Zielgruppe:** Menschen, die Fotos als Hobby machen. Alltagswörter statt
+  Fachsprache der Bildbearbeitung („Aufhellen“, nicht „Belichtungskorrektur
+  +EV“); unvermeidliche Fachbegriffe wie EXIF oder RAW beim ersten Auftreten
+  erklären.
 - **Ton:** ruhig und sachlich. Keine Ausrufezeichen, keine Alarmwörter,
   kein „leider“, keine Schuldzuweisung.
 - **Sprachen:** Deutsch und Englisch. Jeder Text existiert in beiden
@@ -101,3 +105,23 @@ auftauchen.
 | Nach Updates suchen | check for updates | bei GitHub nach einer neuen Version fragen; beim Start oder mit „Jetzt suchen“ |
 | Neuerungen | what’s new | die Release-Notes einer Version auf GitHub |
 | Drittlizenzen | third-party licences | Lizenzen aller mitgelieferten Software, im Fenster „Über“ |
+| Datei (Menü) | File | Menü mit „Ordner öffnen …“; heißt im heutigen macOS „Datei“, nicht mehr „Ablage“ |
+| Ordner | folder | ein Ordner im Finder; Lichtkasten zeigt seine Bilder, ohne sie zu importieren |
+| Ordner öffnen … | Open Folder… | Menü „Datei“, ⌘O |
+| Zuletzt geöffnet | Recent | zuletzt geöffnete Ordner, Seitenleiste und Menü „Datei“ |
+| gemerkter Ordner, Ordner merken, Nicht mehr merken | saved folder, Save Folder, Remove from Saved | Ordner, die dauerhaft in der Seitenleiste stehen und überwacht werden |
+| Ordnerbaum | folder tree | Unterordner eines Ordners in der Seitenleiste |
+| Raster | grid | Ansicht mit Vorschaubildern |
+| Einzelansicht | single view | ein Bild groß, mit ←/→ durch den Ordner |
+| Vorschaubild | thumbnail | kleines Bild im Raster |
+| Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“ |
+| Tag | tag | Stichwort an einem Bild |
+| Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts |
+| Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern |
+| Bearbeitung | edit | nicht destruktive Änderung, das Original bleibt unverändert |
+| Original | original | die Bilddatei, wie sie im Ordner liegt |
+| Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original |
+| Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität |
+| Diashow | slideshow | Bilder nacheinander im Vollbild |
+| Begleitdatei | sidecar file | `bild.jpg.xmp` neben dem Bild mit Sternen, Tags, Bearbeitungen und Alben |
+| schreibgeschützt | read-only | Ordner, in den Lichtkasten nicht schreiben darf; ansehen geht, ordnen nicht |

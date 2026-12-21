@@ -13,19 +13,33 @@ Nicht Teil der App: eigene Bibliothek oder Importfunktion, Cloud, Sync,
 Konto, Hochladen zu Diensten, Teilen in sozialen Netzen, RAW-Entwicklung für
 Profis, Zugriff auf die Mediathek von Apple Fotos.
 
+**Zielgruppe: Menschen, die Fotos als Hobby machen und sammeln, bewusst kein
+Profi-Werkzeug.** Daraus folgt für jede Funktion:
+
+- Gute Voreinstellungen statt vieler Optionen. Eine neue Einstellung braucht
+  einen Grund, den eine Hobby-Fotografin oder ein Hobby-Fotograf nachvollzieht.
+- Ein Handgriff für das Übliche (ein Klick auf „Automatischer Kontrast“
+  statt Gradationskurve). Regler nur, wo sie im Alltag gebraucht werden.
+- Alltagswörter statt Fachsprache der Bildbearbeitung. Unvermeidliche
+  Fachbegriffe (EXIF, RAW) werden beim ersten Auftreten erklärt.
+- Nicht dazu gehören: Gradationskurven, Ebenen, Masken, Farbmanagement-
+  Optionen, Stapelverarbeitung mit Regeln, Metadaten-Editor, Workflows für
+  Kundenaufträge. Solche Wünsche bekommen das Label `später` oder werden
+  abgelehnt.
+
 ## Grundprinzip (verbindlich, geht jeder Funktion vor)
 
 1. **Die Dateien bleiben, wo sie sind.** Keine Bibliothek, kein Import, kein
    Kopieren oder Verschieben in einen App-Ordner. Die Ordner im Finder sind
    die Struktur.
-2. **Jeder Ordner lässt sich öffnen:** Ablage › Ordner öffnen,
+2. **Jeder Ordner lässt sich öffnen:** Datei › Ordner öffnen,
    Drag-and-drop auf Fenster oder Dock-Symbol, „Öffnen mit“ im Finder,
    Kommandozeile. Ein einzelnes Bild öffnet die Einzelansicht mit seinen
    Nachbarn im Ordner.
 3. **Was in der App gesetzt wird (Sterne, Tags, Bearbeitungen, Alben),
    liegt als Begleitdatei neben den Bildern im selben Ordner,** damit es
    Verschieben, Kopieren und andere Platten übersteht. Das Format legt der
-   erste Plan unter `docs/plaene/` fest.
+   Plan [docs/plaene/grundlagen.md](docs/plaene/grundlagen.md) fest.
 4. **Die App hält höchstens einen Cache** (Vorschaubilder, Suchindex) unter
    `~/Library/Caches/com.martin-gude.lichtkasten`. Er ist jederzeit löschbar,
    wird neu aufgebaut und ist nie die Quelle der Wahrheit. Nichts, was nur im

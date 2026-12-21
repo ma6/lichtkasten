@@ -7,7 +7,9 @@ View, sort and lightly edit the photos in any folder, right where they are.
 Lichtkasten is a fast image viewer for the photos you keep in folders. Open
 any folder and browse it as a grid of thumbnails or one photo at a time, rate
 photos with stars, add tags, collect them in virtual albums, make simple
-edits, export copies and show a slideshow.
+edits, export copies and show a slideshow. It is made for people who take
+and collect photos as a hobby, not as a professional tool: sensible defaults,
+one click for the usual things and no jargon.
 
 Your files stay where they are. There is no library and no import:
 Lichtkasten never copies or moves photos into a folder of its own, and it
