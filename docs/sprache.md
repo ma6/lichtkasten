@@ -115,6 +115,9 @@ auftauchen.
 | Raster | grid | Ansicht mit Vorschaubildern |
 | Einzelansicht | single view | ein Bild groß, mit ←/→ durch den Ordner |
 | Vorschaubild | thumbnail | kleines Bild im Raster |
+| Vergrößern, Verkleinern | Zoom In, Zoom Out | Menü „Darstellung“, ⌘+ und ⌘− |
+| Originalgröße | Actual Size | 100 %: ein Bildpixel auf einem Bildschirmpixel, ⌘0 |
+| Einpassen | Zoom to Fit (Menü), Fit (Button) | das ganze Foto im Fenster, ⌘9 |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“ |

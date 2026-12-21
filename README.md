@@ -145,6 +145,20 @@ back at once.
 Network drives without a Trash keep their photos: delete them in the Finder
 if you really want them gone.
 
+### Look at one photo
+
+Double-click a photo, or press Return or Space, to see it large in the
+window. The left and right arrow keys (or the arrows at the sides) show the
+previous and next photo in the folder; Esc, Space or **Back** return to the
+grid with that photo selected.
+
+To look closer, use **View → Zoom In** (⌘+) and **Zoom Out** (⌘−), pinch on
+the trackpad, or double-click the photo to switch between the whole photo
+and 100 % (one pixel of the photo on one pixel of the screen). **Actual
+Size** (⌘0) and **Zoom to Fit** (⌘9) work as in Preview. Drag a zoomed photo,
+or swipe with two fingers, to move around in it. In the grid, ⌘+ and ⌘−
+make the thumbnails larger and smaller. Videos show a still for now.
+
 If you may not write to a folder (a locked memory card, a read-only network
 share), you can still look at the photos in it. Lichtkasten tells you that
 it cannot save stars or tags there.

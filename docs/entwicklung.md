@@ -102,7 +102,7 @@ src-tauri/               Rust-Kern
   src/menu.rs            natives Menü, übersetzt (mit „Ordner öffnen …“, „Zuletzt geöffnet“)
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
-  src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb
+  src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -177,7 +177,7 @@ Stillstand noch einmal. Erzeugt werden die Bilder hinter `ImageBackend`
 und EXIF-Drehung; Videos über AVFoundation um Sekunde 1. Der Cache liegt unter
 `~/Library/Caches/<identifier>/thumbs/`, Dateiname aus FNV-1a über Pfad,
 Stufe, mtime und Größe, geschrieben per Umbenennen. Löschen ist jederzeit
-gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb:`.
+gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb: lk-image:`.
 Ein schneller Ordner erscheint erst sortiert und vollständig, ein langsamer
 nach 300 ms mit dem, was schon gelesen ist.
 
@@ -200,6 +200,25 @@ getestet. `selected` ist das aktuelle Foto (Tastaturfokus,
 der Startpunkt für ⇧-Bereiche. „Alles auswählen“ (⌘A) ist wie „Widerrufen“
 ein eigener Menüeintrag (`menu://select-all` ans Fenster vorn): In einem
 Textfeld markiert er den Text, sonst alle Fotos.
+
+**Einzelansicht:** `SingleView.svelte` steht an Stelle des Rasters und zeigt
+`folder.selected`; Blättern setzt die Auswahl auf das neue Foto, deshalb
+ist es nach „Zurück“ im Raster ausgewählt. Die Fotos kommen über
+`lk-image://localhost/<Pfad>?s=1280|2560|3840|5120|full&m=<mtime>`
+(`thumbs/mod.rs`): JPEG, PNG, GIF und WebP unverändert von der Platte,
+alles andere (HEIC, TIFF, RAW) als JPEG von `ImageBackend::rendition`, aus
+dem ganzen Bild, nie aus der eingebetteten Vorschau, und im Cache wie die
+Vorschaubilder. Diese Aufträge laufen nicht über die Warteschlange.
+`s=full` lädt die Ansicht erst, wenn beim Zoomen mehr Pixel gezeigt werden,
+als die Bildschirmgröße hat. Die Maße fürs Zoomen liefert `photo_size` aus
+dem Dateikopf, richtig herum gedreht. Zoomstufen, Einpassen und Verschieben
+rechnet `src/lib/view/zoom.ts` (getestet); 100 % heißt ein Bildpixel auf
+einem Bildschirmpixel. Das Menü „Darstellung“ schickt `menu://zoom` mit
+`in`, `out`, `actual` oder `fit`; im Raster ändern `in` und `out` die Größe
+der Vorschaubilder. ⌘+ ist im Menü ⌘=, weil muda kein „+“ kennt; die Ansicht
+nimmt ⌘+ zusätzlich selbst an. Zum Testen öffnet ein Debug-Build mit
+`--view` das Foto auf der Kommandozeile gleich in der Einzelansicht:
+`scripts/dev.sh -- -- --view ~/Pictures/IMG_0001.jpg`.
 
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
