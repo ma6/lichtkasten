@@ -126,3 +126,86 @@ export function closeFolder(): void {
   generation++;
   Object.assign(folder, { status: "idle", path: "", name: "", entries: [], reason: null });
 }
+
+/** Why a move to the Trash or its undo failed (src-tauri/src/trash.rs). */
+export type TrashError =
+  | "notFound"
+  | "readOnly"
+  | "noTrash"
+  | "nothingToUndo"
+  | "occupied"
+  | "goneFromTrash"
+  | "other";
+
+const TRASH_ERRORS: readonly TrashError[] = [
+  "notFound",
+  "readOnly",
+  "noTrash",
+  "nothingToUndo",
+  "occupied",
+  "goneFromTrash",
+  "other",
+];
+
+function trashError(error: unknown): TrashError {
+  return TRASH_ERRORS.includes(error as TrashError) ? (error as TrashError) : "other";
+}
+
+/** The list without `name`, and the photo to select next: the one after it, else the one before. */
+export function removeEntry(entries: Entry[], name: string): { entries: Entry[]; next: string | null } {
+  const index = entries.findIndex((e) => e.name === name);
+  if (index < 0) return { entries, next: null };
+  const rest = entries.slice(0, index).concat(entries.slice(index + 1));
+  return { entries: rest, next: rest[Math.min(index, rest.length - 1)]?.name ?? null };
+}
+
+/** The list with `entry` in its place by name (replacing one of the same name). */
+export function insertEntry(entries: Entry[], entry: Entry): Entry[] {
+  const rest = entries.filter((e) => e.name !== entry.name);
+  const index = rest.findIndex((e) => compareNames(e.name, entry.name) > 0);
+  return index < 0 ? [...rest, entry] : [...rest.slice(0, index), entry, ...rest.slice(index)];
+}
+
+function count(kind: Kind, delta: number) {
+  if (kind === "video") folder.videos += delta;
+  else folder.images += delta;
+}
+
+export type TrashResult = { ok: true; name: string } | { ok: false; error: TrashError };
+
+/** Moves the selected photo to the Trash (#36); then the next one is selected. */
+export async function trashSelected(): Promise<TrashResult | null> {
+  const name = folder.selected;
+  const path = folder.path;
+  if (name === null || folder.status !== "done") return null;
+  try {
+    await invoke("trash_photo", { folder: path, name });
+  } catch (error) {
+    return { ok: false, error: trashError(error) };
+  }
+  if (folder.path === path) {
+    const gone = folder.entries.find((e) => e.name === name);
+    const { entries, next } = removeEntry(folder.entries, name);
+    folder.entries = entries;
+    if (gone) count(gone.kind, -1);
+    if (folder.selected === name) folder.selected = next;
+  }
+  return { ok: true, name };
+}
+
+/** Takes the newest move to the Trash back; selects the photo if its folder is open. */
+export async function undoTrash(): Promise<TrashResult> {
+  let restored: { folder: string; entry: Entry };
+  try {
+    restored = await invoke("undo_trash");
+  } catch (error) {
+    return { ok: false, error: trashError(error) };
+  }
+  if (restored.folder === folder.path && folder.status === "done") {
+    const known = folder.entries.some((e) => e.name === restored.entry.name);
+    folder.entries = insertEntry(folder.entries, restored.entry);
+    if (!known) count(restored.entry.kind, 1);
+    folder.selected = restored.entry.name;
+  }
+  return { ok: true, name: restored.entry.name };
+}

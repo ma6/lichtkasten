@@ -23,7 +23,7 @@
     "images_one": "1 Bild",
     "videos": "{n} Videos",
     "videos_one": "1 Video",
-    "readOnly": "Dieser Ordner ist schreibgeschützt. Du kannst die Bilder ansehen, aber keine Sterne oder Tags setzen.",
+    "readOnly": "Dieser Ordner ist schreibgeschützt. Du kannst die Bilder ansehen, aber keine Sterne oder Tags setzen und keine Fotos in den Papierkorb legen.",
     "listLabel": "Fotos und Videos in „{name}“",
     "empty": "In diesem Ordner sind keine Bilder oder Videos.",
     "emptyWithFolders": "In diesem Ordner sind keine Bilder oder Videos, aber {n} Unterordner. Wähl einen im Ordnerbaum aus.",
@@ -65,6 +65,20 @@
     "size": "Größe der Vorschaubilder",
     "video": "Video",
     "unreadable": "„{name}“ lässt sich nicht anzeigen"
+  },
+  "trash": {
+    "done": "„{name}“ liegt im Papierkorb.",
+    "undo": "Widerrufen",
+    "restored": "„{name}“ ist zurück.",
+    "error": {
+      "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
+      "readOnly": "Dieser Ordner ist schreibgeschützt. Lichtkasten kann daraus nichts in den Papierkorb legen.",
+      "noTrash": "Auf diesem Laufwerk gibt es keinen Papierkorb. Lösch das Foto im Finder, wenn es wirklich weg soll.",
+      "nothingToUndo": "Es gibt nichts zu widerrufen.",
+      "occupied": "Am alten Platz liegt jetzt eine andere Datei mit demselben Namen. Das Foto bleibt im Papierkorb.",
+      "goneFromTrash": "Das Foto ist nicht mehr im Papierkorb. Vielleicht wurde er geleert.",
+      "other": "Das hat nicht geklappt. Versuch es noch einmal."
+    }
   },
   "drop": {
     "release": "Zum Öffnen loslassen",

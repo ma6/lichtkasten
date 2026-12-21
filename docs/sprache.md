@@ -115,6 +115,8 @@ auftauchen.
 | Raster | grid | Ansicht mit Vorschaubildern |
 | Einzelansicht | single view | ein Bild groß, mit ←/→ durch den Ordner |
 | Vorschaubild | thumbnail | kleines Bild im Raster |
+| In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
+| Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“ |
 | Tag | tag | Stichwort an einem Bild |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts |

@@ -23,7 +23,7 @@
     "images_one": "1 photo",
     "videos": "{n} videos",
     "videos_one": "1 video",
-    "readOnly": "This folder is read-only. You can view the photos but not add stars or tags.",
+    "readOnly": "This folder is read-only. You can view the photos but not add stars or tags or move photos to the Trash.",
     "listLabel": "Photos and videos in “{name}”",
     "empty": "There are no photos or videos in this folder.",
     "emptyWithFolders": "There are no photos or videos in this folder, but {n} subfolders. Choose one in the folder tree.",
@@ -65,6 +65,20 @@
     "size": "Thumbnail size",
     "video": "Video",
     "unreadable": "“{name}” can’t be shown"
+  },
+  "trash": {
+    "done": "“{name}” is in the Trash.",
+    "undo": "Undo",
+    "restored": "“{name}” is back.",
+    "error": {
+      "notFound": "The photo is no longer there. Perhaps it was moved or deleted in the Finder.",
+      "readOnly": "This folder is read-only. Lichtkasten can’t move anything from it to the Trash.",
+      "noTrash": "This disk has no Trash. Delete the photo in the Finder if you really want it gone.",
+      "nothingToUndo": "There is nothing to undo.",
+      "occupied": "Another file with the same name is in its place now. The photo stays in the Trash.",
+      "goneFromTrash": "The photo is no longer in the Trash. Perhaps it was emptied.",
+      "other": "That didn’t work. Try again."
+    }
   },
   "drop": {
     "release": "Release to open",

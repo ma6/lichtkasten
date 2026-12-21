@@ -13,8 +13,16 @@
   import { announce } from "$lib/announcer.svelte";
   import { loadSettings, setSetting, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
-  import { closeFolder, folder, openFolder, type RecentFolder } from "$lib/folder/folder.svelte";
-  import { openRoot, resetTree, tree } from "$lib/folder/tree.svelte";
+  import {
+    closeFolder,
+    folder,
+    openFolder,
+    trashSelected,
+    undoTrash,
+    type RecentFolder,
+    type TrashResult,
+  } from "$lib/folder/folder.svelte";
+  import { openRoot, refreshStats, resetTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
@@ -27,6 +35,9 @@
   let dropNotice = $state("");
   let dropNoticeTimer: ReturnType<typeof setTimeout> | undefined;
   let appTitle = "";
+  /** After a move to the Trash or its undo: what happened, with Undo if it can be undone. */
+  let trashNotice = $state<{ text: string; canUndo: boolean } | null>(null);
+  let trashNoticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -91,6 +102,48 @@
     dropNoticeTimer = setTimeout(() => (dropNotice = ""), 5000);
   }
 
+  function showTrashNotice(text: string, canUndo: boolean) {
+    clearTimeout(trashNoticeTimer);
+    trashNotice = { text, canUndo };
+    announce(text);
+    trashNoticeTimer = setTimeout(() => (trashNotice = null), 8000);
+  }
+
+  function afterTrash(result: TrashResult, done: string) {
+    if (result.ok) {
+      showTrashNotice(t(done, { name: result.name }), done === "trash.done");
+      refreshStats(folder.path);
+    } else {
+      showTrashNotice(t(`trash.error.${result.error}`), false);
+    }
+  }
+
+  async function moveToTrash() {
+    const result = await trashSelected();
+    if (result) afterTrash(result, "trash.done");
+  }
+
+  async function undo() {
+    afterTrash(await undoTrash(), "trash.restored");
+  }
+
+  /** ⌘Z: text in a field first, as everywhere on the Mac; else the last move to the Trash. */
+  function onUndo() {
+    const active = document.activeElement;
+    const editing =
+      (active instanceof HTMLInputElement && !["range", "checkbox", "radio", "button"].includes(active.type)) ||
+      active instanceof HTMLTextAreaElement ||
+      (active instanceof HTMLElement && active.isContentEditable);
+    if (editing) document.execCommand("undo");
+    else void undo();
+  }
+
+  // "Move to Trash" in the menu only when there is something to move.
+  $effect(() => {
+    const trashEnabled = folder.status === "done" && folder.writable && folder.selected !== null;
+    if (isTauri()) void invoke("set_photo_menu", { trashEnabled });
+  });
+
   function summary(): string {
     const parts: string[] = [];
     const count = (key: string, n: number) => t(key, { count: n, n: formatNumber(n, i18n.locale) });
@@ -131,6 +184,8 @@
       listen("menu://open-about", openAbout),
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadRecent()),
+      listen("menu://trash", () => void moveToTrash()),
+      listen("menu://undo", onUndo),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -274,6 +329,15 @@
     {/if}
   </main>
 
+  {#if trashNotice}
+    <div class="toast" role="status">
+      <p>{trashNotice.text}</p>
+      {#if trashNotice.canUndo}
+        <button class="button" type="button" onclick={() => void undo()}>{t("trash.undo")}</button>
+      {/if}
+    </div>
+  {/if}
+
   {#if dropping}
     <div class="drop-overlay" aria-hidden="true">
       <p>{t("drop.release")}</p>
@@ -318,6 +382,24 @@
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-medium);
     color: var(--accent-ink);
+  }
+
+  .toast {
+    position: absolute;
+    left: calc(var(--sidebar-width) + var(--space-6));
+    right: var(--space-6);
+    bottom: var(--space-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    max-width: var(--measure);
+    margin-inline: auto;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border: var(--border-width) solid var(--separator);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    color: var(--text);
   }
 
   .drop-notice {

@@ -19,6 +19,9 @@ struct AppState {
     /// Paths that macOS handed over while the app was still starting
     /// (Opened can come before setup has run); `None` once setup is done.
     early_open: Mutex<Option<Vec<PathBuf>>>,
+    /// Whether "Move to Trash" is available (a photo selected, folder
+    /// writable), so a rebuilt menu keeps it.
+    trash_enabled: Mutex<bool>,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -105,8 +108,26 @@ fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
 fn set_menu(app: &AppHandle) -> tauri::Result<()> {
     let lang = *app.state::<AppState>().menu_lang.lock().expect("menu language lock");
     let recent = recent::labels(&recent::load(app));
-    app.set_menu(menu::build(app, lang, &recent)?)?;
+    let trash_enabled = *app.state::<AppState>().trash_enabled.lock().expect("trash lock");
+    app.set_menu(menu::build(app, lang, &recent, trash_enabled)?)?;
     Ok(())
+}
+
+/// The main window says whether a photo can be moved to the Trash now.
+/// Changes only that item: rebuilding the menu on every arrow key would
+/// be wasteful.
+#[tauri::command]
+fn set_photo_menu(app: AppHandle, trash_enabled: bool) {
+    *app.state::<AppState>().trash_enabled.lock().expect("trash lock") = trash_enabled;
+    let Some(menu) = app.menu() else { return };
+    let Ok(items) = menu.items() else { return };
+    for item in items {
+        if let Some(item) = item.as_submenu().and_then(|s| s.get(menu::TRASH_ID))
+            && let Some(item) = item.as_menuitem()
+        {
+            let _ = item.set_enabled(trash_enabled);
+        }
+    }
 }
 
 /// Rebuilds the menu after the recent folders changed. A failure keeps the
@@ -280,6 +301,7 @@ pub fn run() {
             menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
             pending_open: Mutex::new(None),
             early_open: Mutex::new(Some(Vec::new())),
+            trash_enabled: Mutex::new(false),
         })
         .manage(trash::TrashState::default())
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
@@ -315,6 +337,16 @@ pub fn run() {
                 recent::save(app, &[]);
                 refresh_menu(app);
                 let _ = app.emit_to("main", "recent://changed", ());
+            } else if id == menu::TRASH_ID {
+                let _ = app.emit_to("main", "menu://trash", ());
+            } else if id == menu::UNDO_ID {
+                // To the window in front: it knows whether a text field has
+                // the focus (text undo) or not (the main window undoes a
+                // move to the Trash).
+                let windows = app.webview_windows();
+                if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
+                    let _ = window.emit_to(window.label(), "menu://undo", ());
+                }
             } else if event.id() == menu::SETTINGS_ID {
                 // The frontend owns the translated window title; ask it to
                 // open the window so the title matches the UI language.
@@ -347,6 +379,7 @@ pub fn run() {
             folder::list_subfolders,
             folder::folder_stats,
             thumbs::thumbs_visible,
+            set_photo_menu,
             trash::trash_photo,
             trash::undo_trash,
             recent::recent_folders,

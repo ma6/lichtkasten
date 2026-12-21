@@ -22,6 +22,10 @@ pub const OPEN_FOLDER_ID: &str = "open-folder";
 /// Followed by the index into the recent folders list.
 pub const RECENT_PREFIX: &str = "recent:";
 pub const CLEAR_RECENT_ID: &str = "clear-recent";
+/// Move the selected photo to the Trash (#36); the frontend does it.
+pub const TRASH_ID: &str = "trash";
+/// Our own Undo, so ⌘Z can also take a move to the Trash back.
+pub const UNDO_ID: &str = "undo";
 
 /// Supported UI languages. Anything else falls back to English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +59,7 @@ pub struct Labels {
     pub open_recent: &'static str,
     pub clear_recent: &'static str,
     pub close_window: &'static str,
+    pub trash: &'static str,
     pub edit: &'static str,
     pub undo: &'static str,
     pub redo: &'static str,
@@ -84,6 +89,7 @@ pub fn labels(lang: Lang) -> Labels {
             open_recent: "Zuletzt geöffnet",
             clear_recent: "Liste leeren",
             close_window: "Fenster schließen",
+            trash: "In den Papierkorb legen",
             edit: "Bearbeiten",
             undo: "Widerrufen",
             redo: "Wiederholen",
@@ -110,6 +116,7 @@ pub fn labels(lang: Lang) -> Labels {
             open_recent: "Open Recent",
             clear_recent: "Clear Menu",
             close_window: "Close Window",
+            trash: "Move to Trash",
             edit: "Edit",
             undo: "Undo",
             redo: "Redo",
@@ -128,7 +135,13 @@ pub fn labels(lang: Lang) -> Labels {
 
 /// The menu in `lang`; `recent` are the labels of the recently opened
 /// folders, newest first (see recent.rs).
-pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang, recent: &[String]) -> tauri::Result<Menu<R>> {
+/// `trash_enabled`: a photo is selected in a folder that may be changed.
+pub fn build<R: Runtime>(
+    app: &AppHandle<R>,
+    lang: Lang,
+    recent: &[String],
+    trash_enabled: bool,
+) -> tauri::Result<Menu<R>> {
     let l = labels(lang);
     let open_folder = MenuItem::with_id(app, OPEN_FOLDER_ID, l.open_folder, true, Some("CmdOrCtrl+O"))?;
     let open_recent = Submenu::new(app, l.open_recent, true)?;
@@ -143,13 +156,18 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang, recent: &[String]) -> t
     let about = MenuItem::with_id(app, ABOUT_ID, &l.about, true, None::<&str>)?;
     // Not the predefined item, so the app decides what ⌘W closes.
     let close_window = MenuItem::with_id(app, CLOSE_WINDOW_ID, l.close_window, true, Some("CmdOrCtrl+W"))?;
+    // ⌘⌫ as in the Finder.
+    let trash = MenuItem::with_id(app, TRASH_ID, l.trash, trash_enabled, Some("CmdOrCtrl+Backspace"))?;
+    // Not the predefined item: that goes to the WebView's text editing
+    // only. The frontend undoes text in a field and photo moves elsewhere.
+    let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
 
     let edit = Submenu::with_items(
         app,
         l.edit,
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some(l.undo))?,
+            &undo,
             &PredefinedMenuItem::redo(app, Some(l.redo))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, Some(l.cut))?,
@@ -200,7 +218,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang, recent: &[String]) -> t
             app,
             l.file,
             true,
-            &[&open_folder, &open_recent, &PredefinedMenuItem::separator(app)?, &close_window],
+            &[
+                &open_folder,
+                &open_recent,
+                &PredefinedMenuItem::separator(app)?,
+                &trash,
+                &PredefinedMenuItem::separator(app)?,
+                &close_window,
+            ],
         )?;
         Menu::with_items(app, &[&first, &file, &edit, &view, &window])
     }
@@ -214,6 +239,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang, recent: &[String]) -> t
             &[
                 &open_folder,
                 &open_recent,
+                &PredefinedMenuItem::separator(app)?,
+                &trash,
                 &PredefinedMenuItem::separator(app)?,
                 &close_window,
                 &PredefinedMenuItem::separator(app)?,

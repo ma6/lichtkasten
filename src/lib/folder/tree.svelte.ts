@@ -150,6 +150,12 @@ export function collapse(path: string): void {
 }
 
 /** Asks Rust for the counts of folders not yet known, in one call. */
+/** Counts a folder again, after a photo left it or came back (#36). */
+export function refreshStats(path: string): void {
+  requested.delete(path);
+  requestStats([path]);
+}
+
 export function requestStats(paths: string[]): void {
   const missing = paths.filter((p) => !requested.has(p));
   if (missing.length === 0 || !isTauri()) return;
