@@ -61,6 +61,7 @@ impl Thumbs {
             };
             let response = match result {
                 Ok(jpeg) => {
+                    first_thumbnail_served();
                     // A full disk only costs the cache, never the answer.
                     let _ = self.cache.write(&job.slot, &jpeg);
                     jpeg_response(jpeg)
