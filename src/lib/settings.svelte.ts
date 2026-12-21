@@ -6,6 +6,7 @@
 
 import { isTauri } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
+import { CELL_DEFAULT, CELL_MAX, CELL_MIN } from "$lib/grid/layout";
 
 /** Light or dark; "system" follows the operating system. */
 export type ColourScheme = "system" | "light" | "dark";
@@ -20,6 +21,8 @@ export interface Settings {
   uiLanguage: UiLanguage;
   /** Ask GitHub for a new version at launch. */
   checkForUpdates: boolean;
+  /** Edge of a grid cell in CSS pixels; set by the slider above the grid. */
+  thumbSize: number;
 }
 
 const oneOf =
@@ -33,6 +36,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   colourScheme: oneOf<ColourScheme>(COLOUR_SCHEMES),
   uiLanguage: oneOf<UiLanguage>(UI_LANGUAGES),
   checkForUpdates: isBoolean,
+  thumbSize: (value: unknown): value is number =>
+    typeof value === "number" && Number.isInteger(value) && value >= CELL_MIN && value <= CELL_MAX,
 };
 
 /** Former settings, deleted from the store at launch. */
@@ -58,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colourScheme: "system",
   uiLanguage: "system",
   checkForUpdates: true,
+  thumbSize: CELL_DEFAULT,
 };
 
 export const settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
@@ -67,7 +73,7 @@ export const settingsMeta = $state({ loaded: !isTauri() });
 
 const store = isTauri() ? new LazyStore("settings.json") : null;
 
-function isValid<K extends keyof Settings>(key: K, value: unknown): value is Settings[K] {
+export function isValid<K extends keyof Settings>(key: K, value: unknown): value is Settings[K] {
   return validators[key](value);
 }
 

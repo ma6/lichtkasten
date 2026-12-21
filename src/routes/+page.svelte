@@ -3,20 +3,22 @@
   // opaque surface. Shows the open folder, or the start screen with the
   // recent folders. Opens Settings and About for the native menu, because
   // only the frontend knows the translated window titles.
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { i18n, t } from "$lib/i18n/index.svelte";
-  import { formatFileSize, formatNumber } from "$lib/format";
+  import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
-  import { loadSettings, settings } from "$lib/settings.svelte";
+  import { loadSettings, setSetting, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import { closeFolder, folder, openFolder, type RecentFolder } from "$lib/folder/folder.svelte";
   import { openRoot, resetTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
+  import PhotoGrid from "$lib/components/PhotoGrid.svelte";
+  import { CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
 
   let recent = $state<RecentFolder[]>([]);
   /** Something is being dragged over the window. */
@@ -97,15 +99,14 @@
     return parts.join(", ");
   }
 
-  // A photo opened from outside: show where it is in its folder.
-  let filesList = $state<HTMLUListElement>();
-  $effect(() => {
-    if (folder.status !== "done" || !folder.selected) return;
-    const name = folder.selected;
-    void tick().then(() =>
-      filesList?.querySelector(`[data-name="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "center" }),
-    );
-  });
+  /** The slider: resizes while dragging, stores the size when let go. */
+  function onSizeInput(event: Event) {
+    settings.thumbSize = clampCell(Number((event.currentTarget as HTMLInputElement).value));
+  }
+
+  function onSizeChange() {
+    void setSetting("thumbSize", settings.thumbSize);
+  }
 
   // Window title: the folder's name, for the Window menu and Mission Control.
   $effect(() => {
@@ -225,11 +226,25 @@
       <header class="folder-head">
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">{folder.path}</p>
-        {#if folder.status === "loading"}
-          <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
-        {:else}
-          <p class="text-secondary">{summary()}</p>
-        {/if}
+        <div class="toolbar">
+          {#if folder.status === "loading"}
+            <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
+          {:else}
+            <p class="text-secondary">{summary()}</p>
+          {/if}
+          <input
+            class="size"
+            type="range"
+            min={CELL_MIN}
+            max={CELL_MAX}
+            step="1"
+            value={settings.thumbSize}
+            aria-label={t("grid.size")}
+            title={t("grid.size")}
+            oninput={onSizeInput}
+            onchange={onSizeChange}
+          />
+        </div>
         {#if !folder.writable}
           <p class="note">{t("folder.readOnly")}</p>
         {/if}
@@ -247,19 +262,14 @@
           </div>
         </div>
       {:else}
-        <!-- Placeholder until the grid with thumbnails (#6). -->
-        <ul class="files" aria-label={t("folder.listLabel", { name: folder.name })} bind:this={filesList}>
-          {#each folder.entries as entry (entry.name)}
-            <li
-              data-name={entry.name}
-              class={{ selected: entry.name === folder.selected }}
-              aria-current={entry.name === folder.selected ? "true" : undefined}
-            >
-              <span class="file-name">{entry.name}</span>
-              <span class="text-secondary">{formatFileSize(entry.size, i18n.locale)}</span>
-            </li>
-          {/each}
-        </ul>
+        <PhotoGrid
+          path={folder.path}
+          entries={folder.entries}
+          selected={folder.selected}
+          cell={settings.thumbSize}
+          label={t("folder.listLabel", { name: folder.name })}
+          onselect={(name) => (folder.selected = name)}
+        />
       {/if}
     {/if}
   </main>
@@ -402,31 +412,15 @@
     color: var(--status-info);
   }
 
-  .files {
-    list-style: none;
-    margin: 0;
-    padding: var(--space-2) var(--space-6) var(--space-5);
-    overflow-y: auto;
-    min-height: 0;
-    flex: 1;
-  }
-
-  .files li {
+  .toolbar {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    padding: var(--space-1) 0;
-    border-bottom: var(--border-width) solid var(--separator);
-    /* Keeps 50,000 rows cheap until the virtual grid arrives (#6). */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 28px;
   }
 
-  .files li.selected {
-    background: var(--selection);
-  }
-
-  .file-name {
-    overflow-wrap: anywhere;
+  .size {
+    width: 140px;
+    flex: none;
   }
 </style>

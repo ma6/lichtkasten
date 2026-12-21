@@ -61,6 +61,11 @@
     "items_one": "1 photo or video",
     "noAccess": "no access"
   },
+  "grid": {
+    "size": "Thumbnail size",
+    "video": "Video",
+    "unreadable": "“{name}” can’t be shown"
+  },
   "drop": {
     "release": "Release to open",
     "unsupported": "Lichtkasten shows only folders, photos and videos."

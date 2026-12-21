@@ -22,6 +22,9 @@ export type ScanEvent =
   | { event: "finished"; data: { images: number; videos: number; folders: number } }
   | { event: "failed"; data: { reason: FailReason } };
 
+/** How long a scan may take before the grid shows a first, partial list. */
+const INTERIM_AFTER_MS = 300;
+
 export type Status = "idle" | "loading" | "done" | "failed";
 
 export interface RecentFolder {
@@ -84,6 +87,7 @@ export function openFolder(path: string): Promise<void> {
   // Batches are collected outside the state and sorted once at the end, so
   // 100 batches do not cause 100 re-sorts of a growing list.
   let collected: Entry[] = [];
+  const started = Date.now();
   const channel = new Channel<ScanEvent>();
   channel.onmessage = (message) => {
     if (mine !== generation) return;
@@ -95,8 +99,11 @@ export function openFolder(path: string): Promise<void> {
         break;
       case "batch":
         collected = collected.concat(message.data.entries);
-        // The first batch shows something at once.
-        if (folder.entries.length === 0) folder.entries = sortByName([...collected]);
+        // A slow folder (network, old disk) shows what it has so far. A fast
+        // one waits for the end: the order would change under the grid and
+        // the first thumbnails would be made for the wrong photos.
+        if (folder.entries.length === 0 && Date.now() - started > INTERIM_AFTER_MS)
+          folder.entries = sortByName([...collected]);
         break;
       case "finished":
         folder.entries = sortByName(collected);

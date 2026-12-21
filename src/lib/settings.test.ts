@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, isValid } from "./settings.svelte";
+
+describe("settings", () => {
+  it("accepts thumbnail sizes inside the slider's range only", () => {
+    expect(isValid("thumbSize", DEFAULT_SETTINGS.thumbSize)).toBe(true);
+    expect(isValid("thumbSize", 80)).toBe(true);
+    expect(isValid("thumbSize", 320)).toBe(true);
+    expect(isValid("thumbSize", 79)).toBe(false);
+    expect(isValid("thumbSize", 321)).toBe(false);
+    expect(isValid("thumbSize", 150.5)).toBe(false);
+    expect(isValid("thumbSize", "160")).toBe(false);
+  });
+});

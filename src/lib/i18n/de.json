@@ -61,6 +61,11 @@
     "items_one": "1 Bild oder Video",
     "noAccess": "kein Zugriff"
   },
+  "grid": {
+    "size": "Größe der Vorschaubilder",
+    "video": "Video",
+    "unreadable": "„{name}“ lässt sich nicht anzeigen"
+  },
   "drop": {
     "release": "Zum Öffnen loslassen",
     "unsupported": "Lichtkasten zeigt nur Ordner, Bilder und Videos."
