@@ -133,9 +133,15 @@ smaller; Lichtkasten remembers the size. Click a photo to select it, or move
 with the arrow keys, Page Up, Page Down, Home and End. Videos have a small
 play sign.
 
-To get rid of a photo, select it and choose **File → Move to Trash** (⌘⌫).
-It goes to the Trash together with its sidecar file, never straight into
-oblivion; **Edit → Undo** (⌘Z) or **Undo** in the notice brings it back.
+To select several photos, ⌘-click to add or remove one, ⇧-click to select
+everything from the last photo you clicked to this one, or hold ⇧ while
+moving with the arrow keys. **Edit → Select All** (⌘A) selects the whole
+folder; clicking an empty spot in the grid clears the selection.
+
+To get rid of photos, select them and choose **File → Move to Trash** (⌘⌫).
+They go to the Trash together with their sidecar files, never straight into
+oblivion; **Edit → Undo** (⌘Z) or **Undo** in the notice brings them all
+back at once.
 Network drives without a Trash keep their photos: delete them in the Finder
 if you really want them gone.
 
