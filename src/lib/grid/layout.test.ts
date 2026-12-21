@@ -49,10 +49,11 @@ describe("scrollTopFor", () => {
 });
 
 describe("cachedSize", () => {
-  it("picks the small size while it is sharp, else the large one", () => {
-    expect(cachedSize(160, 2)).toBe(320);
-    expect(cachedSize(161, 2)).toBe(640);
-    expect(cachedSize(300, 1)).toBe(320);
+  it("picks the small size while its short edge is sharp, else the large one", () => {
+    expect(cachedSize(100, 2)).toBe(320);
+    expect(cachedSize(160, 2)).toBe(640);
+    expect(cachedSize(200, 1)).toBe(320);
+    expect(cachedSize(300, 1)).toBe(640);
   });
 });
 

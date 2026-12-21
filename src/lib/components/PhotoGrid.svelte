@@ -242,7 +242,8 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    object-fit: contain;
+    /* Square crops, centred, as in Apple Photos: a calm, even grid. */
+    object-fit: cover;
   }
 
   /* The selection must stand out at a glance, after a click as after a

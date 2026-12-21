@@ -157,7 +157,8 @@ auf Ordner zeigt der Baum nicht. Die Logik für Anzeige und Tasten
 **Vorschaubilder und Raster:** `PhotoGrid` rendert nur die sichtbaren Zeilen
 plus zwei (`lib/grid/layout.ts`). Jede Zelle lädt
 `lk-thumb://localhost/<Pfad>?s=320|640&m=<mtime>` (`convertFileSrc`); die
-Größenstufe folgt aus Zellgröße × `devicePixelRatio`, `m` sorgt für eine neue
+Zellen zeigen quadratische Ausschnitte (`object-fit: cover`); die
+Größenstufe folgt aus Zellgröße × `devicePixelRatio` und der kurzen Kante, `m` sorgt für eine neue
 URL, wenn sich das Foto ändert. In Rust (`src/thumbs/`) beantwortet das
 Schema einen Treffer im Cache sofort, sonst kommt der Auftrag in die
 Warteschlange (`queue.rs`): Worker je Kern (2 bis 8), zuerst was das Raster

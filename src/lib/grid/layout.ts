@@ -55,9 +55,14 @@ export function scrollTopFor(index: number, scrollTop: number, viewport: number,
   return scrollTop;
 }
 
-/** The cached size that is sharp for this cell on this screen. */
+/**
+ * The cached size that is sharp for this cell on this screen. Cells show
+ * square crops, so the short edge counts: a 3:2 photo at 320 px long has
+ * 213 px short, enough only for cells up to that many screen pixels.
+ */
 export function cachedSize(cell: number, devicePixelRatio: number): CachedSize {
-  return cell * devicePixelRatio <= CACHED_SIZES[0] ? CACHED_SIZES[0] : CACHED_SIZES[1];
+  const shortEdge = (CACHED_SIZES[0] * 2) / 3;
+  return cell * devicePixelRatio <= shortEdge ? CACHED_SIZES[0] : CACHED_SIZES[1];
 }
 
 /** Keys that move the selection, as Apple Photos and Finder do. */
