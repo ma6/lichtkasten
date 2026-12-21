@@ -320,6 +320,9 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
             thumbs::handle(ctx.app_handle(), request, responder)
         })
+        .register_asynchronous_uri_scheme_protocol(thumbs::IMAGE_SCHEME, |ctx, request, responder| {
+            thumbs::handle_image(ctx.app_handle(), request, responder)
+        })
         .setup(|app| {
             // Before the window: its first thumbnails ask for this.
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));

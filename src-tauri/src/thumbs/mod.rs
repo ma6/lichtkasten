@@ -5,6 +5,12 @@
 //! (convertFileSrc). A cached thumbnail is answered at once; otherwise the
 //! request waits in the queue for a worker. `m` only keeps the WebView
 //! from showing an old thumbnail after the photo changed.
+//!
+//! The single view (#7) asks for `lk-image://localhost/<encoded path>?s=…`
+//! the same way. Formats WebKit shows itself go out as they are on disk;
+//! the others (HEIC, TIFF, RAW) are turned into a JPEG by the backend,
+//! at screen size or full size, and cached like thumbnails. These never
+//! wait in the thumbnail queue: the photo looked at comes first.
 
 mod backend;
 mod cache;
@@ -26,6 +32,22 @@ use queue::Queue;
 use crate::folder;
 
 pub const SCHEME: &str = "lk-thumb";
+pub const IMAGE_SCHEME: &str = "lk-image";
+
+/// Long edges the single view may ask for: the window's long edge times
+/// the screen scale, rounded up to one of these, so a few cached copies
+/// serve every window size.
+const RENDITION_SIZES: [u32; 4] = [1280, 2560, 3840, 5120];
+/// The cache size of a full-size rendition.
+const FULL: u32 = 0;
+/// Shown by WebKit as they are, with EXIF orientation: sent unchanged.
+const WEB_FORMATS: [(&str, &str); 5] = [
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("png", "image/png"),
+    ("gif", "image/gif"),
+    ("webp", "image/webp"),
+];
 
 pub struct Thumbs {
     cache: Cache,
@@ -101,6 +123,53 @@ impl Thumbs {
     }
 }
 
+impl Thumbs {
+    fn serve_image(&self, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+        let Some((path, size)) = parse_image(request.uri().path(), request.uri().query()) else {
+            return status(StatusCode::BAD_REQUEST);
+        };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            return status(StatusCode::BAD_REQUEST);
+        };
+        match folder::kind_of(name) {
+            Some(kind) if !kind.is_video() => {}
+            _ => return status(StatusCode::UNSUPPORTED_MEDIA_TYPE),
+        }
+        if let Some(mime) = web_format(name) {
+            return match std::fs::read(&path) {
+                Ok(bytes) => image_response(bytes, mime),
+                Err(_) => status(StatusCode::NOT_FOUND),
+            };
+        }
+        let Ok(slot) = self.cache.slot(&path, size) else { return status(StatusCode::NOT_FOUND) };
+        if let Some(jpeg) = self.cache.read(&slot) {
+            return image_response(jpeg, "image/jpeg");
+        }
+        let max_px = (size != FULL).then_some(size);
+        match backend::system().rendition(&path, max_px) {
+            Ok(jpeg) => {
+                let _ = self.cache.write(&slot, &jpeg);
+                image_response(jpeg, "image/jpeg")
+            }
+            Err(_) => status(StatusCode::UNSUPPORTED_MEDIA_TYPE),
+        }
+    }
+}
+
+/// The handler for the lk-image scheme, off the main thread.
+pub fn handle_image(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
+    let Some(thumbs) = app.try_state::<Arc<Thumbs>>().map(|s| Arc::clone(&s)) else {
+        return responder.respond(status(StatusCode::SERVICE_UNAVAILABLE));
+    };
+    tauri::async_runtime::spawn_blocking(move || responder.respond(thumbs.serve_image(&request)));
+}
+
+fn web_format(name: &str) -> Option<&'static str> {
+    let (_, ext) = name.rsplit_once('.')?;
+    let ext = ext.to_ascii_lowercase();
+    WEB_FORMATS.iter().find(|(e, _)| *e == ext).map(|(_, mime)| *mime)
+}
+
 /// The handler for the lk-thumb scheme. Runs the file work off the main
 /// thread; answers 503 if the thumbnails are not set up yet.
 pub fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
@@ -121,11 +190,15 @@ pub fn thumbs_visible(app: AppHandle, paths: Vec<String>) {
 }
 
 fn jpeg_response(jpeg: Vec<u8>) -> Response<Vec<u8>> {
+    image_response(jpeg, "image/jpeg")
+}
+
+fn image_response(bytes: Vec<u8>, mime: &str) -> Response<Vec<u8>> {
     Response::builder()
-        .header("Content-Type", "image/jpeg")
+        .header("Content-Type", mime)
         // The URL carries the mtime: a changed photo gets a new URL.
         .header("Cache-Control", "max-age=86400")
-        .body(jpeg)
+        .body(bytes)
         .expect("valid response")
 }
 
@@ -135,16 +208,27 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
 
 /// `/<percent-encoded absolute path>` and `s=<size>` from the URL.
 fn parse(uri_path: &str, query: Option<&str>) -> Option<(PathBuf, u32)> {
-    let path = PathBuf::from(percent_decode(uri_path.strip_prefix('/')?)?);
-    if !path.is_absolute() {
-        return None;
-    }
-    let size = query?
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("s="))
-        .and_then(|s| s.parse().ok())
-        .filter(|s| SIZES.contains(s))?;
+    let path = absolute_path(uri_path)?;
+    let size = size_param(query)?.parse().ok().filter(|s| SIZES.contains(s))?;
     Some((path, size))
+}
+
+/// Like parse, for lk-image: `s=<one of RENDITION_SIZES>` or `s=full`.
+fn parse_image(uri_path: &str, query: Option<&str>) -> Option<(PathBuf, u32)> {
+    let path = absolute_path(uri_path)?;
+    let size = match size_param(query)? {
+        "full" => FULL,
+        s => s.parse().ok().filter(|s| RENDITION_SIZES.contains(s))?,
+    };
+    Some((path, size))
+}
+
+fn absolute_path(uri_path: &str) -> Option<PathBuf> {
+    Some(PathBuf::from(percent_decode(uri_path.strip_prefix('/')?)?)).filter(|p| p.is_absolute())
+}
+
+fn size_param(query: Option<&str>) -> Option<&str> {
+    query?.split('&').find_map(|pair| pair.strip_prefix("s="))
 }
 
 /// Decodes what encodeURIComponent made. None for broken escapes or
@@ -213,5 +297,72 @@ mod tests {
         assert_eq!(parse("/a.jpg", Some("s=320")), None, "relative path");
         assert_eq!(parse("/%2Fa%2.jpg", Some("s=320")), None, "broken escape");
         assert_eq!(parse("/%2F%FF.jpg", Some("s=320")), None, "not UTF-8");
+    }
+
+    #[test]
+    fn parses_image_requests() {
+        let uri = "/%2Fa%2Fb.heic";
+        assert_eq!(parse_image(uri, Some("s=2560&m=1")), Some((PathBuf::from("/a/b.heic"), 2560)));
+        assert_eq!(parse_image(uri, Some("s=full")), Some((PathBuf::from("/a/b.heic"), FULL)));
+        assert_eq!(parse_image(uri, Some("s=320")), None, "thumbnail size");
+        assert_eq!(parse_image(uri, None), None, "no size");
+        assert_eq!(parse_image("/b.heic", Some("s=full")), None, "relative path");
+    }
+
+    #[test]
+    fn sends_web_formats_unchanged() {
+        assert_eq!(web_format("IMG_1.JPG"), Some("image/jpeg"));
+        assert_eq!(web_format("a.webp"), Some("image/webp"));
+        assert_eq!(web_format("a.heic"), None);
+        assert_eq!(web_format("a.cr3"), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn serves_originals_and_renditions() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let thumbs = Thumbs { cache: Cache::new(cache.path().to_path_buf()), queue: Queue::new(), failed: Mutex::default() };
+        let bmp = dir.path().join("a.bmp");
+        std::fs::write(&bmp, macos_test_bmp()).unwrap();
+        let get = |name: &str, s: &str| {
+            let path = dir.path().join(name);
+            let encoded: String = path.to_str().unwrap().bytes().map(|b| format!("%{b:02X}")).collect();
+            let request = Request::builder().uri(format!("lk-image://localhost/{encoded}?s={s}")).body(Vec::new()).unwrap();
+            thumbs.serve_image(&request)
+        };
+        std::fs::write(dir.path().join("a.jpg"), b"jpeg bytes").unwrap();
+        let original = get("a.jpg", "2560");
+        assert_eq!(original.body(), b"jpeg bytes", "JPEG goes out unchanged");
+        assert_eq!(original.headers()["Content-Type"], "image/jpeg");
+
+        let rendition = get("a.bmp", "full");
+        assert_eq!(rendition.status(), StatusCode::OK);
+        assert_eq!(&rendition.body()[..2], &[0xFF, 0xD8], "BMP becomes a JPEG");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2, "nothing written next to the photos");
+
+        std::fs::write(dir.path().join("a.mov"), b"video").unwrap();
+        assert_eq!(get("a.mov", "full").status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        assert_eq!(get("gone.heic", "full").status(), StatusCode::NOT_FOUND);
+    }
+
+    /// A tiny 24-bit BMP, 4×2 px.
+    #[cfg(target_os = "macos")]
+    fn macos_test_bmp() -> Vec<u8> {
+        let (width, height) = (4u32, 2u32);
+        let pixels = width * 3 * height;
+        let mut out = Vec::new();
+        out.extend(b"BM");
+        out.extend((54 + pixels).to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(54u32.to_le_bytes());
+        out.extend(40u32.to_le_bytes());
+        out.extend(width.to_le_bytes());
+        out.extend(height.to_le_bytes());
+        out.extend(1u16.to_le_bytes());
+        out.extend(24u16.to_le_bytes());
+        out.extend([0u8; 24]);
+        out.extend(std::iter::repeat_n(128u8, pixels as usize));
+        out
     }
 }

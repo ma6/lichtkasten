@@ -25,6 +25,8 @@ use crate::folder::Kind;
 
 /// JPEG quality of the cached thumbnails.
 const QUALITY: f64 = 0.8;
+/// JPEG quality of the large photos in the single view: looked at closely.
+const RENDITION_QUALITY: f64 = 0.9;
 /// An embedded preview smaller than this share of the asked size is too
 /// blurry (old cameras store 160 px); then the full image is decoded.
 const EMBEDDED_ENOUGH: f64 = 0.75;
@@ -36,38 +38,55 @@ pub struct MacBackend;
 impl ImageBackend for MacBackend {
     fn thumbnail(&self, path: &Path, kind: Kind, max_px: u32) -> Result<Vec<u8>, ThumbError> {
         let image = if kind.is_video() { video_frame(path, max_px)? } else { photo(path, max_px)? };
-        jpeg(&image)
+        jpeg(&image, QUALITY)
+    }
+
+    fn rendition(&self, path: &Path, max_px: Option<u32>) -> Result<Vec<u8>, ThumbError> {
+        let source = open(path)?;
+        let image = decode(&source, max_px, true).ok_or(ThumbError::Unreadable)?;
+        jpeg(&image, RENDITION_QUALITY)
     }
 }
 
-fn photo(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
+fn open(path: &Path) -> Result<CFRetained<CGImageSource>, ThumbError> {
     let url = CFURL::from_file_path(path).ok_or(ThumbError::Unreadable)?;
     // SAFETY: no options.
-    let source = unsafe { CGImageSource::with_url(&url, None) }.ok_or(ThumbError::Unreadable)?;
-    let make = |always: bool| {
-        let size = CFNumber::new_i32(max_px as i32);
-        let yes = CFBoolean::new(true);
-        // SAFETY: the static keys come from ImageIO and live for the program.
-        let from = unsafe {
-            if always {
-                kCGImageSourceCreateThumbnailFromImageAlways
-            } else {
-                kCGImageSourceCreateThumbnailFromImageIfAbsent
-            }
-        };
-        let keys: [&CFString; 3] =
-            [unsafe { kCGImageSourceThumbnailMaxPixelSize }, unsafe { kCGImageSourceCreateThumbnailWithTransform }, from];
-        let values: [&CFType; 3] = [&size, yes, yes];
-        let options = CFDictionary::from_slices(&keys, &values);
-        // SAFETY: keys and values have the types ImageIO documents.
-        unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
+    unsafe { CGImageSource::with_url(&url, None) }.ok_or(ThumbError::Unreadable)
+}
+
+/// The first image of `source`, turned upright, at most `max_px` on its
+/// long edge (None: full size). `always` decodes the image itself instead
+/// of an embedded preview.
+fn decode(source: &CGImageSource, max_px: Option<u32>, always: bool) -> Option<CFRetained<CGImage>> {
+    let yes = CFBoolean::new(true);
+    // SAFETY: the static keys come from ImageIO and live for the program.
+    let from = unsafe {
+        if always {
+            kCGImageSourceCreateThumbnailFromImageAlways
+        } else {
+            kCGImageSourceCreateThumbnailFromImageIfAbsent
+        }
     };
-    let first = make(false).ok_or(ThumbError::Unreadable)?;
+    let mut keys: Vec<&CFString> = vec![unsafe { kCGImageSourceCreateThumbnailWithTransform }, from];
+    let mut values: Vec<&CFType> = vec![yes, yes];
+    let size = max_px.map(|px| CFNumber::new_i32(px.min(i32::MAX as u32) as i32));
+    if let Some(size) = &size {
+        keys.push(unsafe { kCGImageSourceThumbnailMaxPixelSize });
+        values.push(size);
+    }
+    let options = CFDictionary::from_slices(&keys, &values);
+    // SAFETY: keys and values have the types ImageIO documents.
+    unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
+}
+
+fn photo(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
+    let source = open(path)?;
+    let first = decode(&source, Some(max_px), false).ok_or(ThumbError::Unreadable)?;
     let long_edge = CGImage::width(Some(&first)).max(CGImage::height(Some(&first)));
     if (long_edge as f64) < f64::from(max_px) * EMBEDDED_ENOUGH {
         // Small embedded preview: decode the photo itself, unless the
         // photo is just small (then the result is the same size again).
-        if let Some(full) = make(true) {
+        if let Some(full) = decode(&source, Some(max_px), true) {
             return Ok(full);
         }
     }
@@ -110,13 +129,13 @@ fn video_frame(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbErr
     }
 }
 
-fn jpeg(image: &CGImage) -> Result<Vec<u8>, ThumbError> {
+fn jpeg(image: &CGImage, quality: f64) -> Result<Vec<u8>, ThumbError> {
     let data = CFMutableData::new(None, 0).ok_or(ThumbError::Unreadable)?;
     let jpeg_type = CFString::from_static_str("public.jpeg");
     // SAFETY: one image, no options.
     let destination =
         unsafe { CGImageDestination::with_data(&data, &jpeg_type, 1, None) }.ok_or(ThumbError::Unreadable)?;
-    let quality = CFNumber::new_f64(QUALITY);
+    let quality = CFNumber::new_f64(quality);
     let keys: [&CFString; 1] = [unsafe { kCGImageDestinationLossyCompressionQuality }];
     let values: [&CFType; 1] = [&quality];
     let properties = CFDictionary::from_slices(&keys, &values);
@@ -235,6 +254,21 @@ mod tests {
         let path = convert(dir.path(), "jpeg", "a.jpg");
         let jpeg = MacBackend.thumbnail(&path, Kind::Image, 640).unwrap();
         assert_eq!(size_of(&jpeg), (640, 427));
+    }
+
+    #[test]
+    fn makes_renditions_from_the_whole_photo() {
+        let dir = tempfile::tempdir().unwrap();
+        for (format, name) in [("heic", "a.heic"), ("tiff", "a.tiff")] {
+            let path = convert(dir.path(), format, name);
+            let (w, h) = size_of(&MacBackend.rendition(&path, Some(1000)).unwrap());
+            assert!(w == 1000 && (666..=667).contains(&h), "{name}: {w}×{h}");
+            assert_eq!(size_of(&MacBackend.rendition(&path, None).unwrap()), (1200, 800), "{name} full size");
+        }
+        let plain = convert(dir.path(), "jpeg", "plain.jpg");
+        let upright = dir.path().join("upright.jpg");
+        fs::write(&upright, with_orientation_6(&fs::read(&plain).unwrap())).unwrap();
+        assert_eq!(size_of(&MacBackend.rendition(&upright, None).unwrap()), (800, 1200));
     }
 
     #[test]

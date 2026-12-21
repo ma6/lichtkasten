@@ -19,6 +19,11 @@ pub trait ImageBackend: Send + Sync {
     /// A JPEG of the photo or the video's first second, the right way up,
     /// at most `max_px` on its long edge. Reads the file, never writes it.
     fn thumbnail(&self, path: &Path, kind: Kind, max_px: u32) -> Result<Vec<u8>, ThumbError>;
+
+    /// A JPEG of the whole photo for the single view (#7), decoded from
+    /// the image itself (never an embedded preview), the right way up, at
+    /// most `max_px` on its long edge, or full size with None.
+    fn rendition(&self, path: &Path, max_px: Option<u32>) -> Result<Vec<u8>, ThumbError>;
 }
 
 /// The backend of this platform.
@@ -35,6 +40,10 @@ struct NoBackend;
 #[cfg(not(target_os = "macos"))]
 impl ImageBackend for NoBackend {
     fn thumbnail(&self, _: &Path, _: Kind, _: u32) -> Result<Vec<u8>, ThumbError> {
+        Err(ThumbError::Unsupported)
+    }
+
+    fn rendition(&self, _: &Path, _: Option<u32>) -> Result<Vec<u8>, ThumbError> {
         Err(ThumbError::Unsupported)
     }
 }
