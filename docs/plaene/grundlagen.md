@@ -223,9 +223,10 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
 
 ## Offene Fragen
 
-1. **Ablage nach Neustart:** Soll sie erhalten bleiben? Wenn ja, als Liste
-   von Pfaden im Store. Das ist kein Bilddatum und bricht das Grundprinzip
-   nicht. Zu klären in #18.
+1. ~~**Ablage nach Neustart**~~ – entschieden: Die Ablage übersteht einen
+   Neustart. Gespeichert wird nur die Liste der Pfade im Store; das ist kein
+   Bilddatum und bricht das Grundprinzip nicht. Verschobene oder gelöschte
+   Bilder erscheinen als „nicht gefunden“ (#18).
 2. **Kartenquelle (#29):** Kacheln von OpenStreetMap senden ungefähre Orte an
    einen Server. Die README verspricht bisher, dass Lichtkasten außer GitHub
    keinen Server fragt. Die Alternative ist MapKit nativ, das ist aufwendiger.
