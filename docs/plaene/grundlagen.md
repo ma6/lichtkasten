@@ -21,10 +21,11 @@ Hochladen, Teilen in sozialen Netzen, RAW-Entwicklung für Profis, Mediathek
 von Apple Fotos.
 
 **Zielgruppe:** Menschen, die Fotos als Hobby machen und sammeln, bewusst
-kein Profi-Werkzeug (Regeln in [CLAUDE.md](../../CLAUDE.md)). Für die
-Tickets heißt das:
+kein Profi-Werkzeug (Regeln in [CLAUDE.md](../../CLAUDE.md)). Maßstab für
+Umfang und Tiefe ist Apple Fotos, nicht Lightroom. Für die Tickets heißt das:
 
-- Bearbeitung (#20–#23): erst der Ein-Klick-Weg („Automatischer Kontrast“,
+- Bearbeitung (#20–#23): Regler etwa im Umfang von „Anpassen“ in Apple
+  Fotos, erst der Ein-Klick-Weg („Automatischer Kontrast“,
   „Automatische Farbe“), Regler als zweiter Schritt, keine Kurven, Ebenen
   oder Masken.
 - Export (#25): wenige Voreinstellungen mit Alltagsnamen (etwa „Für E-Mail“,

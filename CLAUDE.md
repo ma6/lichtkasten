@@ -14,7 +14,10 @@ Konto, Hochladen zu Diensten, Teilen in sozialen Netzen, RAW-Entwicklung für
 Profis, Zugriff auf die Mediathek von Apple Fotos.
 
 **Zielgruppe: Menschen, die Fotos als Hobby machen und sammeln, bewusst kein
-Profi-Werkzeug.** Daraus folgt für jede Funktion:
+Profi-Werkzeug.** Maßstab für Umfang und Tiefe ist Apple Fotos, nicht
+Lightroom: Was dort ein Handgriff ist, soll es hier auch sein, und was es
+nur in Lightroom gibt, gehört in der Regel nicht hierher. Daraus folgt für
+jede Funktion:
 
 - Gute Voreinstellungen statt vieler Optionen. Eine neue Einstellung braucht
   einen Grund, den eine Hobby-Fotografin oder ein Hobby-Fotograf nachvollzieht.
