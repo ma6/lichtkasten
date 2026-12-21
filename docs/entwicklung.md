@@ -118,6 +118,17 @@ ist es geschlossen, entsteht es neu. Die Oberfläche holt den Pfad mit
 geht) und liest den Ordner mit `scan_folder`: Rust schickt `started`,
 Pakete zu 500 Einträgen, `finished` oder `failed` über einen `Channel`.
 
+**Von außen öffnen:** `Info.plist` meldet Ordner, Bilder und Videos als
+Dokumenttypen (`LSHandlerRank` `Alternate`, nie Standardprogramm). Finder
+(„Öffnen mit“, Dock-Symbol), `open` und der Befehl `lichtkasten`
+(`src-tauri/bin/lichtkasten`, im Bundle unter `Contents/Resources/bin`,
+vom Cask als `binary` verlinkt) kommen als `RunEvent::Opened` an, Pfade auf
+der Kommandozeile des Dev-Builds über `std::env::args`. Alle gehen durch
+`resolve_open` (Ordner als Ordner, Bild oder Video als sein Ordner mit
+Auswahl) und dann `open_folder`. Der Befehl ruft `open -b`, deshalb gibt es
+nie zwei Lichtkasten und keine Single-Instance-Bibliothek. Zum Testen im
+Dev-Build: `scripts/dev.sh -- <pfad>`.
+
 **Ordnerbaum:** Der von außen geöffnete Ordner wird Wurzel (`openRoot` in
 `tree.svelte.ts`); ein Klick im Baum ruft nur `openFolder` und ändert weder
 Wurzel noch „Zuletzt geöffnet“. Unterordner liest `list_subfolders` erst

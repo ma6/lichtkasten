@@ -1,0 +1,8 @@
+#!/bin/sh
+# lichtkasten [folder or photo …]: opens them in Lichtkasten.
+#
+# Goes through Launch Services (`open`), so a running Lichtkasten gets the
+# paths as an Opened event and a second one never starts. `open` resolves
+# relative paths against the current folder. Installed as a command by the
+# Homebrew cask; by hand: see README.md, "Open a folder".
+exec /usr/bin/open -b com.martin-gude.lichtkasten "$@"

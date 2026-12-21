@@ -83,6 +83,28 @@ screen, and pick any folder: on your Mac, an external disk, a memory card or
 a network drive. Lichtkasten shows the photos and videos in it right where
 they are. Nothing is imported, copied or moved.
 
+You can also open a folder, photo or video from the Finder: right-click it
+and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten icon
+in the Dock. A single photo opens its folder with the photo highlighted.
+Lichtkasten never makes itself the default app for photos or folders.
+
+**From the terminal:**
+
+```sh
+lichtkasten ~/Pictures/Holiday    # a folder
+lichtkasten .                     # the current folder
+lichtkasten IMG_0042.heic         # a photo in its folder
+```
+
+Homebrew installs the `lichtkasten` command. Without Homebrew, add it once
+(asks for your password):
+
+```sh
+sudo ln -s /Applications/Lichtkasten.app/Contents/Resources/bin/lichtkasten /usr/local/bin/lichtkasten
+```
+
+`open -a Lichtkasten <folder>` works too.
+
 The sidebar shows the folder's subfolders as a folder tree. Click a folder,
 or move with ↑ and ↓, to see its photos; → and ← expand and collapse it.
 Next to each folder is the number of photos and videos in it. Hidden

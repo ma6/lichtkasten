@@ -20,6 +20,8 @@ cask "lichtkasten" do
   depends_on macos: :ventura
 
   app "Lichtkasten.app"
+  # `lichtkasten <folder or photo>` in the terminal (opens via Launch Services).
+  binary "#{appdir}/Lichtkasten.app/Contents/Resources/bin/lichtkasten"
 
   # Not notarised: without this, macOS blocks the app after every install
   # and update until "Open Anyway" in System Settings. Said in the caveats.
