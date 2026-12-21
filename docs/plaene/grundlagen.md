@@ -233,5 +233,5 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
 3. **Sidecar-Name bestätigen:** `bild.jpg.xmp` (eindeutig) statt `bild.xmp`
    (Lightroom). Empfehlung: `bild.jpg.xmp` schreiben, beide lesen. Muss vor
    #12 feststehen.
-4. **Vorlage:** Das Menü „Ablage“ → „Datei“ (#2) sollte auch in
-   `ma6/tauri-mac-template` korrigiert werden.
+4. ~~**Vorlage**~~ – erledigt: „Ablage“ → „Datei“ ist auch in
+   `ma6/tauri-mac-template` korrigiert (ma6/tauri-mac-template#1).
