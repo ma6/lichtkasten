@@ -108,7 +108,8 @@ auftauchen.
 | Datei (Menü) | File | Menü mit „Ordner öffnen …“; heißt im heutigen macOS „Datei“, nicht mehr „Ablage“ |
 | Ordner | folder | ein Ordner im Finder; Lichtkasten zeigt seine Bilder, ohne sie zu importieren |
 | Ordner öffnen … | Open Folder… | Menü „Datei“, ⌘O |
-| Zuletzt geöffnet | Recent | zuletzt geöffnete Ordner, Seitenleiste und Menü „Datei“ |
+| Zuletzt geöffnet | Open Recent (Menü), Recent (Liste) | bis zu 10 zuletzt geöffnete Ordner, im Menü „Datei“, auf dem Startbildschirm und in der Seitenleiste |
+| Liste leeren | Clear Menu | leert „Zuletzt geöffnet“; die Ordner selbst bleiben unberührt |
 | gemerkter Ordner, Ordner merken, Nicht mehr merken | saved folder, Save Folder, Remove from Saved | Ordner, die dauerhaft in der Seitenleiste stehen und überwacht werden |
 | Ordnerbaum | folder tree | Unterordner eines Ordners in der Seitenleiste |
 | Raster | grid | Ansicht mit Vorschaubildern |

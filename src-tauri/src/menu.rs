@@ -18,6 +18,10 @@ pub const SETTINGS_ID: &str = "settings";
 /// Our own About window: the standard panel cannot show the licence texts.
 pub const ABOUT_ID: &str = "about";
 pub const CLOSE_WINDOW_ID: &str = "close-window";
+pub const OPEN_FOLDER_ID: &str = "open-folder";
+/// Followed by the index into the recent folders list.
+pub const RECENT_PREFIX: &str = "recent:";
+pub const CLEAR_RECENT_ID: &str = "clear-recent";
 
 /// Supported UI languages. Anything else falls back to English.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +51,9 @@ pub struct Labels {
     pub show_all: &'static str,
     pub quit: String,
     pub file: &'static str,
+    pub open_folder: &'static str,
+    pub open_recent: &'static str,
+    pub clear_recent: &'static str,
     pub close_window: &'static str,
     pub edit: &'static str,
     pub undo: &'static str,
@@ -73,6 +80,9 @@ pub fn labels(lang: Lang) -> Labels {
             show_all: "Alle einblenden",
             quit: format!("{APP_NAME} beenden"),
             file: "Datei",
+            open_folder: "Ordner öffnen\u{202f}…",
+            open_recent: "Zuletzt geöffnet",
+            clear_recent: "Liste leeren",
             close_window: "Fenster schließen",
             edit: "Bearbeiten",
             undo: "Widerrufen",
@@ -96,6 +106,9 @@ pub fn labels(lang: Lang) -> Labels {
             show_all: "Show All",
             quit: format!("Quit {APP_NAME}"),
             file: "File",
+            open_folder: "Open Folder…",
+            open_recent: "Open Recent",
+            clear_recent: "Clear Menu",
             close_window: "Close Window",
             edit: "Edit",
             undo: "Undo",
@@ -113,8 +126,19 @@ pub fn labels(lang: Lang) -> Labels {
     }
 }
 
-pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>> {
+/// The menu in `lang`; `recent` are the labels of the recently opened
+/// folders, newest first (see recent.rs).
+pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang, recent: &[String]) -> tauri::Result<Menu<R>> {
     let l = labels(lang);
+    let open_folder = MenuItem::with_id(app, OPEN_FOLDER_ID, l.open_folder, true, Some("CmdOrCtrl+O"))?;
+    let open_recent = Submenu::new(app, l.open_recent, true)?;
+    for (i, label) in recent.iter().enumerate() {
+        open_recent.append(&MenuItem::with_id(app, format!("{RECENT_PREFIX}{i}"), label, true, None::<&str>)?)?;
+    }
+    if !recent.is_empty() {
+        open_recent.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    open_recent.append(&MenuItem::with_id(app, CLEAR_RECENT_ID, l.clear_recent, !recent.is_empty(), None::<&str>)?)?;
     let settings = MenuItem::with_id(app, SETTINGS_ID, l.settings, true, Some("CmdOrCtrl+,"))?;
     let about = MenuItem::with_id(app, ABOUT_ID, &l.about, true, None::<&str>)?;
     // Not the predefined item, so the app decides what ⌘W closes.
@@ -172,7 +196,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R
                 &PredefinedMenuItem::quit(app, Some(&l.quit))?,
             ],
         )?;
-        let file = Submenu::with_items(app, l.file, true, &[&close_window])?;
+        let file = Submenu::with_items(
+            app,
+            l.file,
+            true,
+            &[&open_folder, &open_recent, &PredefinedMenuItem::separator(app)?, &close_window],
+        )?;
         Menu::with_items(app, &[&first, &file, &edit, &view, &window])
     }
 
@@ -183,6 +212,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R
             l.file,
             true,
             &[
+                &open_folder,
+                &open_recent,
+                &PredefinedMenuItem::separator(app)?,
                 &close_window,
                 &PredefinedMenuItem::separator(app)?,
                 &settings,
@@ -227,8 +259,12 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        assert!(de.settings.ends_with("\u{202f}…"), "{}", de.settings);
+        for item in [de.settings, de.open_folder] {
+            assert!(item.ends_with("\u{202f}…"), "{item}");
+        }
         let en = labels(Lang::En);
-        assert!(en.settings.ends_with('…') && !en.settings.ends_with(" …"), "{}", en.settings);
+        for item in [en.settings, en.open_folder] {
+            assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
+        }
     }
 }

@@ -1,7 +1,23 @@
 mod folder;
 mod menu;
+mod recent;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
+
+/// State shared by menu, commands and the open flow.
+struct AppState {
+    /// Language of the native menu, so it can be rebuilt at any time.
+    menu_lang: Mutex<menu::Lang>,
+    /// A folder waiting for the main window to pick it up (open_folder).
+    pending_open: Mutex<Option<String>>,
+}
+
+/// Tells the main window that a folder waits in `take_pending_open`.
+const FOLDER_PENDING_EVENT: &str = "folder://pending";
 
 const SETTINGS_WINDOW: &str = "settings";
 const ABOUT_WINDOW: &str = "about";
@@ -17,7 +33,6 @@ fn open_settings(app: AppHandle, title: Option<String>, section: Option<String>)
 }
 
 fn show_settings(app: &AppHandle, title: Option<&str>, section: Option<&str>) -> tauri::Result<()> {
-    use tauri::Emitter;
     let section = section.filter(|s| SETTINGS_SECTIONS.contains(s));
     if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
         if let Some(section) = section {
@@ -71,9 +86,66 @@ fn show_about(app: &AppHandle, title: Option<&str>) -> tauri::Result<()> {
 /// Rebuilds the native menu in the chosen UI language.
 #[tauri::command]
 fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
-    let menu = menu::build(&app, menu::Lang::parse(&lang)).map_err(|e| e.to_string())?;
-    app.set_menu(menu).map_err(|e| e.to_string())?;
+    *app.state::<AppState>().menu_lang.lock().expect("menu language lock") = menu::Lang::parse(&lang);
+    set_menu(&app).map_err(|e| e.to_string())
+}
+
+fn set_menu(app: &AppHandle) -> tauri::Result<()> {
+    let lang = *app.state::<AppState>().menu_lang.lock().expect("menu language lock");
+    let recent = recent::labels(&recent::load(app));
+    app.set_menu(menu::build(app, lang, &recent)?)?;
     Ok(())
+}
+
+/// Rebuilds the menu after the recent folders changed. A failure keeps the
+/// old menu, which is only out of date.
+pub(crate) fn refresh_menu(app: &AppHandle) {
+    let _ = set_menu(app);
+}
+
+/// The one way a folder gets opened: from the menu, the button, and later
+/// drag and drop (#4) and "Open With" (#5). Remembers it as recent and
+/// hands it to the main window, creating the window if it was closed.
+/// Nothing is copied: the path is all that moves.
+pub(crate) fn open_folder(app: &AppHandle, path: PathBuf) {
+    let path = path.to_string_lossy().into_owned();
+    recent::add(app, &path);
+    refresh_menu(app);
+    *app.state::<AppState>().pending_open.lock().expect("pending open lock") = Some(path);
+    match app.get_webview_window("main") {
+        Some(window) => {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            let _ = window.emit_to("main", FOLDER_PENDING_EVENT, ());
+        }
+        // The new window asks for the pending folder when it has loaded.
+        None => {
+            let _ = create_main_window(app);
+        }
+    }
+}
+
+/// The folder waiting for the main window, once.
+#[tauri::command]
+fn take_pending_open(app: AppHandle) -> Option<String> {
+    app.state::<AppState>().pending_open.lock().expect("pending open lock").take()
+}
+
+/// Shows the system dialog for choosing a folder, then opens it.
+fn show_folder_dialog(app: &AppHandle) {
+    let handle = app.clone();
+    app.dialog().file().pick_folder(move |picked| {
+        if let Some(path) = picked.and_then(|p| p.into_path().ok()) {
+            open_folder(&handle, path);
+        }
+    });
+}
+
+/// "Open Folder…" in the main window.
+#[tauri::command]
+fn choose_folder(app: AppHandle) {
+    show_folder_dialog(&app);
 }
 
 /// The app's own licence ("license") or the third-party notices ("notices"),
@@ -145,16 +217,30 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
-            create_main_window(app.handle())?;
             // The menu, like the UI, follows the system language; the main
             // window rebuilds it when the user picks another one.
-            let lang = sys_locale_lang();
-            app.set_menu(menu::build(app.handle(), menu::Lang::parse(&lang))?)?;
+            app.manage(AppState {
+                menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
+                pending_open: Mutex::new(None),
+            });
+            create_main_window(app.handle())?;
+            set_menu(app.handle())?;
             Ok(())
         })
         .on_menu_event(|app, event| {
-            use tauri::Emitter;
-            if event.id() == menu::SETTINGS_ID {
+            let id = event.id().as_ref();
+            if id == menu::OPEN_FOLDER_ID {
+                show_folder_dialog(app);
+            } else if let Some(index) = id.strip_prefix(menu::RECENT_PREFIX) {
+                let list = recent::load(app);
+                if let Some(path) = index.parse::<usize>().ok().and_then(|i| list.get(i)) {
+                    open_folder(app, PathBuf::from(path));
+                }
+            } else if id == menu::CLEAR_RECENT_ID {
+                recent::save(app, &[]);
+                refresh_menu(app);
+                let _ = app.emit_to("main", "recent://changed", ());
+            } else if event.id() == menu::SETTINGS_ID {
                 // The frontend owns the translated window title; ask it to
                 // open the window so the title matches the UI language.
                 if app.emit_to("main", "menu://open-settings", ()).is_err() {
@@ -177,7 +263,12 @@ pub fn run() {
             set_menu_language,
             licence_text,
             system_locale,
-            folder::scan_folder
+            take_pending_open,
+            choose_folder,
+            folder::scan_folder,
+            recent::recent_folders,
+            recent::remove_recent_folder,
+            recent::clear_recent_folders
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
