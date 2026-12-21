@@ -1,7 +1,7 @@
 {
-  "name": "muster",
+  "name": "lichtkasten",
   "version": "0.1.0",
-  "description": "Muster: description of the app",
+  "description": "View, sort and lightly edit the photos in any folder, right where they are.",
   "type": "module",
   "scripts": {
     "dev": "vite dev",

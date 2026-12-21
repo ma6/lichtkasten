@@ -1,15 +1,15 @@
 [package]
-name = "muster"
+name = "lichtkasten"
 version = "0.1.0"
-description = "Muster: description of the app"
+description = "View, sort and lightly edit the photos in any folder, right where they are."
 authors = ["Martin Gude"]
 license = "MIT"
-repository = "https://github.com/ma6/muster"
+repository = "https://github.com/ma6/lichtkasten"
 edition = "2024"
 
 [lib]
 # The `_lib` suffix keeps the lib name apart from the bin name (cargo#8519).
-name = "muster_lib"
+name = "lichtkasten_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

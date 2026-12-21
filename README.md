@@ -1,82 +1,120 @@
-# tauri-mac-template
+# Lichtkasten
 
-Vorlage für Mac-Apps mit Tauri 2, Svelte 5 und Rust: alles, was sich bei
-[Wortlaut](https://github.com/ma6/wortlaut) bewährt hat, ohne dessen
-Fachlogik. Der Platzhaltername der App ist **Muster**; `scripts/init.sh`
-ersetzt ihn.
+![](src-tauri/icons/128x128.png)
 
-## Neues Projekt anlegen
+View, sort and lightly edit the photos in any folder, right where they are.
 
-Diesen Prompt in Claude Code einfügen (Arbeitsordner egal) und die drei
-Angaben oben ausfüllen:
+Lichtkasten is a fast image viewer for the photos you keep in folders. Open
+any folder and browse it as a grid of thumbnails or one photo at a time, rate
+photos with stars, add tags, collect them in virtual albums, make simple
+edits, export copies and show a slideshow.
 
-```text
-Lege ein neues Mac-App-Projekt aus meiner Vorlage ma6/tauri-mac-template an.
+Your files stay where they are. There is no library and no import:
+Lichtkasten never copies or moves photos into a folder of its own, and it
+never changes an original. Ratings, tags and edits are kept in small files
+next to your photos, so they come along when you move or copy the folder.
 
-Name: <Name der App>
-Slug: <slug, klein mit Bindestrichen; leer = Name klein>
-Beschreibung (englisch, ein Satz): <…>
-Was die App tun soll (und was nicht): <ein paar Sätze>
+Lichtkasten deliberately has no cloud, sync, account or sharing, does not
+upload anything, is not a RAW developer for professionals and does not open
+the Apple Photos library.
 
-Vorgehen:
-1. In /Users/martin/Documents/GitHub ein privates Repo aus der Vorlage anlegen
-   und klonen: gh repo create ma6/<slug> --private --template ma6/tauri-mac-template --clone
-2. Im neuen Ordner scripts/init.sh "<Name>" <slug> "<Beschreibung>" ausführen,
-   dann npm install.
-3. Prüfen wie in docs/einrichtung.md, Abschnitt 2: npm test, npm run check,
-   cargo test und cargo clippy in src-tauri, scripts/check-licenses.sh,
-   scripts/make-notices.sh. Die App einmal mit scripts/dev.sh starten und
-   wieder beenden (über den Pfad target/debug/<slug>, nicht über den Namen).
-4. CLAUDE.md und README.md mit meiner Beschreibung füllen, about.tagline und
-   home.* in de.json/en.json anpassen (Regeln in docs/sprache.md).
-5. Labels prio-a, prio-b, prio-c und später anlegen (Befehle in
-   docs/einrichtung.md, Abschnitt 4) und die Repo-Einstellungen von dort
-   setzen, soweit gh das kann.
-6. Alles als "chore: set up from template" committen und auf main pushen.
-7. Aus "Was die App tun soll" einen ersten Plan unter docs/plaene/ und die
-   ersten Tickets als User Stories mit prio-Labels vorschlagen: erst im
-   Plan-Modus vorlegen, nichts davon bauen.
+## Status
 
-Schritt 5 aus docs/einrichtung.md (Zertifikat, Update-Schlüssel) mache ich
-selbst; sag mir am Ende, was davon noch offen ist.
-```
+Version 0.1.0 is in the works. What comes next is in the
+[issues](https://github.com/ma6/lichtkasten/issues).
 
-## Was drin ist
+## Requirements
 
-- **App-Gerüst:** Hauptfenster mit Seitenleiste auf macOS-Vibrancy und
-  Overlay-Titelleiste, Einstellungsfenster im Stil der Systemeinstellungen
-  (Darstellung, Updates), Fenster „Über“ mit Version, Links, Lizenz und
-  Drittlizenzen, natives Menü auf Deutsch und Englisch.
-- **Hell/dunkel und Sprache:** folgt dem System oder der Wahl, ohne
-  Aufblitzen beim Start (`static/theme-init.js`), Menü in derselben Sprache.
-- **Design-Tokens:** semantische Variablen, macOS-Theme mit
-  Systemakzentfarbe, Kontrast nach WCAG, `prefers-contrast` und
-  `prefers-reduced-motion`.
-- **Texte:** de/en mit Tests (gleiche Schlüssel, Auslassungspunkte, keine
-  Ausrufezeichen), Schreibregeln und Glossar in `docs/sprache.md`.
-- **Selbst-Update:** `tauri-plugin-updater` mit Hinweis in der Seitenleiste,
-  Nachfrage vor dem Neustart, Fehlern nach Ursache, Tests.
-- **Release:** `scripts/release.sh` prüft, baut, signiert mit „Apple
-  Development“, erzeugt `latest.json`, veröffentlicht auf GitHub, prüft den
-  Download und schreibt den Homebrew-Cask. Der Update-Schlüssel bleibt im
-  Schlüsselbund und erscheint nie in Argumenten oder Umgebung.
-- **Lizenzen:** `scripts/check-licenses.sh` (nur MIT-kompatibel),
-  `scripts/make-notices.sh` für `THIRD_PARTY_NOTICES.md` im Bundle.
-- **Arbeitsweise:** `CLAUDE.md` und `docs/workflow.md` (Ticket → Plan-Modus
-  → Freigabe → Umsetzung → Commit/Push), `scripts/dev.sh` startet den
-  Dev-Build als „Muster (dev)“.
+- A Mac with Apple Silicon (M1 or newer)
+- macOS 13 Ventura or newer
 
-Nach `scripts/init.sh` ersetzt `README.app.md` diese Datei als englische
-README für Nutzende.
+Windows, Linux and Intel Macs are planned.
 
-## Die Vorlage selbst pflegen
+## Install
 
-Lernt ein Projekt etwas, das alle betrifft (Skript, Regel, Fallstrick),
-gehört es auch hierher. Ticket und Commit-Format wie in
-[docs/workflow.md](docs/workflow.md). Vor dem Push:
+**With [Homebrew](https://brew.sh):**
 
 ```sh
-npm install && npm test && npm run check
-(cd src-tauri && cargo test && cargo clippy --all-targets)
-scripts/check-licenses.sh
+brew install --cask ma6/tap/lichtkasten
 ```
+
+Lichtkasten updates itself (see [Updates](#updates)), so `brew upgrade` leaves
+it alone; `brew upgrade --cask --greedy lichtkasten` updates it through Homebrew
+instead. `brew uninstall --zap --cask lichtkasten` also removes its settings and
+data.
+
+Lichtkasten is not notarised by Apple. So that macOS does not block it after
+every install and update, the cask removes the quarantine flag from
+`Lichtkasten.app`, and Lichtkasten opens without asking. Homebrew shows this note
+when installing.
+
+**Or by hand:**
+
+1. Download `Lichtkasten_<version>_aarch64.dmg` from
+   [Releases](https://github.com/ma6/lichtkasten/releases/latest), or
+   [build it yourself](#build-from-source).
+2. Open the `.dmg` and drag Lichtkasten into your Applications folder.
+
+**First start without Homebrew:** Lichtkasten is not notarised by Apple, so
+macOS blocks it the first time you open it, also after an update. Click
+**Done** in the warning, then open **System Settings → Privacy & Security**,
+scroll down and click **Open Anyway** next to Lichtkasten. Confirm with your
+password.
+
+### Updates
+
+Lichtkasten checks GitHub for a new version at launch. If there is one, a note
+at the bottom of the sidebar says so: **Install** downloads it, checks its
+signature, replaces the app and starts it again. **What’s New** opens the
+release notes.
+
+**Settings → Updates** turns the check at launch off and has **Check Now**.
+Lichtkasten must be in a folder you may write to, such as Applications; if it
+runs straight from the `.dmg`, drag it to Applications first.
+
+## Getting started
+
+<!-- How to use the app, one section per task. Use the English terms from
+     docs/sprache.md and en.json exactly as they appear in the app. -->
+
+## Privacy
+
+- Your data stays on your Mac. Lichtkasten has no server, no account and no
+  telemetry.
+- At launch, it asks GitHub whether there is a new version
+  (`latest.json` of the newest release). Nothing about you is sent. Turn it
+  off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
+  what its built-in key accepts.
+
+## Good to know
+
+**Which languages?** Lichtkasten is in English and German. It follows your
+system language and light or dark mode, unless you choose otherwise under
+**Settings → Appearance**.
+
+## Build from source
+
+You need the Xcode Command Line Tools, Rust (stable) and Node.js 22 or
+newer. Then:
+
+```sh
+npm install
+scripts/dev.sh                # starts the app as "Lichtkasten (dev)"
+```
+
+`npm run tauri build` creates `Lichtkasten.app` and a `.dmg` in
+`src-tauri/target/release/bundle/`; details in [docs/build.md](docs/build.md)
+(in German). Tests and the code structure are in
+[docs/entwicklung.md](docs/entwicklung.md) (in German).
+
+## Contributing
+
+Please don't, and use it freely anyway: there is no support and pull
+requests are not accepted. Why, and what to know when you fork it, is in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE). Licences of all included software:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and in the app under
+**Lichtkasten → About Lichtkasten**.

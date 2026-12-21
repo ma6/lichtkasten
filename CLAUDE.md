@@ -1,10 +1,43 @@
-# Muster
+# Lichtkasten
 
 Desktop-App (Tauri 2 + Svelte 5 + Rust). Fokus macOS (Apple Silicon);
 Windows und Linux sind vorgesehen.
 
-<!-- Nach dem Einrichten: hier in zwei, drei Sätzen sagen, was die App tut
-     und was ausdrücklich nicht Teil der App ist. -->
+Lichtkasten ist ein schneller Bildbetrachter mit leichter Fotoverwaltung, der
+direkt mit den Bilddateien in ihren Ordnern arbeitet: ansehen, mit Sternen,
+Tags und virtuellen Alben ordnen, nicht destruktiv bearbeiten, exportieren
+und als Diashow zeigen. Vorbild ist das alte Picasa im Ansatz, nicht im
+Aussehen: kein Nachbau von Namen, Logo oder Oberfläche.
+
+Nicht Teil der App: eigene Bibliothek oder Importfunktion, Cloud, Sync,
+Konto, Hochladen zu Diensten, Teilen in sozialen Netzen, RAW-Entwicklung für
+Profis, Zugriff auf die Mediathek von Apple Fotos.
+
+## Grundprinzip (verbindlich, geht jeder Funktion vor)
+
+1. **Die Dateien bleiben, wo sie sind.** Keine Bibliothek, kein Import, kein
+   Kopieren oder Verschieben in einen App-Ordner. Die Ordner im Finder sind
+   die Struktur.
+2. **Jeder Ordner lässt sich öffnen:** Ablage › Ordner öffnen,
+   Drag-and-drop auf Fenster oder Dock-Symbol, „Öffnen mit“ im Finder,
+   Kommandozeile. Ein einzelnes Bild öffnet die Einzelansicht mit seinen
+   Nachbarn im Ordner.
+3. **Was in der App gesetzt wird (Sterne, Tags, Bearbeitungen, Alben),
+   liegt als Begleitdatei neben den Bildern im selben Ordner,** damit es
+   Verschieben, Kopieren und andere Platten übersteht. Das Format legt der
+   erste Plan unter `docs/plaene/` fest.
+4. **Die App hält höchstens einen Cache** (Vorschaubilder, Suchindex) unter
+   `~/Library/Caches/com.martin-gude.lichtkasten`. Er ist jederzeit löschbar,
+   wird neu aufgebaut und ist nie die Quelle der Wahrheit. Nichts, was nur im
+   Cache steht, darf verloren gehen, wenn er gelöscht wird.
+5. **Originaldateien werden nie verändert.** Kein Schreiben in Bilddateien,
+   auch nicht in deren Metadaten. Verschieben, Umbenennen und Löschen nur auf
+   ausdrücklichen Befehl, Löschen nur in den Papierkorb. Neue Bilddateien
+   entstehen nur durch „Exportieren“ oder „Als Kopie speichern“, nie unter
+   dem Namen eines Originals.
+
+Eine Änderung, die gegen diese Regeln verstößt, wird nicht gebaut, auch
+nicht „vorübergehend“; im Zweifel nachfragen.
 
 - Einrichtung aus der Vorlage (einmalig): [docs/einrichtung.md](docs/einrichtung.md)
 - Setup, Befehle, Aufbau: [docs/entwicklung.md](docs/entwicklung.md)
@@ -17,9 +50,9 @@ Windows und Linux sind vorgesehen.
   Werte in `src/lib/styles/platform/<os>.css`, hell und dunkel immer beide
 - Lizenz MIT: neue Abhängigkeiten müssen `scripts/check-licenses.sh` bestehen,
   danach `scripts/make-notices.sh`
-- App zum Testen immer mit `scripts/dev.sh` starten (heißt dann „Muster (dev)“).
-  Den Dev-Build über seinen Pfad (`target/debug/muster`) beenden, nie über den
-  Namen: `pgrep -x muster` trifft auch die installierte App.
+- App zum Testen immer mit `scripts/dev.sh` starten (heißt dann „Lichtkasten (dev)“).
+  Den Dev-Build über seinen Pfad (`target/debug/lichtkasten`) beenden, nie über den
+  Namen: `pgrep -x lichtkasten` trifft auch die installierte App.
 - Während `scripts/release.sh` läuft, keine Prozesslisten mit Umgebung oder
   vollen Argumenten (`pgrep -fl`, `ps eww`): Sie zeigen den Update-Schlüssel.
   Fortschritt nur über das Log.

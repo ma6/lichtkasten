@@ -1,0 +1,45 @@
+# Written by scripts/update-cask.sh in github.com/ma6/lichtkasten; edit the
+# template there (packaging/homebrew/lichtkasten.rb.template), not this file.
+cask "lichtkasten" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/ma6/lichtkasten/releases/download/v#{version}/Lichtkasten_#{version}_aarch64.dmg"
+  name "Lichtkasten"
+  desc "View, sort and lightly edit the photos in any folder, right where they are."
+  homepage "https://github.com/ma6/lichtkasten"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  # Lichtkasten updates itself; brew upgrade leaves it to the app.
+  auto_updates true
+  depends_on arch: :arm64
+  depends_on macos: :ventura
+
+  app "Lichtkasten.app"
+
+  # Not notarised: without this, macOS blocks the app after every install
+  # and update until "Open Anyway" in System Settings. Said in the caveats.
+  postflight_steps do
+    run "/usr/bin/xattr",
+        args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Lichtkasten.app"],
+        writable_paths: ["{{appdir}}/Lichtkasten.app"]
+  end
+
+  zap trash: [
+    "~/Library/Application Support/com.martin-gude.lichtkasten",
+    "~/Library/Caches/com.martin-gude.lichtkasten",
+    "~/Library/Preferences/com.martin-gude.lichtkasten.plist",
+    "~/Library/Saved Application State/com.martin-gude.lichtkasten.savedState",
+    "~/Library/WebKit/com.martin-gude.lichtkasten",
+  ]
+
+  caveats <<~EOS
+    Lichtkasten is not notarised by Apple. This cask removes the quarantine
+    flag from Lichtkasten.app, so macOS opens it without asking. Install it
+    only if you trust github.com/ma6/lichtkasten.
+  EOS
+end

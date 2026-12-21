@@ -53,7 +53,7 @@ Nutzende ist. Sie nutzt die englischen Begriffe aus dem Glossar und
 | Beschriftung | Nomen, keine Frage, nie nur Platzhalter | „Farbschema“ |
 | Pflichtfeld | in Worten markieren: „(erforderlich)“ | |
 | Hinweis | Regel oder Format vorher nennen, nicht die Beschriftung wiederholen | „„System“ folgt der Einstellung deines Betriebssystems.“ |
-| Fehler | erst was nicht geht, dann was zu tun ist; sagen, ob Eingaben erhalten bleiben | „Muster konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.“ |
+| Fehler | erst was nicht geht, dann was zu tun ist; sagen, ob Eingaben erhalten bleiben | „Lichtkasten konnte nicht nach Updates suchen. Prüf deine Internetverbindung und versuch es noch einmal.“ |
 | Laden | sagen, was passiert, und in der Live-Region ansagen (`announce()`) | „Suche nach Updates …“ |
 | Leerer Zustand | Zweck erklären und erste Handlung anbieten | |
 | Löschen | kein „Sind Sie sicher?“; Umfang und Folge nennen; Abbrechen sagt, was stattdessen passiert | „Eintrag löschen“ / „Eintrag behalten“ |
@@ -92,7 +92,7 @@ auftauchen.
 
 | Deutsch | Englisch | Bedeutung |
 |---|---|---|
-| Muster | Muster | Name der App, in allen Sprachen gleich, wird nicht übersetzt |
+| Lichtkasten | Lichtkasten | Name der App, in allen Sprachen gleich, wird nicht übersetzt |
 | Einstellungen | Settings | eigenes Fenster, ⌘, |
 | Darstellung | appearance | Bereich der Einstellungen (Farbschema, Sprache); Menü „Darstellung“ |
 | Farbschema | colour scheme | System, Hell oder Dunkel |
