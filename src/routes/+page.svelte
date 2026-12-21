@@ -13,7 +13,9 @@
   import { loadSettings, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import { closeFolder, folder, openFolder, type RecentFolder } from "$lib/folder/folder.svelte";
+  import { openRoot, resetTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
+  import FolderTree from "$lib/components/FolderTree.svelte";
 
   let recent = $state<RecentFolder[]>([]);
   let appTitle = "";
@@ -48,7 +50,7 @@
     const path = await invoke<string | null>("take_pending_open");
     if (path === null) return;
     void loadRecent();
-    await openFolder(path);
+    await openRoot(path);
   }
 
   /** A recent folder from the start screen: through Rust, like the menu. */
@@ -59,6 +61,7 @@
   async function removeFromRecent() {
     await invoke("remove_recent_folder", { path: folder.path });
     closeFolder();
+    resetTree();
     await loadRecent();
   }
 
@@ -118,7 +121,12 @@
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")}>
     <div class="titlebar" data-tauri-drag-region></div>
-    <UpdateNotice />
+    {#if tree.root && folder.status !== "idle"}
+      <FolderTree />
+    {/if}
+    <div class="sidebar-end">
+      <UpdateNotice />
+    </div>
   </nav>
 
   <main class="content">
@@ -166,7 +174,7 @@
             </button>
           {/if}
           <button class="button" type="button" onclick={chooseFolder}>{t("folder.openOther")}</button>
-          {#if folder.reason === "notFound"}
+          {#if folder.reason === "notFound" && folder.path === tree.root}
             <button class="button" type="button" onclick={removeFromRecent}>{t("folder.removeRecent")}</button>
           {/if}
         </div>
@@ -227,6 +235,10 @@
     border-right: var(--border-width) solid var(--separator);
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .sidebar-end {
+    margin-top: auto;
   }
 
   .titlebar {

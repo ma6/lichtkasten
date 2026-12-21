@@ -32,9 +32,14 @@ export interface RecentFolder {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** By name as Finder sorts: "IMG_2" before "IMG_10", case ignored. */
-export function sortByName(entries: Entry[]): Entry[] {
-  return entries.sort((a, b) => collator.compare(a.name, b.name));
+/** Names as Finder sorts them: "IMG_2" before "IMG_10", case ignored. */
+export function compareNames(a: string, b: string): number {
+  return collator.compare(a, b);
+}
+
+/** Sorts in place by name, see compareNames. */
+export function sortByName<T extends { name: string }>(items: T[]): T[] {
+  return items.sort((a, b) => compareNames(a.name, b.name));
 }
 
 /** The last part of a path, for the title while the folder loads. */

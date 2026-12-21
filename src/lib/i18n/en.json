@@ -26,8 +26,8 @@
     "readOnly": "This folder is read-only. You can view the photos but not add stars or tags.",
     "listLabel": "Photos and videos in “{name}”",
     "empty": "There are no photos or videos in this folder.",
-    "emptyWithFolders": "There are no photos or videos in this folder, but {n} subfolders. Open one of them.",
-    "emptyWithFolders_one": "There are no photos or videos in this folder, but one subfolder. Open it.",
+    "emptyWithFolders": "There are no photos or videos in this folder, but {n} subfolders. Choose one in the folder tree.",
+    "emptyWithFolders_one": "There are no photos or videos in this folder, but one subfolder. Choose it in the folder tree.",
     "openOther": "Open Another Folder…",
     "removeRecent": "Remove from List",
     "retry": "Try Again",
@@ -54,6 +54,12 @@
         "text": "Try again or open another folder."
       }
     }
+  },
+  "tree": {
+    "label": "Folder tree",
+    "items": "{n} photos and videos",
+    "items_one": "1 photo or video",
+    "noAccess": "no access"
   },
   "settings": {
     "title": "Settings",

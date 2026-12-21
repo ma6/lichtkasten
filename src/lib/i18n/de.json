@@ -26,8 +26,8 @@
     "readOnly": "Dieser Ordner ist schreibgeschützt. Du kannst die Bilder ansehen, aber keine Sterne oder Tags setzen.",
     "listLabel": "Fotos und Videos in „{name}“",
     "empty": "In diesem Ordner sind keine Bilder oder Videos.",
-    "emptyWithFolders": "In diesem Ordner sind keine Bilder oder Videos, aber {n} Unterordner. Öffne einen davon.",
-    "emptyWithFolders_one": "In diesem Ordner sind keine Bilder oder Videos, aber ein Unterordner. Öffne ihn.",
+    "emptyWithFolders": "In diesem Ordner sind keine Bilder oder Videos, aber {n} Unterordner. Wähl einen im Ordnerbaum aus.",
+    "emptyWithFolders_one": "In diesem Ordner sind keine Bilder oder Videos, aber ein Unterordner. Wähl ihn im Ordnerbaum aus.",
     "openOther": "Anderen Ordner öffnen …",
     "removeRecent": "Aus der Liste entfernen",
     "retry": "Erneut versuchen",
@@ -54,6 +54,12 @@
         "text": "Versuch es noch einmal oder öffne einen anderen Ordner."
       }
     }
+  },
+  "tree": {
+    "label": "Ordnerbaum",
+    "items": "{n} Bilder und Videos",
+    "items_one": "1 Bild oder Video",
+    "noAccess": "kein Zugriff"
   },
   "settings": {
     "title": "Einstellungen",
