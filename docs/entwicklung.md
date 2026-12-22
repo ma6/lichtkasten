@@ -595,7 +595,19 @@ Die Infos (#53) nennen benannte und erkannte Personen eines Fotos:
 `src/lib/people.svelte.ts` liest `people_list` einmal (bei laufender Suche
 nach `faces://changed` höchstens alle 2 s neu), `peopleByPath` und
 `namesInPhoto` in `src/lib/people.ts` verbinden das mit den Namen aus dem
-Sidecar. `NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
+Sidecar. Erkannte Namen (#54) schreibt der Faces-Worker selbst in die
+Sidecars (`write_recognised`, nach einem Durchgang mit neuen Gesichtern,
+nach `name_faces` und einmal beim Start, über `names_due`):
+`people::recognised` liefert Gesichter, die per `SAME_PERSON` zu einer
+benannten Person kommen und noch keinen Bereich haben;
+`Change::Face { recognised: true }` legt nur neue Bereiche an, mit
+`lichtkasten:recognised="True"` (eigene `xmlns` am Bereich,
+`Region.recognised`). Die Teile einer Person entstehen nur aus Bereichen
+ohne dieses Merkmal, sonst würde eine Person über erkannte Gesichter
+abdriften. Ein Name von dir (`recognised: false`) löscht das Merkmal.
+Probelauf ohne Schreiben:
+`LK_INDEX=<Kopie von index.sqlite> cargo test --release recognised_dry_run -- --ignored --nocapture`.
+`NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
 (`changesOf` in `src/lib/people.ts`). Ausblenden (#52): `faces/hidden.rs`
 hält unter `hiddenPeople` in `state.json` Namen und Mitten (`looks`)
 unbenannter Gruppen, nicht im Cache, damit es dessen Löschen übersteht;
