@@ -147,7 +147,8 @@
     "nothingSelected": "Select a photo to see its details.",
     "people": "People",
     "mapConsent": "A small map can show here where the photo was taken. It loads tiles from OpenFreeMap; the service sees your IP address and the photo’s area.",
-    "mapOpen": "Show on the Big Map"
+    "mapOpen": "Show on the Big Map",
+    "mapCredit": "© OpenStreetMap contributors · OpenFreeMap"
   },
   "stars": {
     "group": "Stars",

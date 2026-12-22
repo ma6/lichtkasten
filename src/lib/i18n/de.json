@@ -147,7 +147,8 @@
     "nothingSelected": "Wähle ein Foto aus, um seine Informationen zu sehen.",
     "people": "Personen",
     "mapConsent": "Hier kann eine kleine Karte zeigen, wo das Foto entstanden ist. Sie lädt Kacheln von OpenFreeMap; der Dienst sieht dabei deine IP-Adresse und die Gegend des Fotos.",
-    "mapOpen": "Auf der großen Karte zeigen"
+    "mapOpen": "Auf der großen Karte zeigen",
+    "mapCredit": "© OpenStreetMap-Mitwirkende · OpenFreeMap"
   },
   "stars": {
     "group": "Sterne",

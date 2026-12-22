@@ -42,7 +42,9 @@
       center: [lon, lat],
       zoom: PLACE_ZOOM,
       interactive: false,
-      attributionControl: { compact: true },
+      // MapLibre's credits open over half the small map; a quiet line
+      // below says the same (OSM's licence asks for it to be visible).
+      attributionControl: false,
     });
     map.on("error", () => {
       if (!ready) failed = true;
@@ -98,6 +100,7 @@
     <div class="canvas" bind:this={container}></div>
     <button class="open" type="button" title={t("info.mapOpen")} aria-label={t("info.mapOpen")} onclick={() => onopen?.()}></button>
   </div>
+  <p class="credit text-secondary">{t("info.mapCredit")}</p>
 {/if}
 
 <style>
@@ -114,10 +117,9 @@
     inset: 0;
   }
 
-  /* Over the map, but not over its attribution in the corner. */
   .open {
     position: absolute;
-    inset: 0 0 24px 0;
+    inset: 0;
     border: 0;
     background: none;
     cursor: pointer;
@@ -126,6 +128,11 @@
   .open:focus-visible {
     outline: var(--focus-width) solid var(--focus-ring);
     outline-offset: calc(-1 * var(--focus-width));
+  }
+
+  .credit {
+    margin: var(--space-1) 0 0;
+    font-size: var(--font-size-sm);
   }
 
   .consent {
