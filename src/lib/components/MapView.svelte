@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Where the map was last, to come back there (from its photos, #29). */
+  let lastView: { center: [number, number]; zoom: number } | null = null;
+</script>
+
 <script lang="ts">
   // The map (#29): photos of the photo folders (#47) that know where they were
   // taken, bundled into circles with a count. Nothing is loaded from the
@@ -13,7 +18,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
   import { setSetting, settings } from "$lib/settings.svelte";
-  import { STYLE_URL } from "$lib/map/style";
+  import { PLACE_ZOOM, STYLE_URL, tokenColour } from "$lib/map/style";
   import { boundsOf, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
   import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
   import NoPhotoFolders from "./NoPhotoFolders.svelte";
@@ -23,9 +28,11 @@
     onshowgrid: (paths: string[]) => void;
     /** A click on a photo in the strip: these photos, that one large. */
     onopen: (paths: string[], path: string) => void;
+    /** Start at this place (from the small map in the details, #48) instead of all photos. */
+    focus?: { lat: number; lon: number } | null;
   }
 
-  let { onshowgrid, onopen }: Props = $props();
+  let { onshowgrid, onopen, focus = null }: Props = $props();
 
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
@@ -50,16 +57,6 @@
     return () => void stop.then((f) => f());
   });
 
-  /** A colour token as the map wants it (it knows no CSS variables). */
-  function tokenColour(name: string): string {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).color;
-    probe.remove();
-    return colour;
-  }
-
   function updateInView() {
     if (!map || !points) return;
     const b = map.getBounds();
@@ -70,14 +67,14 @@
     const maplibre = (await import("maplibre-gl")).default;
     const accent = tokenColour("--accent");
     const accentText = tokenColour("--accent-text");
-    const box = boundsOf(list);
+    const box = focus || lastView ? null : boundsOf(list);
     map = new maplibre.Map({
       container: element,
       style: STYLE_URL,
       bounds: box ?? undefined,
       fitBoundsOptions: { padding: 48, maxZoom: 14 },
-      center: box ? undefined : [10, 50],
-      zoom: box ? undefined : 3,
+      center: box ? undefined : focus ? [focus.lon, focus.lat] : (lastView?.center ?? [10, 50]),
+      zoom: box ? undefined : focus ? PLACE_ZOOM + 2 : (lastView?.zoom ?? 3),
       attributionControl: { compact: false },
       dragRotate: false,
       pitchWithRotate: false,
@@ -124,7 +121,12 @@
       });
       updateInView();
     });
-    map.on("moveend", updateInView);
+    map.on("moveend", () => {
+      updateInView();
+      if (!map) return;
+      const c = map.getCenter();
+      lastView = { center: [c.lng, c.lat], zoom: map.getZoom() };
+    });
     map.on("click", "clusters", (event) => void zoomInto(event.features?.[0]));
     map.on("click", "photo", (event) => {
       const id = event.features?.[0]?.properties?.id;
@@ -164,7 +166,7 @@
   });
 
   function thumb(point: MapPoint): string {
-    return `${convertFileSrc(point.path, "lk-thumb")}?s=160&m=${point.modified}`;
+    return `${convertFileSrc(point.path, "lk-thumb")}?s=320&m=${point.modified}`;
   }
 
   const shown = $derived(inView.slice(0, STRIP_MAX));

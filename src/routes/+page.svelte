@@ -562,7 +562,10 @@
     if (viewing) closeView();
     if (editing || cleaning) return;
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
-    else showing = which;
+    else {
+      if (which === "map") mapFocus = null;
+      showing = which;
+    }
   }
 
   // --- People (#28) -----------------------------------------------------------
@@ -599,6 +602,21 @@
     folder.entries = folder.entries.filter((e) => !paths.has(pathOf(e.name)));
     setSelection({ selected: null, chosen: new Set(), anchor: null });
     announce(t("people.removed", { count: paths.size, n: formatNumber(paths.size, i18n.locale) }));
+  }
+
+  /** The big map at a place (from the small map in the details, #48). */
+  let mapFocus = $state<{ lat: number; lon: number } | null>(null);
+  function showPlace(lat: number, lon: number) {
+    if (viewing) closeView();
+    if (editing || cleaning) return;
+    mapFocus = { lat, lon };
+    showing = "map";
+  }
+
+  /** From the photos of a place back to the map, where it was. */
+  function backToMap() {
+    mapFocus = null;
+    showing = "map";
   }
 
   /** Photos from the map as a collection; with `path`, that one large. */
@@ -1389,7 +1407,9 @@
     {/if}
 
     {#if showing === "map"}
-      <MapView onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+      {#key mapFocus}
+        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+      {/key}
     {:else if showing === "people"}
       <PeopleView onopen={openPerson} onname={nameFaces} />
     {:else if folder.status === "idle"}
@@ -1489,9 +1509,13 @@
         {tagging}
         ontray={() => void trayAndTell()}
         onedit={() => void startEdit()}
+        onshowplace={showPlace}
       />
     {:else}
       <header class="folder-head">
+        {#if folder.collection?.kind === "place"}
+          <button class="button back" type="button" onclick={backToMap}>{t("map.back")}</button>
+        {/if}
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">
           {folder.album
@@ -1620,6 +1644,7 @@
               entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
               {tagging}
               note={folder.chosen.size > 1 ? chosenText() : undefined}
+              onshowplace={showPlace}
             />
           {/if}
         </div>
@@ -1891,6 +1916,11 @@
     gap: var(--space-1);
     padding: var(--space-4) var(--space-6) var(--space-3);
     border-bottom: var(--border-width) solid var(--separator);
+  }
+
+  .back {
+    justify-self: start;
+    margin-bottom: var(--space-1);
   }
 
   .path {

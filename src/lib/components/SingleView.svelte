@@ -51,6 +51,8 @@
     ontray?: () => void;
     /** "Edit": the photo shown into the edit view (#20). */
     onedit?: () => void;
+    /** The small map in the details (#48): the big map at this place. */
+    onshowplace?: (lat: number, lon: number) => void;
   }
 
   let {
@@ -66,6 +68,7 @@
     tagging = null,
     ontray = () => {},
     onedit = () => {},
+    onshowplace,
   }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
@@ -496,7 +499,7 @@
     {/if}
   </div>
   {#if showInfo && entry}
-    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} />
+    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} {onshowplace} />
   {/if}
   </div>
 </section>

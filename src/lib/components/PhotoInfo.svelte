@@ -19,6 +19,7 @@
   } from "$lib/format";
   import type { Entry } from "$lib/folder/folder.svelte";
   import TagField from "$lib/components/TagField.svelte";
+  import MiniMap from "$lib/components/MiniMap.svelte";
 
   /** Tags of the photo or the selected photos (#16), and what to do with them. */
   export interface Tagging {
@@ -58,9 +59,11 @@
     note?: string;
     /** The tags field (#16); none for videos. */
     tagging?: Tagging | null;
+    /** A click on the small map (#48): the big map at this place. */
+    onshowplace?: (lat: number, lon: number) => void;
   }
 
-  let { path, entry, note, tagging = null }: Props = $props();
+  let { path, entry, note, tagging = null, onshowplace }: Props = $props();
 
   /** Holding an arrow key in the grid: ask Rust only once it rests. */
   const ASK_DELAY_MS = 120;
@@ -182,6 +185,10 @@
         </div>
       {/each}
     </dl>
+
+    {#if info?.latitude != null && info.longitude != null}
+      <MiniMap lat={info.latitude} lon={info.longitude} onopen={() => onshowplace?.(info!.latitude!, info!.longitude!)} />
+    {/if}
 
     {#if tagging}
       <TagField {...tagging} />

@@ -514,8 +514,19 @@ Bündel macht die GeoJSON-Quelle selbst (`cluster: true`); ein Klick zoomt
 mit `getClusterExpansionZoom`. Der Streifen unten zeigt die Fotos im
 Ausschnitt (`pointsIn`, neueste zuerst, höchstens 200) und funktioniert
 auch ohne Netz. „Im Raster zeigen“ öffnet sie als Sammlung `place`
-(`collection_entries`). Die Karte ersetzt den Inhalt (`showingMap`), bis
-etwas anderes geöffnet wird.
+(`collection_entries`); „‹ Zurück zur Karte“ im Kopf der Sammlung zeigt
+die Karte wieder, und zwar dort, wo sie war (`lastView` im Modul-Skript von
+`MapView`). Die Karte ersetzt den Inhalt (`showing`), bis etwas anderes
+geöffnet wird. Farben bekommt MapLibre als `rgb(…)` über `tokenColour`
+(`style.ts`): Der Akzent von macOS ist `color-mix()` und käme sonst als
+`color(srgb …)` an, das MapLibre nicht liest.
+
+**Kleine Karte (#48):** `MiniMap.svelte` in `PhotoInfo` bei Fotos mit Ort,
+nur mit derselben Zustimmung `mapAllowed` (vorher ein Knopf „Karte
+laden“). Nicht bedienbar (`interactive: false`), Zoom `PLACE_ZOOM`; beim
+Fotowechsel nur `jumpTo` und `setData`. Ohne Netz blendet sie sich aus. Ein
+Klick ruft `onshowplace` → `showPlace` in `+page.svelte`, das die große
+Karte mit `focus` öffnet.
 
 **Collage (#30):** `CollageDialog.svelte` baut die Vorschau aus
 Vorschaubildern mit `collageCells` (`src/lib/edit/collage.ts`); dieselbe

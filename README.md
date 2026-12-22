@@ -227,7 +227,8 @@ a photo and choose **Show in Folder** to open the folder it is in.
 your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. Below the map, a strip shows
 the photos in the part of the map you see; click one to see it large, or
-choose **Show in Grid** to see them all in the grid. Phones usually save
+choose **Show in Grid** to see them all in the grid; **‹ Back to Map**
+there takes you back to where you were on the map. Phones usually save
 the place with a photo; many cameras don’t.
 
 The map tiles come from [OpenFreeMap](https://openfreemap.org) over the
@@ -299,7 +300,8 @@ uses for it.
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and
 with which camera and lens it was taken, its dimensions, file size and,
-if the camera saved one, the location as coordinates. **Details** below
+if the camera saved one, the location as coordinates and on a small map.
+Click the small map to see the place on the big map. **Details** below
 fold out aperture, exposure time, ISO and focal length. All of this comes
 from the EXIF data, the details a camera writes into each photo;
 Lichtkasten only reads it.
@@ -479,8 +481,10 @@ them together with the photos in the Finder.
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
 - The map loads its tiles from OpenFreeMap, but only after you chose
-  **Load Map** once. The service sees your IP address and the part of the
-  map you look at; no photos and none of their coordinates are sent. Turn
+  **Load Map** once, for the big map and the small one in the details. The
+  service sees your IP address and the part of the map you look at; for
+  the small map that is the area where the photo was taken. No photos and
+  no coordinates are sent. Turn
   it off under **Settings → Privacy**.
 - Face recognition is off until you turn it on. It runs only on your Mac
   with Apple’s Vision framework; the faces found (where they are and a
