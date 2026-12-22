@@ -125,14 +125,15 @@ Finder** is in that menu too.
 Lichtkasten keeps up with the Finder: photos you copy into a folder,
 rename or delete there appear and disappear in the grid and the sidebar
 within a second, and an edited photo gets a fresh thumbnail. It watches
-your saved folders (with their subfolders) and the folder you are looking
-at; nothing else.
+your photo folders and saved folders (with their subfolders) and the folder
+you are looking at; nothing else.
 
 Recent folders are also under **File → Open Recent** and on the start
 screen. **Clear Menu** empties the list, **Remove from List** in the
 sidebar removes one folder; the folders themselves stay untouched.
 
-The first time you open a folder on your desktop, in Documents or Downloads,
+The first time you open a folder on your desktop, in Documents, Downloads or
+Pictures (Pictures also when Lichtkasten first reads your photo folders),
 on an external disk or on a network drive, macOS asks whether Lichtkasten may
 access it. If you declined, Lichtkasten says so and opens **System Settings
 → Privacy & Security → Files and Folders**, where you can allow it.
@@ -198,23 +199,32 @@ album only in folders it knows: the saved and recently opened ones and
 their subfolders. Open or save a folder once, and its photos show up in
 their albums.
 
+### Photo folders
+
+The timeline, the map and people show every photo in your **photo
+folders** and their subfolders. At first that is your Pictures folder (the
+Apple Photos library in it stays out). Add the folder your photos really
+are in, for example a Nextcloud or Dropbox folder, under **Settings → Photo
+Folders**, with **Add Folder…** in an empty overview, or by right-clicking a
+folder in the sidebar and choosing **Add to Photo Folders**. The photos stay
+where they are; Lichtkasten reads them in the background. The first time
+this takes a while for many photos; after that only what changed is read.
+Saved folders are just bookmarks for the sidebar and have nothing to do
+with this.
+
 ### Timeline
 
 **Timeline** at the top of the sidebar (or **View → Timeline**) shows the
-photos and videos of all your saved folders and their subfolders in one
+photos and videos of all your photo folders and their subfolders in one
 grid, newest first, with a heading for each month. The years at the right
 edge jump to a year; drag along them to scroll through the years. A photo
 without a capture date counts with the date it was last changed. Right-click
 a photo and choose **Show in Folder** to open the folder it is in.
 
-Only saved folders are in the timeline: save a folder with **File → Save
-Folder**, and Lichtkasten reads its photos in the background. The first time
-this takes a while for many photos; after that only what changed is read.
-
 ### Map
 
 **Map** at the top of the sidebar (or **View → Map**) shows the photos of
-your saved folders that know where they were taken, as circles with the
+your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. Below the map, a strip shows
 the photos in the part of the map you see; click one to see it large, or
 choose **Show in Grid** to see them all in the grid. Phones usually save
@@ -229,7 +239,7 @@ photos still works.
 ### People
 
 **People** at the top of the sidebar (or **View → People**) groups the
-faces in your saved folders. It is off until you choose **Recognise
+faces in your photo folders. It is off until you choose **Recognise
 Faces**; then Lichtkasten looks at the photos in the background, only on
 your Mac. A click on a face shows that person’s photos. Choose **Add
 Name…** to name a person; drag a person onto another to merge them. In a
@@ -477,7 +487,7 @@ them together with the photos in the Finder.
   fingerprint of each, to compare them) stay in the cache below, the names
   you give in the sidecar files. Turning it off deletes the faces found.
 - Thumbnails and a search index (capture dates, places, tags and albums of
-  the folders you open or save, and what **Tidy Up** measured: sharpness,
+  the folders you open or save and of your photo folders, and what **Tidy Up** measured: sharpness,
   brightness and a fingerprint of each photo for finding similar ones,
   worked out on your Mac with Apple’s Vision framework) are kept in
   `~/Library/Caches/com.martin-gude.lichtkasten`, never next to your photos.

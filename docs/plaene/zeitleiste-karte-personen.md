@@ -14,6 +14,8 @@ Der Plan wird zusätzlich als `docs/plaene/zeitleiste-karte-personen.md` abgeleg
 
 **Umfang:** Alle drei Übersichten (Zeitleiste, Karte, Personen) zeigen nur die **gemerkten Ordner**, so wie die Tickets es sagen. Zuletzt geöffnete Ordner sind nicht dabei.
 
+> **Ersetzt durch #47:** Die Übersichten zeigen die **Fotoordner** (eigene Liste, zuerst der Ordner Bilder, Einstellungen › Fotoordner). „Ordner merken“ ist nur noch ein Lesezeichen.
+
 ## Gemeinsame Bausteine
 
 **A. Sammlungen statt nur Alben.**

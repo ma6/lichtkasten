@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The map (#29): photos of the saved folders that know where they were
+  // The map (#29): photos of the photo folders (#47) that know where they were
   // taken, bundled into circles with a count. Nothing is loaded from the
   // internet before "Load Map" was chosen once (settings.mapAllowed); the
   // map library itself is part of the app. Below the map, a strip with the
   // photos in the part of the map shown; it also works when the map can't
   // be reached.
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from "maplibre-gl";
   import "maplibre-gl/dist/maplibre-gl.css";
@@ -14,17 +15,17 @@
   import { setSetting, settings } from "$lib/settings.svelte";
   import { STYLE_URL } from "$lib/map/style";
   import { boundsOf, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
+  import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
+  import NoPhotoFolders from "./NoPhotoFolders.svelte";
 
   interface Props {
-    /** Whether any folder is saved: without one there is nothing to show. */
-    hasSaved: boolean;
     /** "Show in Grid": these photos as a collection. */
     onshowgrid: (paths: string[]) => void;
     /** A click on a photo in the strip: these photos, that one large. */
     onopen: (paths: string[], path: string) => void;
   }
 
-  let { hasSaved, onshowgrid, onopen }: Props = $props();
+  let { onshowgrid, onopen }: Props = $props();
 
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
@@ -41,6 +42,13 @@
     inView = [...list].sort(newestFirst);
   }
   void loadPoints();
+
+  // A photo folder more or less.
+  onMount(() => {
+    if (!isTauri()) return;
+    const stop = listen(PHOTO_FOLDERS_EVENT, () => void loadPoints());
+    return () => void stop.then((f) => f());
+  });
 
   /** A colour token as the map wants it (it knows no CSS variables). */
   function tokenColour(name: string): string {
@@ -170,7 +178,7 @@
   {#if points === null}
     <p class="message text-secondary">{t("map.loading")}</p>
   {:else if points.length === 0}
-    <p class="message text-secondary">{hasSaved ? t("map.noPlaces") : t("map.noSaved")}</p>
+    <NoPhotoFolders message={hasPhotoFolders() ? t("map.noPlaces") : t("map.noFolders")} />
   {:else if !settings.mapAllowed}
     <div class="consent">
       <p>{t("map.consent")}</p>

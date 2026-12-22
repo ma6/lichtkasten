@@ -17,17 +17,12 @@ pub fn named_by_path(path: &Path, mut entry: Entry) -> Entry {
     entry
 }
 
-/// The saved folders as paths.
-fn saved_roots(app: &AppHandle) -> Vec<PathBuf> {
-    crate::saved::load(app).into_iter().map(PathBuf::from).collect()
-}
-
-/// Every photo and video in the saved folders and below that the index
+/// Every photo and video in the photo folders (#47) and below that the index
 /// knows, with the date it was taken (#31). The order is the grid's.
 #[tauri::command]
 pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> Result<Vec<Entry>, ()> {
     let index = Arc::clone(&index);
-    let roots = saved_roots(&app);
+    let roots = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || {
         let photos = index.photos_under(&roots);
         let taken: std::collections::HashMap<PathBuf, Option<String>> =
@@ -55,11 +50,11 @@ pub struct MapPoint {
     pub modified: u64,
 }
 
-/// The photos of the saved folders that know where they were taken (#29).
+/// The photos of the photo folders that know where they were taken (#29).
 #[tauri::command]
 pub async fn map_points(app: AppHandle, index: State<'_, Arc<Index>>) -> Result<Vec<MapPoint>, ()> {
     let index = Arc::clone(&index);
-    let roots = saved_roots(&app);
+    let roots = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || points_of(index.photos_under(&roots))).await)
 }
 

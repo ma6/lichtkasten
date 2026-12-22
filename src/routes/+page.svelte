@@ -92,6 +92,14 @@
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
   import { SEPARATOR, anchorOf, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
+  import {
+    addPhotoFolder,
+    hasPhotoFolders,
+    inPhotoFolders,
+    loadPhotoFolders,
+    PHOTO_FOLDERS_EVENT,
+  } from "$lib/photo-folders.svelte";
+  import NoPhotoFolders from "$lib/components/NoPhotoFolders.svelte";
 
   /** Something is being dragged over the window. */
   let dropping = $state(false);
@@ -1116,6 +1124,11 @@
             : [
                 SEPARATOR,
                 { text: saved ? t("sidebar.unsave") : t("sidebar.save"), action: toggleSaved },
+                {
+                  text: t("photoFolders.addThis"),
+                  enabled: !inPhotoFolders(folder.path),
+                  action: () => void addPhotoFolder(folder.path),
+                },
                 { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
               ]),
         ],
@@ -1252,16 +1265,18 @@
     void getCurrentWindow()
       .title()
       .then((title) => (appTitle = title));
+    void loadPhotoFolders();
     const stops = [
+      listen(PHOTO_FOLDERS_EVENT, () => {
+        void loadPhotoFolders();
+        // A folder more or less in the timeline (#31, #47).
+        if (overview === "timeline") void refreshFolder();
+      }),
       listen("menu://open-settings", openSettings),
       listen("menu://open-about", openAbout),
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadSidebar()),
-      listen("saved://changed", () => {
-        void loadSidebar();
-        // A folder more or less in the timeline (#31).
-        if (overview !== null) void refreshFolder();
-      }),
+      listen("saved://changed", () => void loadSidebar()),
       listen("menu://save-folder", toggleSaved),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
@@ -1323,8 +1338,8 @@
     <section class="sidebar-section" aria-labelledby="overview-title">
       <h2 id="overview-title">{t("overview.title")}</h2>
       <OverviewList current={overview} onopen={openOverview} />
-      {#if tree.saved.length === 0}
-        <p class="sidebar-hint text-secondary">{t("overview.noSaved")}</p>
+      {#if !hasPhotoFolders()}
+        <p class="sidebar-hint text-secondary">{t("overview.noFolders")}</p>
       {/if}
     </section>
     {#if tree.saved.length > 0}
@@ -1374,9 +1389,9 @@
     {/if}
 
     {#if showing === "map"}
-      <MapView hasSaved={tree.saved.length > 0} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+      <MapView onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
     {:else if showing === "people"}
-      <PeopleView hasSaved={tree.saved.length > 0} onopen={openPerson} onname={nameFaces} />
+      <PeopleView onopen={openPerson} onname={nameFaces} />
     {:else if folder.status === "idle"}
       <div class="start">
         <h1>{t("home.title")}</h1>
@@ -1549,16 +1564,14 @@
         {/if}
       </header>
 
-      {#if folder.status === "done" && folder.entries.length === 0}
+      {#if folder.status === "done" && folder.entries.length === 0 && overview === "timeline"}
+        <NoPhotoFolders message={hasPhotoFolders() ? t("timeline.empty") : t("timeline.noFolders")} />
+      {:else if folder.status === "done" && folder.entries.length === 0}
         <div class="start">
           <p class="text-secondary">
             {folder.album
               ? t("albums.empty")
-              : overview === "timeline"
-                ? tree.saved.length === 0
-                  ? t("timeline.noSaved")
-                  : t("timeline.empty")
-                : folder.folders > 0
+              : folder.folders > 0
                 ? t("folder.emptyWithFolders", { count: folder.folders, n: formatNumber(folder.folders, i18n.locale) })
                 : t("folder.empty")}
           </p>

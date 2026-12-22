@@ -18,7 +18,7 @@
 </script>
 
 <script lang="ts">
-  // People (#28): round faces of the people in the saved folders, named
+  // People (#28): round faces of the people in the photo folders (#47), named
   // ones first. Off until "Recognise Faces"; then a worker in Rust looks
   // in the background (faces/mod.rs). A click shows a person's photos;
   // dragging a person onto another merges them.
@@ -29,16 +29,17 @@
   import { formatNumber } from "$lib/format";
   import { anchorOf, popup } from "$lib/contextmenu";
   import { setSetting, settings } from "$lib/settings.svelte";
+  import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
   import FaceThumb from "./FaceThumb.svelte";
+  import NoPhotoFolders from "./NoPhotoFolders.svelte";
 
   interface Props {
-    hasSaved: boolean;
     onopen: (person: Person) => void;
     /** Gives the faces a name; resolves when the sidecars are written. */
     onname: (faces: FaceRef[], name: string) => Promise<void>;
   }
 
-  let { hasSaved, onopen, onname }: Props = $props();
+  let { onopen, onname }: Props = $props();
 
   const FACE = 96;
   /** People are read again at most this often while the worker finds faces. */
@@ -73,6 +74,7 @@
     const stops = [
       listen<{ done: number; total: number }>("faces://progress", (e) => (progress = e.payload)),
       listen("faces://changed", loadSoon),
+      listen(PHOTO_FOLDERS_EVENT, loadSoon),
     ];
     return () => {
       clearTimeout(timer);
@@ -211,8 +213,8 @@
       <p class="text-secondary">{t("people.honest")}</p>
       <button class="button button--primary" type="button" onclick={() => void enable()}>{t("people.enable")}</button>
     </div>
-  {:else if !hasSaved}
-    <p class="intro text-secondary">{t("people.noSaved")}</p>
+  {:else if !hasPhotoFolders()}
+    <NoPhotoFolders message={t("people.noFolders")} />
   {:else if people !== null && people.length === 0}
     <p class="intro text-secondary">{t("people.none")}</p>
   {:else if people !== null}

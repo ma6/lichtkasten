@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/photo_folders.rs   Fotoordner: Grundlage von Zeitleiste, Karte, Personen (Pfade in state.json, sonst Bilder)
   src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
   src/collections.rs     Sammlungen aus vielen Ordnern: Zeitleiste, Fotos eines Orts oder einer Person
   src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs)
@@ -182,8 +183,9 @@ abfängt; `reorder_saved` nimmt nur eine Reihenfolge derselben Pfade an.
 „Datei › Ordner merken“ meldet sein Etikett über `MenuState.folderSaved`.
 
 **Ordner überwachen:** `watch.rs` mit `notify` (FSEvents). Beobachtet werden
-die gemerkten Ordner rekursiv und der gezeigte Ordner allein, wenn er nicht
-in einem gemerkten liegt (`wanted`, getestet); `watch_folder` meldet den
+die Fotoordner und die gemerkten Ordner rekursiv (ohne verschachtelte
+doppelt, `photo_folders::outermost`) und der gezeigte Ordner allein, wenn er
+nicht in einem davon liegt (`wanted`, getestet); `watch_folder` meldet den
 gezeigten Ordner und gibt seinen echten Pfad zurück (`/tmp` heißt bei
 FSEvents `/private/tmp`). `Bundler` sammelt die Ordner der Ereignisse, bis
 300 ms Ruhe ist, höchstens 1 s, und schickt sie als ein `fs://changed`;
@@ -457,9 +459,9 @@ zurück, damit bekannte Fotos ihren Ort bekommen). Er ist nur Cache: Ist die
 Datei kaputt oder von einer anderen Version, wird sie gelöscht und neu
 aufgebaut. Ein Hintergrund-Thread arbeitet eine Warteschlange von Ordnern ab:
 `scan_folder` stellt den offenen Ordner nach vorn (`read_first`), beim Start
-kommen zuletzt geöffnete und gemerkte dazu, gemerkte samt allen
+kommen zuletzt geöffnete und gemerkte dazu, die Fotoordner samt allen
 Unterordnern (`read_known`, `folders_below` in einem eigenen Thread; ebenso
-`read_tree` beim Merken), `fs://changed` stößt die Nachlese
+`read_tree` beim Hinzufügen eines Fotoordners), `fs://changed` stößt die Nachlese
 an (`read_later`). Gelesen wird nur, was sich geändert hat: der Dateikopf
 über `ImageBackend::info` bei neuer Größe oder mtime, die Begleitdatei bei
 neuer mtime. Verschwundene Fotos fliegen raus. Aufnahmedaten gehen in Paketen
@@ -469,7 +471,19 @@ liefert `scan_folder` gleich im `Entry`. Ändert Lichtkasten Begleitdateien,
 liest `sidecars_changed` sie neu ein und schickt `index://albums`. Abfragen:
 `known_albums` (ID, Name, Anzahl), `album_photos` (Pfade), `known_tags`
 (Tag, Anzahl, häufigste zuerst), `photos_under` (alle Fotos unter den
-gemerkten Ordnern mit Datum und Ort), `taken_of`.
+Fotoordnern mit Datum und Ort), `taken_of`.
+
+**Fotoordner (#47):** `photo_folders.rs` hält die Liste unter `photoFolders`
+in `state.json`; fehlt der Schlüssel, gilt der Ordner Bilder
+(`picture_dir`), eine selbst geleerte Liste bleibt leer. Ein Ordner in
+einem vorhandenen kommt nicht dazu, ein übergeordneter ersetzt seine
+Unterordner (`with_added`). Befehle `photo_folders`, `add_photo_folder`,
+`remove_photo_folder`, Event `photo-folders://changed` an alle Fenster.
+Zeitleiste, Karte und Personen fragen nur die Fotoordner ab
+(`photo_folders::roots`); gemerkte Ordner sind reine Lesezeichen. Im
+Frontend: `photo-folders.svelte.ts`, Einstellungen › Fotoordner
+(`PhotoFoldersSection`), `NoPhotoFolders` in leeren Übersichten,
+„Zu den Fotoordnern hinzufügen“ im Kontextmenü eines Ordners.
 
 **Sammlungen (#31):** Zeitleiste, später Ort (#29) und Person (#28) sind
 wie ein Album ein virtueller Ordner „/“ mit Namen relativ dazu
@@ -495,7 +509,7 @@ Darstellung den Eintrag „Zeitleiste“ (`menu://timeline`).
 dazu `worker-src blob:` für den Worker von MapLibre (`points.test.ts` prüft
 beides). Vor der Zustimmung (`mapAllowed`, Einstellungen › Datenschutz,
 `PrivacySection`) wird nichts geladen. `map_points` liefert die Fotos der
-gemerkten Ordner mit Ort aus dem Index (ohne 0/0 und ungültige Werte).
+Fotoordner mit Ort aus dem Index (ohne 0/0 und ungültige Werte).
 Bündel macht die GeoJSON-Quelle selbst (`cluster: true`); ein Klick zoomt
 mit `getClusterExpansionZoom`. Der Streifen unten zeigt die Fotos im
 Ausschnitt (`pointsIn`, neueste zuerst, höchstens 200) und funktioniert
@@ -519,10 +533,10 @@ dann `edit::macos::rendered` in genau der Größe, die die Zelle füllt
 **Personen (#28):** Aus, bis die Einstellung `faces` an ist (Rust liest sie
 beim Start aus `settings.json`, `faces_enable` schaltet um; aus löscht alle
 Gesichtsdaten im Cache). Ein eigener Thread mit niedriger Priorität
-(`QOS_CLASS_UTILITY`) geht die Fotos der gemerkten Ordner durch, die noch
+(`QOS_CLASS_UTILITY`) geht die Fotos der Fotoordner durch, die noch
 nicht angesehen oder seither geändert sind (`store::pending`, Tabelle
 `face_scans`), angestoßen von `faces::kick` nach jedem gelesenen Ordner und
-beim Merken. `faces/macos.rs`: `VNDetectFaceCaptureQualityRequest` auf der
+bei jeder Änderung der Fotoordner. `faces/macos.rs`: `VNDetectFaceCaptureQualityRequest` auf der
 1280-px-Fassung findet Gesichter mit Güte; Gesichter unter 4 % der Bildhöhe
 fallen weg; ein quadratischer Ausschnitt mit Rand bekommt einen
 `VNGenerateImageFeaturePrintRequest`. Tabelle `faces` (Bereich von oben

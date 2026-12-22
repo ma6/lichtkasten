@@ -519,15 +519,15 @@
   },
   "overview": {
     "title": "Overview",
-    "noSaved": "Save folders so their photos appear here."
+    "noFolders": "Choose where your photos are in Settings under “Photo Folders”."
   },
   "timeline": {
     "title": "Timeline",
-    "note": "Timeline: photos from your saved folders, newest first",
+    "note": "Timeline: photos from your photo folders, newest first",
     "noDate": "No Date",
     "years": "Years",
-    "noSaved": "Save folders with “Save Folder” in the File menu or a folder’s context menu, so their photos appear here.",
-    "empty": "Lichtkasten hasn’t found any photos in your saved folders yet. It reads them in the background and shows them here as they come."
+    "empty": "Lichtkasten hasn’t found any photos in your photo folders yet. It reads them in the background and shows them here as they come.",
+    "noFolders": "You have no photo folders yet. Add the folder your photos are in; the timeline then shows every photo in it and in its subfolders."
   },
   "map": {
     "title": "Map",
@@ -536,8 +536,7 @@
     "later": "You can turn this off again in Settings under Privacy.",
     "offline": "The map can’t be reached right now. You’ll still find your photos with a place below.",
     "loading": "Reading the places of your photos…",
-    "noPlaces": "Lichtkasten hasn’t found any photos with a place in your saved folders yet. Whether a photo has a place depends on the camera: phones usually save it.",
-    "noSaved": "Save folders with “Save Folder” in the File menu, so their photos with a place appear here.",
+    "noPlaces": "Lichtkasten hasn’t found any photos with a place in your photo folders yet. Whether a photo has a place depends on the camera: phones usually save it.",
     "inView": "{n} photos in this part of the map",
     "inView_one": "1 photo in this part of the map",
     "more": "newest {n} shown",
@@ -545,7 +544,8 @@
     "place": "Photos from the Map",
     "label": "Map with your photos",
     "strip": "Photos in this part of the map",
-    "placeNote": "Photos from the part of the map you chose"
+    "placeNote": "Photos from the part of the map you chose",
+    "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place."
   },
   "privacy": {
     "title": "Privacy",
@@ -556,7 +556,7 @@
     },
     "faces": {
       "label": "Recognise faces",
-      "hint": "Lichtkasten looks for faces in your saved folders, only on your Mac. Turning it off deletes the faces found; names in sidecar files stay."
+      "hint": "Lichtkasten looks for faces in your photo folders, only on your Mac. Turning it off deletes the faces found; names in sidecar files stay."
     }
   },
   "collage": {
@@ -607,11 +607,10 @@
   },
   "people": {
     "title": "People",
-    "intro": "Lichtkasten can find faces in your saved folders and group the same people. This happens only on your Mac; nothing is sent.",
+    "intro": "Lichtkasten can find faces in your photo folders and group the same people. This happens only on your Mac; nothing is sent.",
     "honest": "macOS gives apps no face recognition like Apple Photos has. Lichtkasten compares how alike faces look: that is often right, but not always. Name people and correct with “Not This Person”.",
     "enable": "Recognise Faces",
     "searching": "Looking for faces: {done} of {total}",
-    "noSaved": "Save folders with “Save Folder” in the File menu, so Lichtkasten looks for faces there.",
     "none": "No people found yet. Lichtkasten keeps looking in the background.",
     "unnamed": "Unnamed Person",
     "photos": "{n} photos",
@@ -629,7 +628,20 @@
     "mergeHint": "Drag a person onto another to merge them.",
     "removed": "{n} photos taken out of the person",
     "removed_one": "1 photo taken out of the person",
-    "note": "Person: photos from your saved folders",
-    "label": "People in your photos"
+    "note": "Person: photos from your photo folders",
+    "label": "People in your photos",
+    "noFolders": "You have no photo folders yet. Add the folder your photos are in; Lichtkasten then looks for faces there."
+  },
+  "photoFolders": {
+    "title": "Photo Folders",
+    "intro": "The timeline, the map and people show every photo in these folders and their subfolders. The photos stay where they are.",
+    "none": "No photo folders yet. Add the folder your photos are in.",
+    "unavailable": "Not reachable right now: {path}",
+    "remove": "Remove",
+    "removeNamed": "Remove {name} from the photo folders",
+    "add": "Add Folder…",
+    "addThis": "Add to Photo Folders",
+    "show": "Photo Folders…",
+    "choose": "Add Photo Folder"
   }
 }

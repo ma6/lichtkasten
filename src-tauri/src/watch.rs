@@ -139,12 +139,13 @@ pub fn wanted(saved: &[String], open: Option<&Path>, deep: bool) -> Vec<(PathBuf
     list
 }
 
-/// Brings the watcher in line with the saved folders and the open one.
+/// Brings the watcher in line with the saved folders, the photo folders
+/// (#47) and the open one.
 /// A folder that is not there (disk unplugged) is skipped and tried again
 /// on the next call.
 pub fn refresh(app: &AppHandle) {
     let Some(watch) = app.try_state::<Watch>() else { return };
-    let saved = crate::saved::load(app);
+    let saved = crate::photo_folders::outermost(&[&crate::photo_folders::load(app), &crate::saved::load(app)]);
     let mut inner = watch.inner.lock().expect("watch lock");
     let wanted = wanted(&saved, inner.open.as_deref(), inner.open_deep);
     let current = std::mem::take(&mut inner.watched);

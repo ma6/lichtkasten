@@ -12,6 +12,7 @@ mod index;
 mod menu;
 mod paths;
 mod recent;
+mod photo_folders;
 mod saved;
 mod sidecar;
 mod watch;
@@ -64,7 +65,7 @@ const SETTINGS_WINDOW: &str = "settings";
 const ABOUT_WINDOW: &str = "about";
 
 /// Sections of the settings window, see routes/settings/+page.svelte.
-const SETTINGS_SECTIONS: [&str; 3] = ["appearance", "privacy", "updates"];
+const SETTINGS_SECTIONS: [&str; 4] = ["appearance", "photos", "privacy", "updates"];
 
 /// Opens the settings window, or focuses it if it is already open; with
 /// `section`, at that section. The frontend passes the translated title.
@@ -545,6 +546,9 @@ pub fn run() {
             recent::recent_folders,
             recent::remove_recent_folder,
             recent::clear_recent_folders,
+            photo_folders::photo_folders,
+            photo_folders::add_photo_folder,
+            photo_folders::remove_photo_folder,
             saved::saved_folders,
             saved::save_folder,
             saved::unsave_folder,

@@ -51,7 +51,7 @@ pub struct Meta {
     pub lon: Option<f64>,
 }
 
-/// A photo of the saved folders, for the timeline (#31) and the map (#29).
+/// A photo of the photo folders, for the timeline (#31) and the map (#29).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Indexed {
     pub path: PathBuf,
@@ -188,7 +188,7 @@ impl Index {
                 })
             });
             if let Ok(rows) = rows {
-                // Nested saved folders: each photo once.
+                // Nested photo folders: each photo once.
                 out.extend(rows.flatten().filter(|p| seen.insert(p.path.clone())));
             }
         }
@@ -646,19 +646,21 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Index>> {
     Ok(index)
 }
 
-/// Queues the saved and recent folders, to know their albums and tags; the
-/// saved ones with every folder below, for the timeline (#31) and the map
-/// (#29). Walking the folders happens on a thread of its own.
+/// Queues the saved and recent folders, to know their albums and tags, and
+/// the photo folders (#47) with every folder below, for the timeline (#31),
+/// the map (#29) and the people (#28). Walking the folders happens on a
+/// thread of its own.
 pub fn read_known(app: &AppHandle) {
     let Some(index) = app.try_state::<Arc<Index>>() else { return };
     let index = Arc::clone(&index);
-    let saved = crate::saved::load(app);
-    let recent = crate::recent::load(app);
+    let mut shallow = crate::saved::load(app);
+    shallow.extend(crate::recent::load(app));
+    let deep = crate::photo_folders::load(app);
     let _ = std::thread::Builder::new().name("index-walk".into()).spawn(move || {
-        for path in &recent {
+        for path in &shallow {
             index.read_later(PathBuf::from(path));
         }
-        for root in &saved {
+        for root in &deep {
             for dir in folders_below(Path::new(root)) {
                 index.read_later(dir);
             }
@@ -666,7 +668,7 @@ pub fn read_known(app: &AppHandle) {
     });
 }
 
-/// Queues a folder that was just saved, with every folder below it.
+/// Queues a photo folder that was just added, with every folder below it.
 pub fn read_tree(app: &AppHandle, root: PathBuf) {
     let Some(index) = app.try_state::<Arc<Index>>() else { return };
     let index = Arc::clone(&index);
@@ -746,7 +748,7 @@ mod tests {
     }
 
     #[test]
-    fn knows_the_photos_below_saved_folders_with_their_place() {
+    fn knows_the_photos_below_photo_folders_with_their_place() {
         let root = tempfile::tempdir().unwrap();
         let sub = root.path().join("2024 07 Urlaub.Teil 1");
         std::fs::create_dir(&sub).unwrap();

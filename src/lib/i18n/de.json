@@ -519,15 +519,15 @@
   },
   "overview": {
     "title": "Übersicht",
-    "noSaved": "Merk dir Ordner, damit ihre Fotos hier erscheinen."
+    "noFolders": "Wähl in den Einstellungen unter „Fotoordner“, wo deine Fotos liegen."
   },
   "timeline": {
     "title": "Zeitleiste",
-    "note": "Zeitleiste: Fotos aus deinen gemerkten Ordnern, neueste zuerst",
+    "note": "Zeitleiste: Fotos aus deinen Fotoordnern, neueste zuerst",
     "noDate": "Ohne Datum",
     "years": "Jahre",
-    "noSaved": "Merk dir Ordner mit „Ordner merken“ im Menü Datei oder im Kontextmenü eines Ordners, damit ihre Fotos hier erscheinen.",
-    "empty": "In deinen gemerkten Ordnern hat Lichtkasten noch keine Fotos gefunden. Er liest sie im Hintergrund und zeigt sie hier, sobald sie da sind."
+    "empty": "In deinen Fotoordnern hat Lichtkasten noch keine Fotos gefunden. Er liest sie im Hintergrund und zeigt sie hier, sobald sie da sind.",
+    "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Zeitleiste zeigt dann alle Fotos darin und in seinen Unterordnern."
   },
   "map": {
     "title": "Karte",
@@ -536,8 +536,7 @@
     "later": "In den Einstellungen unter Datenschutz kannst du das wieder ausschalten.",
     "offline": "Die Karte ist gerade nicht erreichbar. Deine Fotos mit Ort findest du trotzdem unten.",
     "loading": "Liest die Orte deiner Fotos …",
-    "noPlaces": "In deinen gemerkten Ordnern hat Lichtkasten noch keine Fotos mit Ort gefunden. Ob ein Foto einen Ort hat, hängt von der Kamera ab: Handys speichern ihn meist.",
-    "noSaved": "Merk dir Ordner mit „Ordner merken“ im Menü Datei, damit ihre Fotos mit Ort hier erscheinen.",
+    "noPlaces": "In deinen Fotoordnern hat Lichtkasten noch keine Fotos mit Ort gefunden. Ob ein Foto einen Ort hat, hängt von der Kamera ab: Handys speichern ihn meist.",
     "inView": "{n} Fotos in diesem Ausschnitt",
     "inView_one": "1 Foto in diesem Ausschnitt",
     "more": "die neuesten {n} gezeigt",
@@ -545,7 +544,8 @@
     "place": "Fotos von der Karte",
     "label": "Karte mit deinen Fotos",
     "strip": "Fotos in diesem Ausschnitt",
-    "placeNote": "Fotos aus dem gewählten Kartenausschnitt"
+    "placeNote": "Fotos aus dem gewählten Kartenausschnitt",
+    "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen."
   },
   "privacy": {
     "title": "Datenschutz",
@@ -556,7 +556,7 @@
     },
     "faces": {
       "label": "Gesichter erkennen",
-      "hint": "Lichtkasten sucht Gesichter in deinen gemerkten Ordnern, nur auf deinem Mac. Ausschalten löscht die gefundenen Gesichter; Namen in den Begleitdateien bleiben."
+      "hint": "Lichtkasten sucht Gesichter in deinen Fotoordnern, nur auf deinem Mac. Ausschalten löscht die gefundenen Gesichter; Namen in den Begleitdateien bleiben."
     }
   },
   "collage": {
@@ -607,11 +607,10 @@
   },
   "people": {
     "title": "Personen",
-    "intro": "Lichtkasten kann Gesichter in deinen gemerkten Ordnern finden und gleiche Personen zusammenfassen. Das passiert nur auf deinem Mac; nichts wird gesendet.",
+    "intro": "Lichtkasten kann Gesichter in deinen Fotoordnern finden und gleiche Personen zusammenfassen. Das passiert nur auf deinem Mac; nichts wird gesendet.",
     "honest": "macOS bietet Apps keine Gesichtserkennung wie in Apple Fotos. Lichtkasten vergleicht, wie ähnlich Gesichter aussehen: Das trifft oft, aber nicht immer. Gib Personen Namen und korrigier mit „Nicht diese Person“.",
     "enable": "Gesichter erkennen",
     "searching": "Gesichter werden gesucht: {done} von {total}",
-    "noSaved": "Merk dir Ordner mit „Ordner merken“ im Menü Datei, damit Lichtkasten dort Gesichter sucht.",
     "none": "Noch keine Personen gefunden. Lichtkasten sucht im Hintergrund weiter.",
     "unnamed": "Unbenannte Person",
     "photos": "{n} Fotos",
@@ -629,7 +628,20 @@
     "mergeHint": "Zieh eine Person auf eine andere, um beide zusammenzulegen.",
     "removed": "{n} Fotos aus der Person genommen",
     "removed_one": "1 Foto aus der Person genommen",
-    "note": "Person: Fotos aus deinen gemerkten Ordnern",
-    "label": "Personen in deinen Fotos"
+    "note": "Person: Fotos aus deinen Fotoordnern",
+    "label": "Personen in deinen Fotos",
+    "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; Lichtkasten sucht dort dann Gesichter."
+  },
+  "photoFolders": {
+    "title": "Fotoordner",
+    "intro": "Zeitleiste, Karte und Personen zeigen alle Fotos aus diesen Ordnern und ihren Unterordnern. Die Fotos bleiben, wo sie sind.",
+    "none": "Noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen.",
+    "unavailable": "Gerade nicht erreichbar: {path}",
+    "remove": "Entfernen",
+    "removeNamed": "{name} aus den Fotoordnern entfernen",
+    "add": "Ordner hinzufügen …",
+    "addThis": "Zu den Fotoordnern hinzufügen",
+    "show": "Fotoordner …",
+    "choose": "Fotoordner hinzufügen"
   }
 }

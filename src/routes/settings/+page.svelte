@@ -9,9 +9,11 @@
   import AppearanceSection from "$lib/components/AppearanceSection.svelte";
   import UpdatesSection from "$lib/components/UpdatesSection.svelte";
   import PrivacySection from "$lib/components/PrivacySection.svelte";
+  import PhotoFoldersSection from "$lib/components/PhotoFoldersSection.svelte";
 
   const SECTIONS = [
     { id: "appearance", label: "appearance.title" },
+    { id: "photos", label: "photoFolders.title" },
     { id: "privacy", label: "privacy.title" },
     { id: "updates", label: "update.title" },
   ] as const;
@@ -95,6 +97,8 @@
     <div id="panel-{active}" role="tabpanel" aria-labelledby="tab-{active}">
       {#if active === "appearance"}
         <AppearanceSection />
+      {:else if active === "photos"}
+        <PhotoFoldersSection />
       {:else if active === "privacy"}
         <PrivacySection />
       {:else}

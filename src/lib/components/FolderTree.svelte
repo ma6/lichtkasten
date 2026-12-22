@@ -13,6 +13,7 @@
   import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
+  import { addPhotoFolder, inPhotoFolders } from "$lib/photo-folders.svelte";
   import {
     collapse,
     expand,
@@ -150,6 +151,11 @@
       {
         text: saved ? t("sidebar.unsave") : t("sidebar.save"),
         action: () => void invoke(saved ? "unsave_folder" : "save_folder", { path: node.path }),
+      },
+      {
+        text: t("photoFolders.addThis"),
+        enabled: !inPhotoFolders(node.path),
+        action: () => void addPhotoFolder(node.path),
       },
       { text: t("sidebar.reveal"), enabled: node.available, action: run("reveal_paths") },
       { text: t("menu.copyPath"), action: run("copy_paths") },

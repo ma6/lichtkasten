@@ -1,6 +1,6 @@
 //! People (#28): faces found on the device, grouped by how alike they look.
 //! Off until switched on (the setting `faces`). A worker of its own looks
-//! at the photos of the saved folders, one after another and with low
+//! at the photos of the photo folders (#47), one after another and with low
 //! priority, and keeps what it finds in the index (store.rs). Names are
 //! written into the sidecars as `mwg-rs:Regions`.
 //!
@@ -200,7 +200,7 @@ fn lower_priority() {
 /// One pass over everything not looked at yet.
 fn look(app: &AppHandle, faces: &Faces) {
     let Some(index) = app.try_state::<Arc<Index>>() else { return };
-    let roots: Vec<PathBuf> = crate::saved::load(app).into_iter().map(PathBuf::from).collect();
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(app);
     let pending = store::pending(&index, &roots);
     if pending.is_empty() {
         return;
@@ -268,11 +268,11 @@ pub fn faces_status(faces: State<'_, Arc<Faces>>) -> Status {
     Status { enabled: faces.enabled.load(Ordering::Relaxed), done: p.done, total: p.total }
 }
 
-/// The people of the saved folders.
+/// The people of the photo folders.
 #[tauri::command]
 pub async fn people_list(app: AppHandle, index: State<'_, Arc<Index>>) -> Result<Vec<people::Person>, ()> {
     let index = Arc::clone(&index);
-    let roots: Vec<PathBuf> = crate::saved::load(&app).into_iter().map(PathBuf::from).collect();
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || {
         let faces = store::faces_under(&index, &roots);
         let regions = index.regions_under(&roots);

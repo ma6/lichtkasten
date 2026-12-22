@@ -69,9 +69,6 @@ pub async fn saved_folders(app: AppHandle) -> Vec<RecentFolder> {
 #[tauri::command]
 pub fn save_folder(app: AppHandle, path: String) {
     save(&app, &with_added(&load(&app), &path));
-    // For the timeline and the map (#31, #29).
-    crate::index::read_tree(&app, std::path::PathBuf::from(path));
-    crate::faces::kick(&app);
 }
 
 #[tauri::command]
