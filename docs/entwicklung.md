@@ -247,7 +247,9 @@ nimmt ⌘+ zusätzlich selbst an. Zum Testen öffnet ein Debug-Build mit
 `scripts/dev.sh -- -- --view ~/Pictures/IMG_0001.jpg`.
 
 **Informationen (⌘I):** `PhotoInfo.svelte` neben der Bühne der
-Einzelansicht. `photo_info` liest mit `CGImageSourceCopyPropertiesAtIndex`
+Einzelansicht und neben dem Raster (`.grid-body`), dort für `folder.selected`;
+ohne Auswahl ein Hinweis, bei mehreren die Zahl. Gefragt wird 120 ms nach
+dem letzten Wechsel. `photo_info` liest mit `CGImageSourceCopyPropertiesAtIndex`
 nur den Dateikopf (`{TIFF}`, `{Exif}`, `{ExifAux}`, `{GPS}`); jedes Feld ist
 optional, Fehlendes wird weggelassen. Das Aufnahmedatum kommt als
 Ortszeit der Kamera (`2023-08-12T14:32:10`) und wird nie umgerechnet

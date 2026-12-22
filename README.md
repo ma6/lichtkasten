@@ -174,7 +174,8 @@ Size** (⌘0) and **Zoom to Fit** (⌘9) work as in Preview. Drag a zoomed photo
 or swipe with two fingers, to move around in it. In the grid, ⌘+ and ⌘−
 make the thumbnails larger and smaller. Videos show a still for now.
 
-**View → Show Info** (⌘I) shows the photo's details beside it: when and
+**View → Show Info** (⌘I) shows the details of the photo beside it, in
+the grid for the photo you selected last: when and
 with which camera and lens it was taken, its dimensions, file size and,
 if the camera saved one, the location as coordinates. **Details** below
 fold out aperture, exposure time, ISO and focal length. All of this comes
