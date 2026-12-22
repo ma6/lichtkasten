@@ -31,9 +31,9 @@ use super::backend::{ImageBackend, PhotoInfo, ThumbError};
 use crate::folder::Kind;
 
 /// JPEG quality of the cached thumbnails.
-const QUALITY: f64 = 0.8;
+pub(crate) const QUALITY: f64 = 0.8;
 /// JPEG quality of the large photos in the single view: looked at closely.
-const RENDITION_QUALITY: f64 = 0.9;
+pub(crate) const RENDITION_QUALITY: f64 = 0.9;
 /// An embedded preview smaller than this share of the asked size is too
 /// blurry (old cameras store 160 px); then the full image is decoded.
 const EMBEDDED_ENOUGH: f64 = 0.75;
@@ -173,7 +173,7 @@ fn signed_coordinate(degrees: f64, reference: Option<&str>) -> f64 {
     }
 }
 
-fn open(path: &Path) -> Result<CFRetained<CGImageSource>, ThumbError> {
+pub(crate) fn open(path: &Path) -> Result<CFRetained<CGImageSource>, ThumbError> {
     let url = CFURL::from_file_path(path).ok_or(ThumbError::Unreadable)?;
     // SAFETY: no options.
     unsafe { CGImageSource::with_url(&url, None) }.ok_or(ThumbError::Unreadable)
@@ -182,7 +182,7 @@ fn open(path: &Path) -> Result<CFRetained<CGImageSource>, ThumbError> {
 /// The first image of `source`, turned upright, at most `max_px` on its
 /// long edge (None: full size). `always` decodes the image itself instead
 /// of an embedded preview.
-fn decode(source: &CGImageSource, max_px: Option<u32>, always: bool) -> Option<CFRetained<CGImage>> {
+pub(crate) fn decode(source: &CGImageSource, max_px: Option<u32>, always: bool) -> Option<CFRetained<CGImage>> {
     let yes = CFBoolean::new(true);
     // SAFETY: the static keys come from ImageIO and live for the program.
     let from = unsafe {
@@ -204,7 +204,7 @@ fn decode(source: &CGImageSource, max_px: Option<u32>, always: bool) -> Option<C
     unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
 }
 
-fn photo(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
+pub(crate) fn photo(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbError> {
     let source = open(path)?;
     let first = decode(&source, Some(max_px), false).ok_or(ThumbError::Unreadable)?;
     let long_edge = CGImage::width(Some(&first)).max(CGImage::height(Some(&first)));
@@ -254,7 +254,7 @@ fn video_frame(path: &Path, max_px: u32) -> Result<CFRetained<CGImage>, ThumbErr
     }
 }
 
-fn jpeg(image: &CGImage, quality: f64) -> Result<Vec<u8>, ThumbError> {
+pub(crate) fn jpeg(image: &CGImage, quality: f64) -> Result<Vec<u8>, ThumbError> {
     let data = CFMutableData::new(None, 0).ok_or(ThumbError::Unreadable)?;
     let jpeg_type = CFString::from_static_str("public.jpeg");
     // SAFETY: one image, no options.

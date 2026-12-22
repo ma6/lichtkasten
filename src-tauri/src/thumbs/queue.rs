@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::{Condvar, Mutex};
 
 use super::cache::Slot;
+use crate::edit::Recipe;
 use crate::folder::Kind;
 
 pub struct Job<R> {
@@ -18,6 +19,8 @@ pub struct Job<R> {
     pub kind: Kind,
     pub size: u32,
     pub slot: Slot,
+    /// The edit recipe to apply (#20), read when the request came in.
+    pub recipe: Option<Recipe>,
     /// Everyone waiting for this thumbnail; equal requests share one job.
     pub waiters: Vec<R>,
     /// The visible-list generation the job was asked for in.
@@ -44,7 +47,7 @@ impl<R> Queue<R> {
         }
     }
 
-    pub fn push(&self, path: PathBuf, kind: Kind, size: u32, slot: Slot, waiter: R) {
+    pub fn push(&self, path: PathBuf, kind: Kind, size: u32, slot: Slot, recipe: Option<Recipe>, waiter: R) {
         let mut state = self.state.lock().expect("queue lock");
         let generation = state.generation;
         if let Some(job) = state.pending.iter_mut().find(|job| job.slot == slot) {
@@ -52,7 +55,7 @@ impl<R> Queue<R> {
             job.generation = generation;
             return;
         }
-        state.pending.push(Job { path, kind, size, slot, waiters: vec![waiter], generation });
+        state.pending.push(Job { path, kind, size, slot, recipe, waiters: vec![waiter], generation });
         drop(state);
         self.ready.notify_one();
     }
@@ -116,7 +119,7 @@ mod tests {
     }
 
     fn push(queue: &Queue<u32>, name: &str, waiter: u32) {
-        queue.push(PathBuf::from(name), Kind::Image, 320, slot(name, 320), waiter);
+        queue.push(PathBuf::from(name), Kind::Image, 320, slot(name, 320), None, waiter);
     }
 
     fn order(queue: &Queue<u32>) -> Vec<String> {

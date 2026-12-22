@@ -95,8 +95,9 @@ pub struct Entry {
     pub tags: Vec<String>,
     /// Ids of the albums it is in, from the sidecar (#19).
     pub albums: Vec<String>,
-    /// The sidecar holds an edit recipe (#20).
-    pub edited: bool,
+    /// The hash of the edit recipe in the sidecar (#20), None if unedited.
+    /// The frontend puts it into the image URLs.
+    pub edit: Option<String>,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -441,7 +442,7 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         rating: crate::sidecar::stars(&fields),
         taken: None,
         albums: fields.albums.into_iter().map(|a| a.id).collect(),
-        edited: fields.edit.is_some(),
+        edit: crate::edit::tag_of(fields.edit.as_deref()),
         tags: fields.tags,
         name,
         kind,

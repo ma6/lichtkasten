@@ -26,7 +26,8 @@
 
   function src(item: TrayItem): string | undefined {
     if (!isTauri() || !item.exists) return undefined;
-    return `${convertFileSrc(item.path, "lk-thumb")}?s=320&m=${item.modified ?? 0}`;
+    const edit = item.edit ? `&e=${item.edit}` : "";
+    return `${convertFileSrc(item.path, "lk-thumb")}?s=320&m=${item.modified ?? 0}${edit}`;
   }
 </script>
 

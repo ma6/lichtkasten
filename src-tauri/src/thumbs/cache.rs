@@ -29,15 +29,16 @@ impl Cache {
 
     /// The slot for `path` as it is now. A changed file (other mtime or
     /// size) gets a new slot, so a stale thumbnail is never shown.
-    /// Fails with NotFound if the original is gone.
-    pub fn slot(&self, path: &Path, size: u32) -> io::Result<Slot> {
+    /// Fails with NotFound if the original is gone. `edit` is the hash of
+    /// the edit recipe (edit/mod.rs), 0 for an unedited photo.
+    pub fn slot(&self, path: &Path, size: u32, edit: u64) -> io::Result<Slot> {
         let meta = fs::metadata(path)?;
         let modified = meta
             .modified()
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_nanos() as u64);
-        let key = key(path, size, modified, meta.len());
+        let key = key(path, size, modified, meta.len(), edit);
         let name = format!("{key:016x}");
         Ok(Slot { key, file: self.dir.join(&name[..2]).join(format!("{name}.jpg")) })
     }
@@ -66,7 +67,7 @@ impl Cache {
 /// FNV-1a over the path and what changes with each version of the file.
 /// Stable across Rust versions, unlike DefaultHasher, so the cache
 /// survives an update.
-fn key(path: &Path, size: u32, modified: u64, len: u64) -> u64 {
+fn key(path: &Path, size: u32, modified: u64, len: u64, edit: u64) -> u64 {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
     let mut hash = OFFSET;
@@ -81,6 +82,11 @@ fn key(path: &Path, size: u32, modified: u64, len: u64) -> u64 {
     feed(&size.to_le_bytes());
     feed(&modified.to_le_bytes());
     feed(&len.to_le_bytes());
+    // Left out when unedited, so the thumbnails made before edits existed
+    // stay valid.
+    if edit != 0 {
+        feed(&edit.to_le_bytes());
+    }
     hash
 }
 
@@ -90,18 +96,19 @@ mod tests {
 
     #[test]
     fn key_changes_with_every_part() {
-        let base = key(Path::new("/a/b.jpg"), 320, 1, 100);
-        assert_eq!(base, key(Path::new("/a/b.jpg"), 320, 1, 100));
-        assert_ne!(base, key(Path::new("/a/c.jpg"), 320, 1, 100));
-        assert_ne!(base, key(Path::new("/a/b.jpg"), 640, 1, 100));
-        assert_ne!(base, key(Path::new("/a/b.jpg"), 320, 2, 100));
-        assert_ne!(base, key(Path::new("/a/b.jpg"), 320, 1, 101));
+        let base = key(Path::new("/a/b.jpg"), 320, 1, 100, 0);
+        assert_eq!(base, key(Path::new("/a/b.jpg"), 320, 1, 100, 0));
+        assert_ne!(base, key(Path::new("/a/c.jpg"), 320, 1, 100, 0));
+        assert_ne!(base, key(Path::new("/a/b.jpg"), 640, 1, 100, 0));
+        assert_ne!(base, key(Path::new("/a/b.jpg"), 320, 2, 100, 0));
+        assert_ne!(base, key(Path::new("/a/b.jpg"), 320, 1, 101, 0));
+        assert_ne!(base, key(Path::new("/a/b.jpg"), 320, 1, 100, 7));
     }
 
     #[test]
     fn key_is_stable() {
         // Changing the hash empties every cache: only on purpose.
-        assert_eq!(key(Path::new("/a/b.jpg"), 320, 1, 100), 0x2885_1745_84a3_459d);
+        assert_eq!(key(Path::new("/a/b.jpg"), 320, 1, 100, 0), 0x2885_1745_84a3_459d);
     }
 
     #[test]
@@ -112,7 +119,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let cache = Cache::new(root.path().join("thumbs"));
 
-        let slot = cache.slot(&photo, 320).unwrap();
+        let slot = cache.slot(&photo, 320, 0).unwrap();
         assert_eq!(cache.read(&slot), None);
         cache.write(&slot, b"jpeg").unwrap();
         assert_eq!(cache.read(&slot).as_deref(), Some(&b"jpeg"[..]));
@@ -133,16 +140,16 @@ mod tests {
         let photo = dir.path().join("a.jpg");
         fs::write(&photo, b"one").unwrap();
         let cache = Cache::new(dir.path().join("thumbs"));
-        let before = cache.slot(&photo, 320).unwrap();
+        let before = cache.slot(&photo, 320, 0).unwrap();
         fs::write(&photo, b"longer").unwrap();
-        assert_ne!(before, cache.slot(&photo, 320).unwrap());
+        assert_ne!(before, cache.slot(&photo, 320, 0).unwrap());
     }
 
     #[test]
     fn a_missing_original_is_not_found() {
         let dir = tempfile::tempdir().unwrap();
         let cache = Cache::new(dir.path().join("thumbs"));
-        let err = cache.slot(&dir.path().join("gone.jpg"), 320).unwrap_err();
+        let err = cache.slot(&dir.path().join("gone.jpg"), 320, 0).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::NotFound);
     }
 }

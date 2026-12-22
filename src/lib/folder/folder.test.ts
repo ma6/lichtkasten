@@ -11,7 +11,7 @@ const entry = (name: string): Entry => ({
   taken: null,
   tags: [],
   albums: [],
-  edited: false,
+  edit: null,
 });
 
 describe("folder", () => {

@@ -250,6 +250,27 @@ leaves in PNG files. It does not check signatures, and the labels are often
 lost when an image is saved again or sent through a messenger: an image
 without the note may still have been made with AI.
 
+### Edit a photo
+
+**Image → Edit Photo** (⌘E), **Edit** in the single view or **Edit Photo**
+in the right-click menu opens the photo with the tools beside it. Nothing
+in the photo file changes: what you do is saved as a recipe in its sidecar
+file and applied whenever Lichtkasten shows the photo, in the grid (with a
+small pencil in the corner), large, and later when you export it. **Done**
+saves, **Cancel** leaves everything as it was.
+
+- **Crop and rotate:** **Left** and **Right** turn the photo a quarter turn.
+  **Crop** shows a frame with handles; drag them or the frame, and choose an
+  aspect ratio (freeform, original, square, 4:3, 3:2, 16:9, landscape or
+  portrait). **Straighten** tilts the photo up to 45° and zooms in just
+  enough that no empty corner shows.
+- **Revert to Original** takes every change back.
+
+In the edit view ⌘Z and ⇧⌘Z undo and redo each step. Afterwards ⌘Z takes
+back the whole edit in one go. **Rotate Clockwise** (⌘R) and **Rotate
+Anticlockwise** (⌥⌘R) also work in the grid, for all selected photos at once.
+In a folder you may not write to, editing is not possible.
+
 ### Give stars
 
 Press 1 to 5 to give the selected photos that many stars, and 0 to take
@@ -301,12 +322,12 @@ Urlaub/
 The file is XMP, the format Lightroom, darktable, digiKam and many other
 programs use, so they see the same stars (`xmp:Rating`) and tags
 (`dc:subject`, called keywords there), and what they set shows up in
-Lichtkasten. Albums are Lichtkasten’s own (`lichtkasten:albums`); other
-programs leave them alone. When Lichtkasten changes a sidecar, it changes only what you
+Lichtkasten. Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
+and `lichtkasten:edit` with the recipe as JSON); other programs leave them alone. When Lichtkasten changes a sidecar, it changes only what you
 changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
 the stars, it copies its content into `IMG_0042.jpg.xmp` and leaves the
-other file alone. A photo without stars, tags or albums gets no sidecar. Sidecars travel
+other file alone. A photo without stars, tags, albums or edits gets no sidecar. Sidecars travel
 with their photo when you move it to the Trash, and you can copy or move
 them together with the photos in the Finder.
 

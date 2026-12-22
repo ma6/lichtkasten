@@ -111,6 +111,7 @@ src-tauri/               Rust-Kern
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
   src/xmp.rs, sidecar.rs Begleitdateien lesen und schreiben (Sterne, Tags, Alben, Bearbeitung)
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
+  src/edit/              Bearbeiten: Rezept (mod.rs), Rendern mit Core Image (macos.rs), Vorschau, Drehen
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -209,7 +210,8 @@ Stillstand noch einmal. Erzeugt werden die Bilder hinter `ImageBackend`
 und EXIF-Drehung; Videos über AVFoundation um Sekunde 1. Der Cache liegt unter
 `~/Library/Caches/<identifier>/thumbs/`, Dateiname aus FNV-1a über Pfad,
 Stufe, mtime und Größe, geschrieben per Umbenennen. Löschen ist jederzeit
-gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb: lk-image:`.
+gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb: lk-image:`
+(und `blob:` für die Vorschau der Bearbeiten-Ansicht).
 Ein schneller Ordner erscheint erst sortiert und vollständig, ein langsamer
 nach 300 ms mit dem, was schon gelesen ist.
 
@@ -290,11 +292,34 @@ ohne vorhandene Datei. Tags gelten ohne Groß- und Kleinschreibung als
 gleich. Gibt es nur ein fremdes `stem.xmp`, ist dessen Inhalt der
 Ausgangspunkt. `-1` (Lightroom: abgelehnt) zählt als 0 und bleibt stehen.
 `scan_folder` liest Begleitdateien nur, wo eine liegt, und gibt Sterne,
-Tags, Album-IDs und „bearbeitet“ im `Entry` mit; `sidecar_fields` liest sie
+Tags, Album-IDs und den Rezept-Hash (`edit`) im `Entry` mit; `sidecar_fields` liest sie
 neu. Im Frontend teilen sich Sterne und Papierkorb eine Rückgängig-Liste
 (`folder.svelte.ts`, 50 Schritte); Fehlgeschlagenes steht in
 `folder.pending`, bis „Erneut versuchen“ oder „Verwerfen“ (liest den Wert
 neu aus der Datei).
+
+**Bearbeiten (#20–#23):** Das Rezept (`edit/mod.rs`, `Recipe`) steht als
+JSON in `lichtkasten:edit`; Standardwerte fehlen darin (`{"v":1,"rotate":90}`).
+`Recipe::parse` liest nur Version 1 und klemmt jeden Wert in seinen Bereich,
+ein Rezept ohne Wirkung zählt als unbearbeitet. Geometrie in drei Rahmen:
+rote Augen relativ zum aufrechten Original, Gerade richten um die Mitte nach
+den Vierteldrehungen mit Zoom ohne leere Ecken (`cover_scale`), Zuschneiden
+relativ zu diesem Rahmen. `src/lib/edit/recipe.ts` spiegelt die Rechnung für
+Zuschneide- und Rote-Augen-Werkzeug (Tests auf beiden Seiten). Gerendert wird
+nur in Rust (`edit/macos.rs`): ImageIO dekodiert aufrecht in der nötigen
+Größe, Core Image wendet Filter und Geometrie an (ein gemeinsamer
+`CIContext`), ImageIO schreibt JPEG. Ein bearbeitetes Foto trägt `e=<Hash>`
+in den URLs von lk-thumb und lk-image; Rust liest das Rezept dann aus der
+Begleitdatei (nicht aus der URL), umgeht die Auslieferung unverändert und
+mischt den Hash in den Cache-Schlüssel (ohne Rezept bleibt der Schlüssel wie
+vorher). Die Bearbeiten-Ansicht (`EditView.svelte`) holt ihre Vorschau über
+`edit_preview` als Bytes (Blob-URL); Rust hält das dekodierte Foto der
+Sitzung, so kostet ein Regler nur die Filter. Es läuft höchstens eine
+Anfrage, der neueste Stand folgt. Geschrieben wird erst bei „Fertig“
+(`save_edit`), im Raster drehen ⌘R/⌥⌘R direkt (`rotate_photos`, der
+Ausschnitt dreht mit). ⌘Z/⇧⌘Z gehen in der Ansicht an ihre eigenen Schritte
+(`Steps`), außerhalb ist eine Bearbeitung ein Schritt der gemeinsamen Liste.
+`photo_size` rechnet das Rezept ein, damit die Zoomstufen stimmen.
 
 **Sortieren und Suchen (#13, #17):** `folder.entries` bleibt nach Namen
 sortiert; was das Raster zeigt, ist `visible()` in `folder.svelte.ts`, ein

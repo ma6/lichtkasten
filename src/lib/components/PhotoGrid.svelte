@@ -232,13 +232,15 @@
   function src(entry: Entry): string | undefined {
     if (!isTauri()) return undefined;
     const retry = retried.has(entry.name) ? "&r=1" : "";
-    return `${convertFileSrc(fullPath(entry.name), "lk-thumb")}?s=${size}&m=${entry.modified ?? 0}${retry}`;
+    const edit = entry.edit ? `&e=${entry.edit}` : "";
+    return `${convertFileSrc(fullPath(entry.name), "lk-thumb")}?s=${size}&m=${entry.modified ?? 0}${edit}${retry}`;
   }
 
   function cellLabel(entry: Entry): string {
     if (failed.has(entry.name)) return t("grid.unreadable", { name: entry.name });
     const parts = [entry.name];
     if (entry.rating > 0) parts.push(t("stars.label", { count: entry.rating, n: entry.rating }));
+    if (entry.edit) parts.push(t("edit.edited"));
     if (pending.has(entry.name)) parts.push(t("stars.unsaved"));
     return parts.join(", ");
   }
@@ -466,6 +468,11 @@
                 onclick={(e) => e.stopPropagation()}
                 ondblclick={(e) => e.stopPropagation()}
               />
+            {/if}
+            {#if entry.edit}
+              <span class="edited" title={t("edit.edited")} aria-hidden="true">
+                <svg viewBox="0 0 16 16"><path d="M2 14h3l7.5-7.5-3-3L2 11z M10.5 2.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+              </span>
             {/if}
             {#if entry.kind === "video"}
               <span class="video" aria-label={t("grid.video")} role="img">
@@ -703,6 +710,26 @@
   }
 
   .video svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* Edited (#20): a small pencil in the top corner, clear of the stars. */
+  .edited {
+    position: absolute;
+    right: var(--space-1);
+    top: var(--space-1);
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--surface);
+    background: color-mix(in srgb, var(--text) 65%, transparent);
+    pointer-events: none;
+  }
+
+  .edited svg {
     width: 12px;
     height: 12px;
   }

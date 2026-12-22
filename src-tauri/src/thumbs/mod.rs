@@ -11,11 +11,15 @@
 //! the others (HEIC, TIFF, RAW) are turned into a JPEG by the backend,
 //! at screen size or full size, and cached like thumbnails. These never
 //! wait in the thumbnail queue: the photo looked at comes first.
+//!
+//! An edited photo (#20) carries `e=<recipe hash>` in both URLs: it is then
+//! rendered with its recipe (edit/), never sent as it is on disk, and its
+//! cache slot depends on the recipe too.
 
 pub(crate) mod backend;
 mod cache;
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 mod queue;
 
 use std::collections::HashSet;
@@ -29,7 +33,7 @@ use backend::ImageBackend;
 use cache::{Cache, Slot, SIZES};
 use queue::Queue;
 
-use crate::folder;
+use crate::{edit, folder};
 
 pub const SCHEME: &str = "lk-thumb";
 pub const IMAGE_SCHEME: &str = "lk-image";
@@ -77,9 +81,10 @@ impl Thumbs {
     fn work(&self, backend: &dyn ImageBackend) -> ! {
         loop {
             let job = self.queue.next();
-            let result = match self.cache.read(&job.slot) {
-                Some(jpeg) => Ok(jpeg),
-                None => backend.thumbnail(&job.path, job.kind, job.size),
+            let result = match (self.cache.read(&job.slot), &job.recipe) {
+                (Some(jpeg), _) => Ok(jpeg),
+                (None, Some(recipe)) => edit::render(&job.path, recipe, Some(job.size), edit::Use::Thumbnail),
+                (None, None) => backend.thumbnail(&job.path, job.kind, job.size),
             };
             let response = match result {
                 Ok(jpeg) => {
@@ -100,13 +105,15 @@ impl Thumbs {
     }
 
     fn serve(&self, request: &Request<Vec<u8>>, responder: UriSchemeResponder) {
-        let Some((path, size)) = parse(request.uri().path(), request.uri().query()) else {
+        let query = request.uri().query();
+        let Some((path, size)) = parse(request.uri().path(), query) else {
             return responder.respond(status(StatusCode::BAD_REQUEST));
         };
         let Some(kind) = path.file_name().and_then(|n| n.to_str()).and_then(folder::kind_of) else {
             return responder.respond(status(StatusCode::UNSUPPORTED_MEDIA_TYPE));
         };
-        let slot: Slot = match self.cache.slot(&path, size) {
+        let recipe = recipe_for(&path, query).filter(|_| !kind.is_video());
+        let slot: Slot = match self.cache.slot(&path, size, recipe.as_ref().map_or(0, |r| r.hash())) {
             Ok(slot) => slot,
             Err(_) => return responder.respond(status(StatusCode::NOT_FOUND)),
         };
@@ -118,7 +125,7 @@ impl Thumbs {
                 first_thumbnail_served();
                 responder.respond(jpeg_response(jpeg))
             }
-            None => self.queue.push(path, kind, size, slot, responder),
+            None => self.queue.push(path, kind, size, slot, recipe, responder),
         }
     }
 }
@@ -135,18 +142,24 @@ impl Thumbs {
             Some(kind) if !kind.is_video() => {}
             _ => return status(StatusCode::UNSUPPORTED_MEDIA_TYPE),
         }
-        if let Some(mime) = web_format(name) {
+        let recipe = recipe_for(&path, request.uri().query());
+        if let (Some(mime), None) = (web_format(name), &recipe) {
             return match std::fs::read(&path) {
                 Ok(bytes) => image_response(bytes, mime),
                 Err(_) => status(StatusCode::NOT_FOUND),
             };
         }
-        let Ok(slot) = self.cache.slot(&path, size) else { return status(StatusCode::NOT_FOUND) };
+        let edit = recipe.as_ref().map_or(0, |r| r.hash());
+        let Ok(slot) = self.cache.slot(&path, size, edit) else { return status(StatusCode::NOT_FOUND) };
         if let Some(jpeg) = self.cache.read(&slot) {
             return image_response(jpeg, "image/jpeg");
         }
         let max_px = (size != FULL).then_some(size);
-        match backend::system().rendition(&path, max_px) {
+        let made = match &recipe {
+            Some(recipe) => edit::render(&path, recipe, max_px, edit::Use::Rendition),
+            None => backend::system().rendition(&path, max_px),
+        };
+        match made {
             Ok(jpeg) => {
                 let _ = self.cache.write(&slot, &jpeg);
                 image_response(jpeg, "image/jpeg")
@@ -165,13 +178,18 @@ pub fn handle_image(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSc
 }
 
 /// Width and height of a photo as shown, for the zoom of the single view
-/// (the photo it shows may be smaller than the original). None if unknown.
+/// (the photo it shows may be smaller than the original), after its edit.
+/// None if unknown.
 #[tauri::command]
 pub async fn photo_size(path: String) -> Option<(u32, u32)> {
-    tauri::async_runtime::spawn_blocking(move || backend::system().size(std::path::Path::new(&path)))
-        .await
-        .ok()
-        .flatten()
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        let (w, h) = backend::system().size(path)?;
+        Some(edit::recipe_of(path).map_or((w, h), |r| r.shown_size(w, h)))
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// EXIF and GPS details of a photo for the info panel (#8). None for
@@ -254,6 +272,15 @@ fn absolute_path(uri_path: &str) -> Option<PathBuf> {
 
 fn size_param(query: Option<&str>) -> Option<&str> {
     query?.split('&').find_map(|pair| pair.strip_prefix("s="))
+}
+
+/// The edit recipe of a photo whose URL says it is edited (`e=<hash>`,
+/// which only keeps the WebView from showing an old picture). Read from
+/// the sidecar, the source of truth: None once the edit is gone.
+fn recipe_for(path: &std::path::Path, query: Option<&str>) -> Option<edit::Recipe> {
+    query?.split('&').any(|pair| pair.starts_with("e="))
+        .then(|| edit::recipe_of(path))
+        .flatten()
 }
 
 /// Decodes what encodeURIComponent made. None for broken escapes or

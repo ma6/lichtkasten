@@ -46,6 +46,15 @@ pub const SORT_PREFIX: &str = "sort:";
 /// Edit › Find (#17): puts the focus in the search field.
 pub const FIND_ID: &str = "find";
 
+/// Our own Redo: undoes an undo in the edit view (#20), text elsewhere.
+pub const REDO_ID: &str = "redo";
+/// Image › Edit Photo, Rotate, Revert to Original (#20); the frontend does it.
+pub const EDIT_PHOTO_ID: &str = "edit-photo";
+pub const ROTATE_RIGHT_ID: &str = "rotate:right";
+pub const ROTATE_LEFT_ID: &str = "rotate:left";
+pub const ROTATE_PREFIX: &str = "rotate:";
+pub const REVERT_ID: &str = "revert";
+
 /// What the grid is sorted by, as the frontend reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +100,12 @@ pub struct MenuState {
     /// The grid's order (#13), checked in View › Sort By.
     pub sort_key: SortKey,
     pub sort_desc: bool,
+    /// One photo is chosen or shown and may be edited (#20).
+    pub edit_enabled: bool,
+    /// Photos are chosen that may be rotated.
+    pub rotate_enabled: bool,
+    /// The photo that may be edited has an edit to take back.
+    pub revert_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -156,6 +171,11 @@ pub struct Labels {
     pub ascending: &'static str,
     pub descending: &'static str,
     pub find: &'static str,
+    pub image: &'static str,
+    pub edit_photo: &'static str,
+    pub rotate_right: &'static str,
+    pub rotate_left: &'static str,
+    pub revert: &'static str,
     pub window: &'static str,
     pub minimize: &'static str,
     pub zoom: &'static str,
@@ -203,6 +223,11 @@ pub fn labels(lang: Lang) -> Labels {
             ascending: "Aufsteigend",
             descending: "Absteigend",
             find: "Suchen",
+            image: "Bild",
+            edit_photo: "Foto bearbeiten",
+            rotate_right: "Nach rechts drehen",
+            rotate_left: "Nach links drehen",
+            revert: "Auf Original zurücksetzen",
             window: "Fenster",
             minimize: "Im Dock ablegen",
             zoom: "Zoomen",
@@ -247,6 +272,11 @@ pub fn labels(lang: Lang) -> Labels {
             ascending: "Ascending",
             descending: "Descending",
             find: "Find",
+            image: "Image",
+            edit_photo: "Edit Photo",
+            rotate_right: "Rotate Clockwise",
+            rotate_left: "Rotate Anticlockwise",
+            revert: "Revert to Original",
             window: "Window",
             minimize: "Minimize",
             zoom: "Zoom",
@@ -322,7 +352,8 @@ pub fn build<R: Runtime>(
         true,
         &[
             &undo,
-            &PredefinedMenuItem::redo(app, Some(l.redo))?,
+            // Ours as well: the edit view (#20) redoes its own steps.
+            &MenuItem::with_id(app, REDO_ID, l.redo, true, Some("CmdOrCtrl+Shift+Z"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, Some(l.cut))?,
             &PredefinedMenuItem::copy(app, Some(l.copy))?,
@@ -364,6 +395,21 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, INFO_ID, info_label(&l, state.info_shown), true, Some("CmdOrCtrl+I"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some(l.fullscreen))?,
+        ],
+    )?;
+
+    // As in Apple Photos: ⌘R and ⌥⌘R turn the photo.
+    let image = Submenu::with_items(
+        app,
+        l.image,
+        true,
+        &[
+            &MenuItem::with_id(app, EDIT_PHOTO_ID, l.edit_photo, state.edit_enabled, Some("CmdOrCtrl+E"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, ROTATE_RIGHT_ID, l.rotate_right, state.rotate_enabled, Some("CmdOrCtrl+R"))?,
+            &MenuItem::with_id(app, ROTATE_LEFT_ID, l.rotate_left, state.rotate_enabled, Some("CmdOrCtrl+Alt+R"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, REVERT_ID, l.revert, state.revert_enabled, None::<&str>)?,
         ],
     )?;
 
@@ -415,7 +461,7 @@ pub fn build<R: Runtime>(
                 &close_window,
             ],
         )?;
-        Menu::with_items(app, &[&first, &file, &edit, &view, &window])
+        Menu::with_items(app, &[&first, &file, &edit, &image, &view, &window])
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -443,7 +489,7 @@ pub fn build<R: Runtime>(
                 &PredefinedMenuItem::quit(app, Some(&l.quit))?,
             ],
         )?;
-        Menu::with_items(app, &[&first, &edit, &view, &window])
+        Menu::with_items(app, &[&first, &edit, &image, &view, &window])
     }
 }
 

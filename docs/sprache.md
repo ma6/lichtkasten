@@ -145,6 +145,14 @@ auftauchen.
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts; „Neues Album“, „Zum Album hinzufügen“, „Aus dem Album entfernen“, „Album auflösen …“ (Dissolve Album…, nie „löschen“: die Fotos bleiben) |
 | Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern; „In die Ablage“ (Add to Tray, Taste A), „Ablage leeren“ (Clear Tray), „nicht gefunden“ (not found) |
 | Bearbeitung | edit | nicht destruktive Änderung, das Original bleibt unverändert |
+| Foto bearbeiten | Edit Photo (Menü „Bild“, Kontextmenü), Edit (Button) | öffnet die Bearbeiten-Ansicht, ⌘E; „Fertig“ (Done) sichert, „Abbrechen“ (Cancel) verwirft |
+| Bild (Menü) | Image | Menü mit „Foto bearbeiten“, Drehen und „Auf Original zurücksetzen“ |
+| Nach rechts drehen, Nach links drehen | Rotate Clockwise, Rotate Anticlockwise | Vierteldrehung, ⌘R und ⌥⌘R; im Button kurz „Rechts“, „Links“ (Right, Left) |
+| Zuschneiden | Crop | Ausschnitt wählen; Rahmen mit Griffen |
+| Seitenverhältnis | aspect ratio | Frei, Original, Quadrat, 4:3, 3:2, 16:9; Ausrichtung Quer oder Hoch (Freeform, Original, Square …; Landscape, Portrait) |
+| Gerade richten | Straighten | schiefes Foto bis 45° drehen; zoomt so weit, dass keine leeren Ecken bleiben |
+| Auf Original zurücksetzen | Revert to Original | nimmt alle Bearbeitungen eines Fotos zurück; ⌘Z holt sie wieder |
+| bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original |
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität |

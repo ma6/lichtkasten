@@ -34,12 +34,16 @@
     movePhotos,
     renamePhoto,
     renamed,
+    loadRecipe,
+    rotatePhotos,
+    saveEdit,
     type FileError,
     setDeep,
     setQuery,
     setSort,
     subfolderPrefix,
     visible,
+    type Entry,
     type IndexUpdate,
     type RateResult,
     type TrashResult,
@@ -49,6 +53,8 @@
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
+  import EditView from "$lib/components/EditView.svelte";
+  import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
@@ -87,6 +93,9 @@
   /** One photo large instead of the grid (#7): the folder's current photo. */
   let viewing = $state(false);
   let singleView = $state<ReturnType<typeof SingleView>>();
+  /** The photo in the edit view (#20) and what its sidecar held when it opened. */
+  let editing = $state<{ name: string; before: Recipe | null } | null>(null);
+  let editView = $state<ReturnType<typeof EditView>>();
   let searchField = $state<HTMLInputElement>();
 
   /** The six orders of the dropdown, as `key` or `key-desc`. */
@@ -236,6 +245,7 @@
     else if (done.kind === "tags") showNotice(t("tags.undone"));
     else if (done.kind === "rename")
       showNotice(done.ok ? t("files.undoneRename", { name: done.name }) : t("files.undoFailed"));
+    else if (done.kind === "edit") showNotice(done.ok ? t("edit.undoneEdit") : t("edit.failed"));
     else if (done.kind === "move") {
       refreshStats(folder.path);
       showNotice(
@@ -309,7 +319,14 @@
   /** ⌘Z: text in a field first, as everywhere on the Mac; else the last move to the Trash. */
   function onUndo() {
     if (editingText()) document.execCommand("undo");
+    else if (editing) editView?.undo();
     else void undo();
+  }
+
+  /** ⇧⌘Z: text in a field; in the edit view its last undone step. */
+  function onRedo() {
+    if (editingText()) document.execCommand("redo");
+    else if (editing) editView?.redo();
   }
 
   /** ⌘A: text in a field, else all photos of the folder. */
@@ -346,6 +363,9 @@
       albumOpen: folder.album !== null,
       sortKey: folder.sort.key,
       sortDesc: folder.sort.desc,
+      editEnabled: editTarget() !== null && editing === null,
+      rotateEnabled: folder.status === "done" && folder.writable && (editing !== null || rotateTargets().length > 0),
+      revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -614,6 +634,79 @@
     setTimeout(() => document.querySelector<HTMLInputElement>(".tag-input")?.focus(), 50);
   }
 
+  // --- Edit (#20) ---------------------------------------------------------
+
+  /** The one photo ⌘E would edit: the one shown, or the only one chosen. */
+  function editTarget(): string | null {
+    if (folder.status !== "done" || !folder.writable || folder.selected === null) return null;
+    if (!viewing && folder.chosen.size > 1) return null;
+    const entry = folder.entries.find((e) => e.name === folder.selected);
+    return entry && entry.kind !== "video" ? entry.name : null;
+  }
+
+  function editedEntry(name: string | null): string | null {
+    return folder.entries.find((e) => e.name === name)?.edit ?? null;
+  }
+
+  /** The photos ⌘R turns: the one shown, else the chosen ones. */
+  function rotateTargets(): string[] {
+    if (folder.status !== "done") return [];
+    const names = viewing ? (folder.selected ? [folder.selected] : []) : chosenInOrder(selection(), visible().map((e) => e.name));
+    return names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video"));
+  }
+
+  /** ⌘E, the button in the single view, the context menu. */
+  async function startEdit(name = editTarget()) {
+    if (editing || name === null) return;
+    if (!folder.writable) {
+      showNotice(t("edit.readOnly"));
+      return;
+    }
+    const before = await loadRecipe(name);
+    setSelection(only(name));
+    editing = { name, before: before ? complete(before) : null };
+  }
+
+  async function finishEdit(recipe: Recipe | null) {
+    const current = editing;
+    if (!current) return;
+    editing = null;
+    const unchanged = recipe === null ? current.before === null : current.before !== null && sameRecipe(recipe, current.before);
+    if (unchanged) return;
+    const ok = await saveEdit(current.name, recipe, current.before);
+    if (ok) announce(recipe === null ? t("edit.revertedTo") : t("edit.saved"));
+    else showNotice(t("edit.failed"));
+  }
+
+  function cancelEdit() {
+    editing = null;
+    announce(t("edit.cancelled"));
+  }
+
+  /** ⌘R, ⌥⌘R: in the edit view a step there, else straight into the sidecars. */
+  async function rotateAndTell(direction: string) {
+    const quarters = direction === "left" ? -1 : 1;
+    if (editing) {
+      editView?.rotate(quarters);
+      return;
+    }
+    const result = await rotatePhotos(quarters, rotateTargets());
+    if (!result.ok) {
+      if (result.error === "readOnly") showNotice(t("edit.readOnly"));
+      return;
+    }
+    if (result.failed.length > 0) showNotice(t("edit.failed"));
+    else announce(quarters > 0 ? t("edit.rotatedRight") : t("edit.rotatedLeft"));
+  }
+
+  /** Revert to Original: the recipe goes; ⌘Z brings it back. */
+  async function revertAndTell(name = editTarget()) {
+    if (name === null || editedEntry(name) === null) return;
+    const before = await loadRecipe(name);
+    const ok = await saveEdit(name, null, before ? complete(before) : null);
+    showNotice(ok ? t("edit.revertedTo") : t("edit.failed"), ok ? [undoAction()] : []);
+  }
+
   /** ⌘I: details beside the photo; remembered for the next single view. */
   function toggleInfo() {
     void setSetting("showInfo", !settings.showInfo);
@@ -664,6 +757,27 @@
     return [
       starsMenu(names),
       { text: t("menu.tags"), enabled: photos && folder.writable, action: focusTags },
+      {
+        text: t("edit.edit"),
+        enabled: one && photos && folder.writable,
+        accelerator: "CmdOrCtrl+E",
+        action: () => void startEdit(names[0]),
+      },
+      {
+        text: t("edit.rotateRight"),
+        enabled: photos && folder.writable,
+        accelerator: "CmdOrCtrl+R",
+        action: () => void rotateAndTell("right"),
+      },
+      {
+        text: t("edit.rotateLeft"),
+        enabled: photos && folder.writable,
+        accelerator: "CmdOrCtrl+Alt+R",
+        action: () => void rotateAndTell("left"),
+      },
+      ...(one && editedEntry(names[0]) !== null
+        ? [{ text: t("edit.reset"), enabled: folder.writable, action: () => void revertAndTell(names[0]) }]
+        : []),
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
@@ -788,7 +902,10 @@
   // from inside, see SingleView.)
   $effect(() => {
     void folder.path;
-    untrack(() => (viewing = false));
+    untrack(() => {
+      viewing = false;
+      editing = null;
+    });
   });
 
   /** ⌘+ ⌘− ⌘0 ⌘9: the photo in the single view, the thumbnails in the grid. */
@@ -853,6 +970,10 @@
         if (folder.album) void refreshFolder();
       }),
       listen("menu://rename", startRename),
+      listen("menu://redo", onRedo),
+      listen("menu://edit-photo", () => void startEdit()),
+      listen<string>("menu://rotate", (event) => void rotateAndTell(event.payload)),
+      listen("menu://revert", () => void revertAndTell()),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
@@ -995,6 +1116,15 @@
           {/if}
         </div>
       </div>
+    {:else if editing && folder.entries.some((e) => e.name === editing?.name)}
+      <EditView
+        bind:this={editView}
+        path={pathOf(editing.name)}
+        entry={folder.entries.find((e) => e.name === editing?.name) as Entry}
+        before={editing.before}
+        ondone={(recipe) => void finishEdit(recipe)}
+        oncancel={cancelEdit}
+      />
     {:else if viewing && folder.selected !== null}
       <SingleView
         bind:this={singleView}
@@ -1009,6 +1139,7 @@
         onmenu={onViewMenu}
         {tagging}
         ontray={() => void trayAndTell()}
+        onedit={() => void startEdit()}
       />
     {:else}
       <header class="folder-head">

@@ -48,6 +48,8 @@
     tagging?: Tagging | null;
     /** Key A: the photo shown into the tray (#18). */
     ontray?: () => void;
+    /** "Edit": the photo shown into the edit view (#20). */
+    onedit?: () => void;
   }
 
   let {
@@ -62,6 +64,7 @@
     onmenu,
     tagging = null,
     ontray = () => {},
+    onedit = () => {},
   }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
@@ -94,7 +97,7 @@
    * with more pixels than the screen-size copy has. */
   const wantsFull = $derived(
     !isVideo &&
-      !WEB.test(name) &&
+      (!WEB.test(name) || entry?.edit) &&
       photo !== null &&
       screenSize !== "full" &&
       Math.max(photo.width, photo.height) * ratio > screenSize,
@@ -114,7 +117,8 @@
     if (!isTauri()) return undefined;
     const base = convertFileSrc(fullPath(target.name), target.kind === "video" ? "lk-thumb" : "lk-image");
     const s = target.kind === "video" ? 640 : size;
-    return `${base}?s=${s}&m=${target.modified ?? 0}`;
+    const edit = target.edit && target.kind !== "video" ? `&e=${target.edit}` : "";
+    return `${base}?s=${s}&m=${target.modified ?? 0}${edit}`;
   }
 
   // Another photo: back to fit, ask Rust for its size, warm up the neighbours.
@@ -333,12 +337,25 @@
         <StarRating stars={entry.rating} disabled={!writable} hint={t("stars.readOnly")} {onrate} />
       {/if}
     </div>
+    <div class="tools">
+    {#if entry && !isVideo}
+      <button
+        class="button"
+        type="button"
+        disabled={!writable}
+        title={writable ? t("edit.editHint") : t("edit.readOnly")}
+        onclick={onedit}
+      >
+        {t("edit.editShort")}
+      </button>
+    {/if}
     <div class="zoom" role="group" aria-label={t("view.zoom")}>
       <button class="button" type="button" disabled={isVideo || zoom === "fit"} title={t("view.zoomOut")} aria-label={t("view.zoomOut")} onclick={() => zoomStep("out")}>−</button>
       <button class="button percent" type="button" disabled={isVideo} title={zoomed ? t("view.zoomToFit") : t("view.actualSize")} onclick={() => zoomStep(zoomed ? "fit" : "actual")}>
         {zoomed ? `${percent(ratio)} %` : t("view.fit")}
       </button>
       <button class="button" type="button" disabled={isVideo} title={t("view.zoomIn")} aria-label={t("view.zoomIn")} onclick={() => zoomStep("in")}>+</button>
+    </div>
     </div>
   </div>
 
@@ -447,8 +464,13 @@
     white-space: nowrap;
   }
 
-  .zoom {
+  .tools {
     justify-self: end;
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .zoom {
     display: flex;
     gap: var(--space-1);
   }

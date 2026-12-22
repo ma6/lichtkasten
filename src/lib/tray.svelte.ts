@@ -8,6 +8,8 @@ export interface TrayItem {
   exists: boolean;
   video: boolean;
   modified: number | null;
+  /** The edit tag for the thumbnail URL (#20), null if unedited. */
+  edit?: string | null;
 }
 
 export const tray = $state({

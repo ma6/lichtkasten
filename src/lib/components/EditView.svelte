@@ -1,0 +1,622 @@
+<script lang="ts">
+  // The edit view (#20): the photo with its recipe applied, live, and the
+  // tools beside it. Nothing is written until "Done"; then the recipe goes
+  // into the sidecar and the original stays as it is. Rust renders every
+  // preview (edit_preview) from a decoded copy it keeps, so what you see
+  // here is what the grid, the single view and an export show.
+  import { onDestroy, untrack } from "svelte";
+  import { invoke, isTauri } from "@tauri-apps/api/core";
+  import { t } from "$lib/i18n/index.svelte";
+  import { announce } from "$lib/announcer.svelte";
+  import { formatNumber } from "$lib/format";
+  import { i18n } from "$lib/i18n/index.svelte";
+  import type { Entry } from "$lib/folder/folder.svelte";
+  import { isTextField } from "$lib/contextmenu";
+  import {
+    ASPECTS,
+    Steps,
+    aspectOf,
+    complete,
+    dragCrop,
+    fitAspect,
+    isOriginal,
+    rotated,
+    type AspectChoice,
+    type Crop,
+    type Handle,
+    type Recipe,
+  } from "$lib/edit/recipe";
+
+  interface Props {
+    /** The photo's full path. */
+    path: string;
+    entry: Entry;
+    /** What the sidecar holds now; null if unedited. */
+    before: Recipe | null;
+    /** "Done": the recipe to write, null for the original. */
+    ondone: (recipe: Recipe | null) => void;
+    oncancel: () => void;
+  }
+
+  let { path, entry, before, ondone, oncancel }: Props = $props();
+
+  const WHOLE: Crop = { x: 0, y: 0, w: 1, h: 1 };
+  const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+  let recipe = $state<Recipe>(untrack(() => complete(before)));
+  const steps = new Steps(untrack(() => complete(before)));
+  /** Bumped with every step, so the Undo state is reactive. */
+  let stepCount = $state(0);
+  let tool = $state<"none" | "crop">("none");
+  let aspectChoice = $state<AspectChoice>("free");
+  let portrait = $state(false);
+  /** The crop while a handle is dragged. */
+  let liveCrop = $state<Crop | null>(null);
+  /** The thirds show while something about the geometry moves. */
+  let adjusting = $state(false);
+
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
+  let previewUrl = $state<string | null>(null);
+  let natural = $state<{ width: number; height: number } | null>(null);
+  let failed = $state(false);
+
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
+  const cropping = $derived(tool === "crop");
+  /** The crop tool shows the whole frame with the crop drawn on top. */
+  const previewRecipe = $derived(cropping ? { ...recipe, crop: null } : recipe);
+  /** Long edge of the preview Rust renders: the stage in device pixels, in steps. */
+  const previewSize = $derived(
+    Math.min(2560, Math.max(512, Math.ceil((Math.max(stageWidth, stageHeight) * dpr) / 256) * 256)),
+  );
+  const pad = $derived(cropping ? 28 : 0);
+  /** Where the preview sits on the stage, in CSS pixels. */
+  const box = $derived.by(() => {
+    if (!natural || stageWidth === 0) return null;
+    const scale = Math.min((stageWidth - 2 * pad) / natural.width, (stageHeight - 2 * pad) / natural.height);
+    const width = natural.width * scale;
+    const height = natural.height * scale;
+    return { x: (stageWidth - width) / 2, y: (stageHeight - height) / 2, width, height };
+  });
+  /** Width / height of the frame (turned, straightened photo), known while cropping. */
+  const frame = $derived(cropping && natural ? natural.width / natural.height : null);
+  const aspect = $derived(frame ? aspectOf(aspectChoice, frame, portrait) : null);
+  const crop = $derived(liveCrop ?? recipe.crop ?? WHOLE);
+  const changed = $derived.by(() => {
+    void stepCount;
+    return JSON.stringify(recipe) !== JSON.stringify(complete(before));
+  });
+
+  // A new preview whenever what it shows changes; at most one request runs,
+  // and the newest wish follows when it returns.
+  let busy = false;
+  let again = false;
+  async function refresh() {
+    if (!isTauri()) return;
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+    do {
+      again = false;
+      try {
+        const bytes = await invoke<ArrayBuffer>("edit_preview", {
+          path,
+          recipe: $state.snapshot(previewRecipe),
+          maxPx: previewSize,
+        });
+        const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = url;
+        natural = { width: img.naturalWidth, height: img.naturalHeight };
+        failed = false;
+      } catch {
+        failed = true;
+      }
+    } while (again);
+    busy = false;
+  }
+
+  $effect(() => {
+    void JSON.stringify(previewRecipe);
+    void previewSize;
+    untrack(() => void refresh());
+  });
+
+  onDestroy(() => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (isTauri()) void invoke("edit_preview_done");
+  });
+
+  /** A finished change: one step for ⌘Z. */
+  function commit(next: Recipe = recipe) {
+    recipe = next;
+    steps.push($state.snapshot(next) as Recipe);
+    stepCount++;
+  }
+
+  export function undo() {
+    if (!steps.canUndo) return;
+    recipe = complete(steps.undo());
+    stepCount++;
+    announce(t("edit.undone"));
+  }
+
+  export function redo() {
+    if (!steps.canRedo) return;
+    recipe = complete(steps.redo());
+    stepCount++;
+  }
+
+  /** ⌘R, ⌥⌘R and the buttons. */
+  export function rotate(quarters: number) {
+    commit(rotated(recipe, quarters));
+    announce(quarters > 0 ? t("edit.rotatedRight") : t("edit.rotatedLeft"));
+  }
+
+  function reset() {
+    commit(complete(null));
+    tool = "none";
+    announce(t("edit.resetDone"));
+  }
+
+  function toggleCrop() {
+    tool = cropping ? "none" : "crop";
+  }
+
+  function chooseAspect(choice: AspectChoice, upright = portrait) {
+    aspectChoice = choice;
+    portrait = upright;
+    if (!frame) return;
+    const next = fitAspect(recipe.crop ?? WHOLE, aspectOf(choice, frame, upright));
+    commit({ ...recipe, crop: isWhole(next) ? null : next });
+  }
+
+  function isWhole(c: Crop): boolean {
+    return c.x <= 0.0005 && c.y <= 0.0005 && c.w >= 0.999 && c.h >= 0.999;
+  }
+
+  // Dragging the crop box or one of its handles.
+  let dragFrom: { x: number; y: number; crop: Crop; handle: Handle } | null = null;
+  function startDrag(event: PointerEvent, handle: Handle) {
+    if (event.button !== 0 || !box) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragFrom = { x: event.clientX, y: event.clientY, crop: { ...crop }, handle };
+    adjusting = true;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+  function onDrag(event: PointerEvent) {
+    if (!dragFrom || !box) return;
+    const dx = (event.clientX - dragFrom.x) / box.width;
+    const dy = (event.clientY - dragFrom.y) / box.height;
+    liveCrop = dragCrop(dragFrom.crop, dragFrom.handle, dx, dy, aspect);
+  }
+  function endDrag() {
+    if (!dragFrom) return;
+    dragFrom = null;
+    adjusting = false;
+    if (liveCrop) commit({ ...recipe, crop: isWhole(liveCrop) ? null : liveCrop });
+    liveCrop = null;
+  }
+
+  /** Arrow keys move the crop box, with ⇧ in bigger steps. */
+  function onCropKey(event: KeyboardEvent) {
+    const step = event.shiftKey ? 0.05 : 0.01;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    event.stopPropagation();
+    commit({ ...recipe, crop: dragCrop(crop, "move", move[0], move[1], null) });
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (isTextField(event.target)) return;
+    if (event.key === "Escape" || (event.key === "Enter" && cropping)) {
+      if (cropping) {
+        event.preventDefault();
+        tool = "none";
+      }
+    }
+  }
+
+  /** A slider: shown live while dragged, one step when let go; double-click resets. */
+  function slide(key: keyof Recipe, value: number) {
+    recipe = { ...recipe, [key]: value };
+  }
+
+  function degrees(value: number): string {
+    return `${formatNumber(Math.round(value * 10) / 10, i18n.locale)}\u202f°`;
+  }
+
+  let root = $state<HTMLElement>();
+  $effect(() => {
+    root?.focus({ preventScroll: true });
+  });
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="edit" aria-label={t("edit.title", { name: entry.name })} tabindex="-1" bind:this={root} {onkeydown}>
+  <div class="bar">
+    <button class="button" type="button" onclick={oncancel}>{t("edit.cancel")}</button>
+    <div class="title">
+      <span class="name" title={entry.name}>{entry.name}</span>
+      {#if changed}<span class="text-secondary">{t("edit.unsaved")}</span>{/if}
+    </div>
+    <button class="button button--primary done" type="button" onclick={() => ondone(isOriginal(recipe) ? null : $state.snapshot(recipe))}>
+      {t("edit.done")}
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+      {#if failed && !previewUrl}
+        <p class="text-secondary unreadable">{t("grid.unreadable", { name: entry.name })}</p>
+      {:else if previewUrl && box}
+        <img
+          src={previewUrl}
+          alt={entry.name}
+          draggable="false"
+          style:left="{box.x}px"
+          style:top="{box.y}px"
+          style:width="{box.width}px"
+          style:height="{box.height}px"
+        />
+        {#if cropping}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div
+            class={["crop", { adjusting }]}
+            role="group"
+            tabindex="0"
+            aria-label={t("edit.cropBox")}
+            style:left="{box.x + crop.x * box.width}px"
+            style:top="{box.y + crop.y * box.height}px"
+            style:width="{crop.w * box.width}px"
+            style:height="{crop.h * box.height}px"
+            onpointerdown={(e) => startDrag(e, "move")}
+            onpointermove={onDrag}
+            onpointerup={endDrag}
+            onpointercancel={endDrag}
+            onkeydown={onCropKey}
+          >
+            <span class="third v1"></span><span class="third v2"></span>
+            <span class="third h1"></span><span class="third h2"></span>
+            {#each HANDLES as handle (handle)}
+              {#if aspect === null || handle.length === 2}
+                <span
+                  class="handle {handle}"
+                  aria-hidden="true"
+                  onpointerdown={(e) => startDrag(e, handle)}
+                  onpointermove={onDrag}
+                  onpointerup={endDrag}
+                  onpointercancel={endDrag}
+                ></span>
+              {/if}
+            {/each}
+          </div>
+        {/if}
+      {/if}
+    </div>
+
+    <aside class="tools" aria-label={t("edit.tools")}>
+      <section class="group">
+        <h3>{t("edit.geometry")}</h3>
+        <div class="row">
+          <button class="button" type="button" onclick={() => rotate(-1)} title={t("edit.rotateLeft")}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 7.5a5 5 0 1 0 1.6-3.7M3 1.8v3h3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+            {t("edit.rotateLeftShort")}
+          </button>
+          <button class="button" type="button" onclick={() => rotate(1)} title={t("edit.rotateRight")}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 7.5a5 5 0 1 1-1.6-3.7M13 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+            {t("edit.rotateRightShort")}
+          </button>
+        </div>
+        <button class={["button", "wide", { pressed: cropping }]} type="button" aria-pressed={cropping} onclick={toggleCrop}>
+          {t("edit.crop")}
+        </button>
+        {#if cropping}
+          <label class="field">
+            <span class="label">{t("edit.aspect")}</span>
+            <select value={aspectChoice} onchange={(e) => chooseAspect(e.currentTarget.value as AspectChoice)}>
+              {#each ASPECTS as choice (choice)}
+                <option value={choice}>{t(`edit.aspects.${choice}`)}</option>
+              {/each}
+            </select>
+          </label>
+          {#if aspectChoice !== "free" && aspectChoice !== "1:1"}
+            <div class="segmented" role="radiogroup" aria-label={t("edit.orientation")}>
+              <label><input type="radio" name="orientation" checked={!portrait} onchange={() => chooseAspect(aspectChoice, false)} />{t("edit.landscape")}</label>
+              <label><input type="radio" name="orientation" checked={portrait} onchange={() => chooseAspect(aspectChoice, true)} />{t("edit.portrait")}</label>
+            </div>
+          {/if}
+        {/if}
+        <label class="slider">
+          <span class="label">{t("edit.straighten")}<output>{degrees(recipe.straighten)}</output></span>
+          <input
+            type="range"
+            min="-45"
+            max="45"
+            step="0.5"
+            value={recipe.straighten}
+            oninput={(e) => {
+              adjusting = true;
+              slide("straighten", Number(e.currentTarget.value));
+            }}
+            onchange={() => {
+              adjusting = false;
+              commit();
+            }}
+            ondblclick={() => commit({ ...recipe, straighten: 0 })}
+          />
+        </label>
+      </section>
+
+      <button class="button wide reset" type="button" disabled={isOriginal(recipe)} onclick={reset}>
+        {t("edit.reset")}
+      </button>
+    </aside>
+  </div>
+</section>
+
+<style>
+  .edit {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    outline: none;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: var(--border-width) solid var(--separator);
+  }
+
+  .bar > .button:first-child {
+    justify-self: start;
+  }
+
+  .done {
+    justify-self: end;
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface-sunken);
+    touch-action: none;
+  }
+
+  .stage img {
+    position: absolute;
+    max-width: none;
+    user-select: none;
+  }
+
+  .unreadable {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  /* The crop box: what is cut away fades into the stage. */
+  .crop {
+    position: absolute;
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--surface-sunken) 75%, transparent);
+    outline: 1px solid var(--surface);
+    cursor: move;
+  }
+
+  .crop:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+  }
+
+  .third {
+    position: absolute;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .crop.adjusting .third {
+    opacity: 1;
+  }
+
+  .third.v1,
+  .third.v2 {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+
+  .third.v1 {
+    left: 33.333%;
+  }
+
+  .third.v2 {
+    left: 66.667%;
+  }
+
+  .third.h1,
+  .third.h2 {
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+
+  .third.h1 {
+    top: 33.333%;
+  }
+
+  .third.h2 {
+    top: 66.667%;
+  }
+
+  .handle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -7px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+  }
+
+  .handle.nw {
+    left: 0;
+    top: 0;
+    cursor: nwse-resize;
+  }
+
+  .handle.n {
+    left: 50%;
+    top: 0;
+    cursor: ns-resize;
+  }
+
+  .handle.ne {
+    left: 100%;
+    top: 0;
+    cursor: nesw-resize;
+  }
+
+  .handle.e {
+    left: 100%;
+    top: 50%;
+    cursor: ew-resize;
+  }
+
+  .handle.se {
+    left: 100%;
+    top: 100%;
+    cursor: nwse-resize;
+  }
+
+  .handle.s {
+    left: 50%;
+    top: 100%;
+    cursor: ns-resize;
+  }
+
+  .handle.sw {
+    left: 0;
+    top: 100%;
+    cursor: nesw-resize;
+  }
+
+  .handle.w {
+    left: 0;
+    top: 50%;
+    cursor: ew-resize;
+  }
+
+  .tools {
+    width: 260px;
+    flex: none;
+    overflow-y: auto;
+    padding: var(--space-4);
+    border-left: var(--border-width) solid var(--separator);
+    background: var(--surface);
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+  }
+
+  .group {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+  }
+
+  .row svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .wide {
+    width: 100%;
+  }
+
+  .pressed {
+    background: var(--selection);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .slider {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .label {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  output {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+
+  .reset:disabled {
+    opacity: 0.5;
+  }
+</style>

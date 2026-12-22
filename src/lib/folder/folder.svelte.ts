@@ -4,6 +4,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 import { filterEntries } from "./filter";
+import type { Recipe } from "$lib/edit/recipe";
 import { DEFAULT_SORT, groupByDir, isDefaultSort, parseSort, sortEntries, type SortOrder } from "./sort";
 
 export type Kind = "image" | "raw" | "video";
@@ -23,8 +24,8 @@ export interface Entry {
   tags: string[];
   /** Ids of the albums it is in (#19). */
   albums: string[];
-  /** The sidecar holds an edit (#20). */
-  edited: boolean;
+  /** The hash of its edit recipe (#20), null if unedited; part of the image URLs. */
+  edit: string | null;
 }
 
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
@@ -470,7 +471,9 @@ type Step =
   | { kind: "stars"; folder: string; previous: [string, number][] }
   | { kind: "tags"; folder: string; previous: [string, string[]][] }
   | { kind: "rename"; folder: string; from: string; to: string }
-  | { kind: "move"; moves: { from: string; to: string }[] };
+  | { kind: "move"; moves: { from: string; to: string }[] }
+  | { kind: "edit"; folder: string; name: string; before: Recipe | null }
+  | { kind: "rotate"; folder: string; names: string[]; quarters: number };
 
 const history: Step[] = [];
 /** As many steps as Rust keeps for the Trash (trash.rs). */
@@ -565,6 +568,7 @@ export type UndoResult =
   | { kind: "tags"; names: string[] }
   | { kind: "rename"; ok: boolean; name: string }
   | { kind: "move"; back: number; failed: number }
+  | { kind: "edit"; ok: boolean; names: string[] }
   | { kind: "nothing" };
 
 /** ⌘Z: takes back the newest move to the Trash or change of stars. */
@@ -576,6 +580,14 @@ export async function undoLast(): Promise<UndoResult> {
     return result.ok ? { kind: "trash", result } : { kind: "nothing" };
   }
   if (step.kind === "trash") return { kind: "trash", result: await undoTrash() };
+  if (step.kind === "edit") {
+    const ok = await writeEdit(step.folder, step.name, step.before);
+    return { kind: "edit", ok, names: [step.name] };
+  }
+  if (step.kind === "rotate") {
+    const failed = await turn(step.folder, step.names, -step.quarters);
+    return { kind: "edit", ok: failed.length === 0, names: step.names };
+  }
   if (step.kind === "rename") {
     const back = baseName(step.from);
     if (!isTauri()) return { kind: "rename", ok: true, name: back };
@@ -850,4 +862,75 @@ export function albumRenamed(id: string, name: string): void {
     folder.album = { id, name };
     folder.name = name;
   }
+}
+
+// --- Edits (#20) ----------------------------------------------------------
+
+function setEditLocally(path: string, tags: readonly [string, string | null][]) {
+  if (folder.path !== path) return;
+  const byName = new Map(tags);
+  folder.entries = folder.entries.map((e) => {
+    const next = byName.get(e.name);
+    return next !== undefined && next !== e.edit ? { ...e, edit: next } : e;
+  });
+}
+
+async function writeEdit(path: string, name: string, recipe: Recipe | null): Promise<boolean> {
+  if (!isTauri()) return true;
+  try {
+    const tag = await invoke<string | null>("save_edit", { path: pathIn(path, name), recipe });
+    setEditLocally(path, [[name, tag]]);
+    return true;
+  } catch (error) {
+    if (error === "readOnly" && folder.path === path) folder.writable = false;
+    return false;
+  }
+}
+
+/** The recipe in the sidecar of a photo of the open folder; null if unedited. */
+export async function loadRecipe(name: string): Promise<Recipe | null> {
+  if (!isTauri()) return null;
+  return invoke<Recipe | null>("edit_recipe", { path: pathIn(folder.path, name) });
+}
+
+/** "Done" in the edit view: writes the recipe (null: the original); ⌘Z takes it back as one step. */
+export async function saveEdit(name: string, recipe: Recipe | null, before: Recipe | null): Promise<boolean> {
+  const path = folder.path;
+  const ok = await writeEdit(path, name, recipe);
+  if (ok) remember({ kind: "edit", folder: path, name, before });
+  return ok;
+}
+
+/** Turns photos and shows their new thumbnails; returns those that failed. */
+async function turn(path: string, names: string[], quarters: number): Promise<string[]> {
+  if (!isTauri()) return [];
+  const byPath = new Map(names.map((n) => [pathIn(path, n), n]));
+  const results = await invoke<{ path: string; edit: string | null; error: SidecarError | null }[]>("rotate_photos", {
+    paths: [...byPath.keys()],
+    quarters,
+  });
+  setEditLocally(
+    path,
+    results.map((r) => [byPath.get(r.path) ?? r.path, r.edit]),
+  );
+  const failed = results.filter((r) => r.error !== null);
+  if (failed.some((r) => r.error === "readOnly") && folder.path === path) folder.writable = false;
+  return failed.map((r) => byPath.get(r.path) ?? r.path);
+}
+
+export type RotateResult = { ok: true; names: string[]; failed: string[] } | { ok: false; error: "readOnly" | "nothing" };
+
+/** ⌘R, ⌥⌘R: the chosen photos (or `names`) a quarter turn on (1) or back (-1). */
+export async function rotatePhotos(quarters: number, names?: string[]): Promise<RotateResult> {
+  const path = folder.path;
+  const all = folder.entries.map((e) => e.name);
+  const targets = (names ?? chosenInOrder(selection(), all)).filter((n) =>
+    folder.entries.some((e) => e.name === n && e.kind !== "video"),
+  );
+  if (folder.status !== "done" || targets.length === 0) return { ok: false, error: "nothing" };
+  if (!folder.writable) return { ok: false, error: "readOnly" };
+  const failed = await turn(path, targets, quarters);
+  const done = targets.filter((n) => !failed.includes(n));
+  if (done.length > 0) remember({ kind: "rotate", folder: path, names: done, quarters });
+  return { ok: true, names: done, failed };
 }

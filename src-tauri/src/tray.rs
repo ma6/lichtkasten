@@ -29,6 +29,8 @@ pub struct TrayItem {
     pub video: bool,
     /// Milliseconds since 1970, for the thumbnail URL.
     pub modified: Option<u64>,
+    /// The edit tag for the thumbnail URL (#20), None if unedited.
+    pub edit: Option<String>,
 }
 
 fn item(path: String) -> TrayItem {
@@ -43,7 +45,8 @@ fn item(path: String) -> TrayItem {
         .and_then(|n| n.to_str())
         .and_then(crate::folder::kind_of)
         .is_some_and(|k| k.is_video());
-    TrayItem { exists: meta.is_some(), video, modified, path }
+    let edit = if video { None } else { crate::edit::recipe_of(Path::new(&path)).map(|r| r.tag()) };
+    TrayItem { exists: meta.is_some(), video, modified, edit, path }
 }
 
 #[tauri::command]

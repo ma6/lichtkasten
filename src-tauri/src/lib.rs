@@ -1,5 +1,6 @@
 mod ai;
 mod albums;
+mod edit;
 mod folder;
 mod files;
 mod folderfile;
@@ -155,6 +156,16 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
         }
         if let Some(item) = submenu.get(menu::INFO_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::info_label(&labels, state.info_shown));
+        }
+        for (id, enabled) in [
+            (menu::EDIT_PHOTO_ID, state.edit_enabled),
+            (menu::ROTATE_RIGHT_ID, state.rotate_enabled),
+            (menu::ROTATE_LEFT_ID, state.rotate_enabled),
+            (menu::REVERT_ID, state.revert_enabled),
+        ] {
+            if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
+                let _ = item.set_enabled(enabled);
+            }
         }
         if let Some(sort) = submenu.get(menu::SORT_MENU_ID).as_ref().and_then(|i| i.as_submenu()) {
             menu::check_sort(sort, state);
@@ -425,13 +436,23 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://sort", sort);
             } else if id == menu::FIND_ID {
                 let _ = app.emit_to("main", "menu://find", ());
+            } else if id == menu::EDIT_PHOTO_ID {
+                let _ = app.emit_to("main", "menu://edit-photo", ());
+            } else if let Some(direction) = id.strip_prefix(menu::ROTATE_PREFIX) {
+                let _ = app.emit_to("main", "menu://rotate", direction);
+            } else if id == menu::REVERT_ID {
+                let _ = app.emit_to("main", "menu://revert", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
-            } else if id == menu::UNDO_ID || id == menu::SELECT_ALL_ID {
+            } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
                 // To the window in front: it knows whether a text field has
                 // the focus (text) or not (the main window undoes a move to
                 // the Trash or selects all photos).
-                let event = if id == menu::UNDO_ID { "menu://undo" } else { "menu://select-all" };
+                let event = match id {
+                    menu::UNDO_ID => "menu://undo",
+                    menu::REDO_ID => "menu://redo",
+                    _ => "menu://select-all",
+                };
                 let windows = app.webview_windows();
                 if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
                     let _ = window.emit_to(window.label(), event, ());
@@ -473,6 +494,11 @@ pub fn run() {
             thumbs::thumbs_visible,
             thumbs::photo_size,
             thumbs::photo_info,
+            edit::edit_preview,
+            edit::edit_preview_done,
+            edit::save_edit,
+            edit::edit_recipe,
+            edit::rotate_photos,
             set_photo_menu,
             trash::trash_photos,
             tray::tray_items,
