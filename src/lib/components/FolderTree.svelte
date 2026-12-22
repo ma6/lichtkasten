@@ -7,7 +7,7 @@
   // menu; saved roots can be dragged into another order.
   import { tick } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
-  import { Menu } from "@tauri-apps/api/menu";
+  import { SEPARATOR, anchorOf, isMenuKey, popup, type MenuEntry } from "$lib/contextmenu";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
@@ -88,9 +88,9 @@
   }
 
   function onKeydown(event: KeyboardEvent, node: TreeNode) {
-    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+    if (isMenuKey(event)) {
       event.preventDefault();
-      void openMenu(node);
+      void openMenu(node, event);
       return;
     }
     if (event.key === "Enter" || event.key === " ") {
@@ -124,45 +124,42 @@
     void focusRow(path);
   }
 
-  async function openMenu(node: TreeNode, event?: MouseEvent) {
-    event?.preventDefault();
+  async function openMenu(node: TreeNode, event: MouseEvent | KeyboardEvent) {
+    event.preventDefault();
     if (!isTauri()) return;
     const saved = isSaved(node.path);
     const isRoot = node.level === 1;
     const index = rootPaths.indexOf(node.path);
-    const items = [
+    const run = (command: string) => () =>
+      void invoke(command, { paths: [node.path] }).catch((e) => console.error(command, e));
+    const items: MenuEntry[] = [
+      { text: t("menu.open"), enabled: node.available, action: () => select(node.path) },
+      node.expanded
+        ? { text: t("menu.collapse"), action: () => collapse(node.path) }
+        : { text: t("menu.expand"), enabled: node.available && node.expandable !== false, action: () => void expand(node.path) },
+      SEPARATOR,
       {
-        id: "save",
         text: saved ? t("sidebar.unsave") : t("sidebar.save"),
         action: () => void invoke(saved ? "unsave_folder" : "save_folder", { path: node.path }),
       },
-      {
-        id: "reveal",
-        text: t("sidebar.reveal"),
-        enabled: node.available,
-        action: () => void invoke("reveal_paths", { paths: [node.path] }),
-      },
+      { text: t("sidebar.reveal"), enabled: node.available, action: run("reveal_paths") },
+      { text: t("menu.copyPath"), action: run("copy_paths") },
     ];
     if (kind === "saved" && isRoot) {
       items.push(
-        { id: "up", text: t("sidebar.moveUp"), enabled: index > 0, action: () => void move(node.path, -1) },
-        {
-          id: "down",
-          text: t("sidebar.moveDown"),
-          enabled: index < rootPaths.length - 1,
-          action: () => void move(node.path, 1),
-        },
+        SEPARATOR,
+        { text: t("sidebar.moveUp"), enabled: index > 0, action: () => void move(node.path, -1) },
+        { text: t("sidebar.moveDown"), enabled: index < rootPaths.length - 1, action: () => void move(node.path, 1) },
       );
     }
     if (kind === "recent" && isRoot) {
-      items.push({
-        id: "forget",
+      items.push(SEPARATOR, {
         text: t("sidebar.removeRecent"),
         action: () => void invoke("remove_recent_folder", { path: node.path }),
       });
     }
-    const menu = await Menu.new({ items });
-    await menu.popup();
+    const row = list?.querySelector(`[data-path="${CSS.escape(node.path)}"]`);
+    await popup(items, anchorOf(event, row));
   }
 
   // --- Dragging saved folders into another order ----------------------
