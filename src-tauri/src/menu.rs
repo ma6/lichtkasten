@@ -54,6 +54,9 @@ pub const ROTATE_RIGHT_ID: &str = "rotate:right";
 pub const ROTATE_LEFT_ID: &str = "rotate:left";
 pub const ROTATE_PREFIX: &str = "rotate:";
 pub const REVERT_ID: &str = "revert";
+/// File › Save as Copy, Export… (#24, #25); the frontend does it.
+pub const SAVE_COPY_ID: &str = "save-copy";
+pub const EXPORT_ID: &str = "export";
 
 /// What the grid is sorted by, as the frontend reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -106,6 +109,10 @@ pub struct MenuState {
     pub rotate_enabled: bool,
     /// The photo that may be edited has an edit to take back.
     pub revert_enabled: bool,
+    /// One edited photo is chosen or shown (Save as Copy works).
+    pub copy_enabled: bool,
+    /// Photos are chosen that may be exported.
+    pub export_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -147,6 +154,8 @@ pub struct Labels {
     pub trash: &'static str,
     pub rename: &'static str,
     pub move_to: &'static str,
+    pub save_copy: &'static str,
+    pub export: &'static str,
     pub save_folder: &'static str,
     pub unsave_folder: &'static str,
     pub edit: &'static str,
@@ -199,6 +208,8 @@ pub fn labels(lang: Lang) -> Labels {
             trash: "In den Papierkorb legen",
             rename: "Umbenennen\u{202f}…",
             move_to: "Verschieben nach\u{202f}…",
+            save_copy: "Als Kopie speichern",
+            export: "Exportieren\u{202f}…",
             save_folder: "Ordner merken",
             unsave_folder: "Nicht mehr merken",
             edit: "Bearbeiten",
@@ -248,6 +259,8 @@ pub fn labels(lang: Lang) -> Labels {
             trash: "Move to Trash",
             rename: "Rename…",
             move_to: "Move To…",
+            save_copy: "Save as Copy",
+            export: "Export…",
             save_folder: "Save Folder",
             unsave_folder: "Remove from Saved",
             edit: "Edit",
@@ -341,6 +354,8 @@ pub fn build<R: Runtime>(
     let trash = MenuItem::with_id(app, TRASH_ID, l.trash, state.trash_enabled, Some("CmdOrCtrl+Backspace"))?;
     let rename = MenuItem::with_id(app, RENAME_ID, l.rename, state.rename_enabled, None::<&str>)?;
     let move_to = MenuItem::with_id(app, MOVE_ID, l.move_to, state.trash_enabled, None::<&str>)?;
+    let save_copy = MenuItem::with_id(app, SAVE_COPY_ID, l.save_copy, state.copy_enabled, Some("CmdOrCtrl+Shift+S"))?;
+    let export = MenuItem::with_id(app, EXPORT_ID, l.export, state.export_enabled, Some("CmdOrCtrl+Shift+E"))?;
     // Not the predefined item: that goes to the WebView's text editing
     // only. The frontend undoes text in a field and photo moves elsewhere.
     let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
@@ -456,6 +471,9 @@ pub fn build<R: Runtime>(
                 &rename,
                 &move_to,
                 &PredefinedMenuItem::separator(app)?,
+                &save_copy,
+                &export,
+                &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,
                 &close_window,
@@ -478,6 +496,9 @@ pub fn build<R: Runtime>(
                 &PredefinedMenuItem::separator(app)?,
                 &rename,
                 &move_to,
+                &PredefinedMenuItem::separator(app)?,
+                &save_copy,
+                &export,
                 &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,
@@ -525,11 +546,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.export] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.export] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

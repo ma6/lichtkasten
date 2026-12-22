@@ -162,6 +162,8 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::ROTATE_RIGHT_ID, state.rotate_enabled),
             (menu::ROTATE_LEFT_ID, state.rotate_enabled),
             (menu::REVERT_ID, state.revert_enabled),
+            (menu::SAVE_COPY_ID, state.copy_enabled),
+            (menu::EXPORT_ID, state.export_enabled),
         ] {
             if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
                 let _ = item.set_enabled(enabled);
@@ -442,6 +444,10 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://rotate", direction);
             } else if id == menu::REVERT_ID {
                 let _ = app.emit_to("main", "menu://revert", ());
+            } else if id == menu::SAVE_COPY_ID {
+                let _ = app.emit_to("main", "menu://save-copy", ());
+            } else if id == menu::EXPORT_ID {
+                let _ = app.emit_to("main", "menu://export", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
@@ -499,6 +505,9 @@ pub fn run() {
             edit::save_edit,
             edit::edit_recipe,
             edit::rotate_photos,
+            edit::export::save_copy,
+            edit::export::export_photos,
+            edit::export::cancel_export,
             set_photo_menu,
             trash::trash_photos,
             tray::tray_items,

@@ -389,6 +389,15 @@
     "redEyeAdded": "Eye fixed",
     "redEyeRemoved": "Fix removed",
     "redEyeRemove": "Remove Fix",
-    "redEyeClear": "Remove All {n} Fixes"
+    "redEyeClear": "Remove All {n} Fixes",
+    "saveCopy": "Save as Copy",
+    "copySuffix": "edited",
+    "copySaved": "Saved as “{name}” next to the original",
+    "copyError": {
+      "notFound": "The photo is no longer there. It may have been moved in the Finder.",
+      "readOnly": "Lichtkasten can’t create a new file in this folder. Export the photo to another folder.",
+      "unreadable": "Lichtkasten couldn’t write the photo as a new file. Try “Export…” as JPEG.",
+      "other": "The copy couldn’t be saved. Try again."
+    }
   }
 }

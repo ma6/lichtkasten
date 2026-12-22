@@ -8,11 +8,20 @@ use std::sync::{Mutex, OnceLock};
 use objc2::rc::Retained;
 use objc2::Message;
 use objc2::runtime::AnyObject;
-use objc2_core_foundation::{CFRetained, CGAffineTransform, CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{
+    CFDictionary, CFMutableData, CFMutableDictionary, CFNumber, CFRetained, CFString, CFType, CGAffineTransform, CGPoint,
+    CGRect, CGSize,
+};
 use objc2_core_graphics::CGImage;
 use objc2_core_image::{
     kCIFormatRGBA8, kCIImageAutoAdjustEnhance, kCIImageAutoAdjustRedEye, kCIInputImageKey, CIContext, CIFilter,
     CIImage, CIVector,
+};
+use objc2_image_io::{
+    kCGImageDestinationLossyCompressionQuality, kCGImagePropertyExifDictionary, kCGImagePropertyExifPixelXDimension,
+    kCGImagePropertyExifPixelYDimension, kCGImagePropertyGPSDictionary, kCGImagePropertyOrientation,
+    kCGImagePropertyPixelHeight, kCGImagePropertyPixelWidth, kCGImagePropertyTIFFDictionary,
+    kCGImagePropertyTIFFOrientation, CGImageDestination,
 };
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObjectNSKeyValueCoding, NSString};
 
@@ -36,6 +45,85 @@ pub fn render(path: &Path, recipe: &Recipe, max_px: Option<u32>, purpose: Use) -
     let image = apply(&base, recipe, max_px)?;
     let quality = if purpose == Use::Thumbnail { io::QUALITY } else { io::RENDITION_QUALITY };
     io::jpeg(&image, quality)
+}
+
+/// The whole photo with the recipe applied, upright, at most `max_px` on
+/// its long edge (None: full size), for a new file (#24, #25).
+pub fn rendered(path: &Path, recipe: &Recipe, max_px: Option<u32>) -> Result<CFRetained<CGImage>, ThumbError> {
+    let source = io::open(path)?;
+    if recipe.is_identity() {
+        return io::decode(&source, max_px, true).ok_or(ThumbError::Unreadable);
+    }
+    let base = io::decode(&source, max_px.map(|px| decode_size(recipe, px)), true).ok_or(ThumbError::Unreadable)?;
+    apply(&base, recipe, max_px)
+}
+
+/// The type of a photo as ImageIO names it (`public.jpeg`, `public.heic` …).
+pub fn type_of(path: &Path) -> Option<String> {
+    // SAFETY: a plain getter.
+    unsafe { io::open(path).ok()?.r#type() }.map(|t| t.to_string())
+}
+
+/// Whether ImageIO can write files of this type.
+pub fn can_write(uti: &str) -> bool {
+    // SAFETY: an array of CFStrings.
+    let types = unsafe { CGImageDestination::type_identifiers() };
+    (0..types.count()).any(|i| {
+        let item = unsafe { types.value_at_index(i).cast::<CFType>().as_ref() };
+        item.and_then(|t| t.downcast_ref::<CFString>()).is_some_and(|t| t.to_string() == uti)
+    })
+}
+
+/// `image` as a file of type `uti`, with the metadata of the original
+/// (EXIF, IPTC, GPS unless `strip_location`), marked upright, since the
+/// image is turned already.
+pub fn encode(original: &Path, image: &CGImage, uti: &str, quality: f64, strip_location: bool) -> Result<Vec<u8>, ThumbError> {
+    let data = CFMutableData::new(None, 0).ok_or(ThumbError::Unreadable)?;
+    let kind = CFString::from_str(uti);
+    // SAFETY (whole block): ImageIO calls with the documented key and
+    // value types; every dictionary is a mutable copy we own.
+    unsafe {
+        let destination = CGImageDestination::with_data(&data, &kind, 1, None).ok_or(ThumbError::Unreadable)?;
+        let source = io::open(original).ok();
+        let props = source.as_ref().and_then(|s| s.properties_at_index(0, None));
+        let props = CFMutableDictionary::new_copy(None, 0, props.as_deref()).ok_or(ThumbError::Unreadable)?;
+        let set = |dict: &CFMutableDictionary, key: &CFString, value: &CFType| {
+            CFMutableDictionary::set_value(Some(dict), (key as *const CFString).cast(), (value as *const CFType).cast());
+        };
+        let remove = |dict: &CFMutableDictionary, key: &CFString| {
+            CFMutableDictionary::remove_value(Some(dict), (key as *const CFString).cast());
+        };
+        let up = CFNumber::new_i32(1);
+        set(&props, kCGImagePropertyOrientation, &up);
+        for key in [kCGImagePropertyPixelWidth, kCGImagePropertyPixelHeight] {
+            remove(&props, key);
+        }
+        // Sub-dictionaries with values that would be wrong now.
+        let sub = |key: &CFString| -> Option<CFRetained<CFMutableDictionary>> {
+            let value = props.value((key as *const CFString).cast()).cast::<CFType>().as_ref()?;
+            let dict = value.downcast_ref::<CFDictionary>()?;
+            CFMutableDictionary::new_copy(None, 0, Some(dict))
+        };
+        if let Some(tiff) = sub(kCGImagePropertyTIFFDictionary) {
+            set(&tiff, kCGImagePropertyTIFFOrientation, &up);
+            set(&props, kCGImagePropertyTIFFDictionary, &tiff);
+        }
+        if let Some(exif) = sub(kCGImagePropertyExifDictionary) {
+            remove(&exif, kCGImagePropertyExifPixelXDimension);
+            remove(&exif, kCGImagePropertyExifPixelYDimension);
+            set(&props, kCGImagePropertyExifDictionary, &exif);
+        }
+        if strip_location {
+            remove(&props, kCGImagePropertyGPSDictionary);
+        }
+        let quality = CFNumber::new_f64(quality.clamp(0.0, 1.0));
+        set(&props, kCGImageDestinationLossyCompressionQuality, &quality);
+        destination.add_image(image, Some(props.as_opaque()));
+        if !destination.finalize() {
+            return Err(ThumbError::Unreadable);
+        }
+    }
+    Ok(data.to_vec())
 }
 
 /// The long edge to decode so the cropped, straightened result still has

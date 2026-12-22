@@ -320,6 +320,11 @@ Anfrage, der neueste Stand folgt. Geschrieben wird erst bei „Fertig“
 Ausschnitt dreht mit). ⌘Z/⇧⌘Z gehen in der Ansicht an ihre eigenen Schritte
 (`Steps`), außerhalb ist eine Bearbeitung ein Schritt der gemeinsamen Liste.
 `photo_size` rechnet das Rezept ein, damit die Zoomstufen stimmen.
+Neue Dateien (`edit/export.rs`, #24/#25) rendert `macos::rendered` in voller
+Größe, `macos::encode` schreibt sie mit den Metadaten des Originals
+(Ausrichtung auf 1, Pixelmaße aus `{Exif}` entfernt, `{GPS}` auf Wunsch weg).
+Angelegt wird nur mit `create_new`: ein belegter Name bekommt eine Zahl,
+überschrieben wird nie.
 
 **Sortieren und Suchen (#13, #17):** `folder.entries` bleibt nach Namen
 sortiert; was das Raster zeigt, ist `visible()` in `folder.svelte.ts`, ein

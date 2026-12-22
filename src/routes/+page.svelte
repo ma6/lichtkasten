@@ -366,6 +366,8 @@
       editEnabled: editTarget() !== null && editing === null,
       rotateEnabled: folder.status === "done" && folder.writable && (editing !== null || rotateTargets().length > 0),
       revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
+      copyEnabled: editing === null && copyTarget() !== null,
+      exportEnabled: editing === null && exportTargets().length > 0,
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -707,6 +709,33 @@
     showNotice(ok ? t("edit.revertedTo") : t("edit.failed"), ok ? [undoAction()] : []);
   }
 
+  /** The photos ⇧⌘E exports: the one shown, else the chosen ones. */
+  function exportTargets(): string[] {
+    return rotateTargets();
+  }
+
+  // --- Save as Copy (#24) ---------------------------------------------------
+
+  /** The one edited photo ⇧⌘S would save as a new file. */
+  function copyTarget(): string | null {
+    if (folder.status !== "done" || folder.selected === null) return null;
+    if (!viewing && folder.chosen.size > 1) return null;
+    return editedEntry(folder.selected) !== null ? folder.selected : null;
+  }
+
+  async function saveCopyAndTell(name = copyTarget()) {
+    if (name === null || !isTauri()) return;
+    try {
+      const copy = await invoke<string>("save_copy", { path: pathOf(name), suffix: t("edit.copySuffix") });
+      void refreshFolder();
+      const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [copy]) };
+      showNotice(t("edit.copySaved", { name: baseName(copy) }), [reveal]);
+    } catch (error) {
+      const known = ["notFound", "readOnly", "unreadable"].includes(error as string);
+      showNotice(t(`edit.copyError.${known ? error : "other"}`));
+    }
+  }
+
   /** ⌘I: details beside the photo; remembered for the next single view. */
   function toggleInfo() {
     void setSetting("showInfo", !settings.showInfo);
@@ -776,7 +805,10 @@
         action: () => void rotateAndTell("left"),
       },
       ...(one && editedEntry(names[0]) !== null
-        ? [{ text: t("edit.reset"), enabled: folder.writable, action: () => void revertAndTell(names[0]) }]
+        ? [
+            { text: t("edit.reset"), enabled: folder.writable, action: () => void revertAndTell(names[0]) },
+            { text: t("edit.saveCopy"), accelerator: "CmdOrCtrl+Shift+S", action: () => void saveCopyAndTell(names[0]) },
+          ]
         : []),
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
@@ -974,6 +1006,7 @@
       listen("menu://edit-photo", () => void startEdit()),
       listen<string>("menu://rotate", (event) => void rotateAndTell(event.payload)),
       listen("menu://revert", () => void revertAndTell()),
+      listen("menu://save-copy", () => void saveCopyAndTell()),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;

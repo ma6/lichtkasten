@@ -1,0 +1,343 @@
+//! New image files (#24, #25): "Save as Copy" next to the original and
+//! "Export" into a chosen folder. Both render through the edit path, so the
+//! file looks as the photo does in Lichtkasten, and both only ever create
+//! files: a name that is taken gets a number, nothing is overwritten.
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
+
+use super::{recipe_of, Recipe};
+
+/// Why a new file could not be made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExportError {
+    /// The photo is gone.
+    NotFound,
+    /// The folder may not be written to.
+    ReadOnly,
+    /// The photo cannot be decoded or the format not written.
+    Unreadable,
+    Other,
+}
+
+impl From<io::Error> for ExportError {
+    fn from(error: io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => ExportError::ReadOnly,
+            io::ErrorKind::NotFound => ExportError::NotFound,
+            _ => ExportError::Other,
+        }
+    }
+}
+
+/// The formats Export offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    Jpeg,
+    Heic,
+    Png,
+}
+
+impl Format {
+    fn uti(self) -> &'static str {
+        match self {
+            Format::Jpeg => "public.jpeg",
+            Format::Heic => "public.heic",
+            Format::Png => "public.png",
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            Format::Jpeg => "jpg",
+            Format::Heic => "heic",
+            Format::Png => "png",
+        }
+    }
+}
+
+/// What the export dialog chose.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportOptions {
+    /// Long edge in pixels; None keeps the photo's size.
+    pub long_edge: Option<u32>,
+    pub format: Format,
+    /// 0 to 1, for JPEG and HEIC.
+    pub quality: f64,
+    pub strip_location: bool,
+    pub target: String,
+}
+
+/// `stem (suffix).ext`, then `stem (suffix 2).ext` …: the names "Save as
+/// Copy" tries in turn.
+fn copy_names<'a>(stem: &'a str, suffix: &'a str, ext: &'a str) -> impl Iterator<Item = String> + 'a {
+    (1..).map(move |n| if n == 1 { format!("{stem} ({suffix}).{ext}") } else { format!("{stem} ({suffix} {n}).{ext}") })
+}
+
+/// `stem.ext`, then `stem 2.ext` …, as the Finder numbers copies.
+fn export_names<'a>(stem: &'a str, ext: &'a str) -> impl Iterator<Item = String> + 'a {
+    (1..).map(move |n| if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} {n}.{ext}") })
+}
+
+/// Writes `bytes` under the first of `names` that is free in `dir`. Never
+/// replaces a file, also not one that appears meanwhile.
+fn write_new(dir: &Path, names: impl Iterator<Item = String>, bytes: &[u8]) -> io::Result<PathBuf> {
+    for name in names.take(10_000) {
+        let path = dir.join(&name);
+        let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        if let Err(e) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(&path);
+            return Err(e);
+        }
+        return Ok(path);
+    }
+    Err(io::Error::new(io::ErrorKind::AlreadyExists, "no free name"))
+}
+
+fn stem_and_extension(path: &Path) -> Option<(String, String)> {
+    let name = path.file_name()?.to_str()?;
+    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    Some((stem.to_owned(), ext.to_owned()))
+}
+
+/// The bytes of a new file of `path` as it shows in Lichtkasten.
+fn encoded(path: &Path, recipe: &Recipe, long_edge: Option<u32>, uti: &str, quality: f64, strip: bool) -> Result<Vec<u8>, ExportError> {
+    if !path.is_file() {
+        return Err(ExportError::NotFound);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let image = super::macos::rendered(path, recipe, long_edge).map_err(|_| ExportError::Unreadable)?;
+        super::macos::encode(path, &image, uti, quality, strip).map_err(|_| ExportError::Unreadable)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (recipe, long_edge, uti, quality, strip);
+        Err(ExportError::Unreadable)
+    }
+}
+
+/// The type a copy keeps: the original's if it can be written (not RAW),
+/// else JPEG. With the extension it gets.
+fn copy_type(path: &Path, ext: &str) -> (String, String) {
+    #[cfg(target_os = "macos")]
+    if let Some(uti) = super::macos::type_of(path).filter(|t| super::macos::can_write(t)) {
+        let raw = path.file_name().and_then(|n| n.to_str()).and_then(crate::folder::kind_of) == Some(crate::folder::Kind::Raw);
+        if !raw {
+            return (uti, ext.to_owned());
+        }
+    }
+    let _ = (path, ext);
+    ("public.jpeg".to_owned(), "jpg".to_owned())
+}
+
+/// Saves the photo with its edit as a new file next to it. `suffix` is the
+/// word in brackets ("bearbeitet", "edited"). Returns the new file's path.
+pub fn save_copy_at(path: &Path, suffix: &str) -> Result<PathBuf, ExportError> {
+    let (stem, ext) = stem_and_extension(path).ok_or(ExportError::NotFound)?;
+    let dir = path.parent().ok_or(ExportError::NotFound)?;
+    let recipe = recipe_of(path).unwrap_or_default();
+    let (uti, ext) = copy_type(path, &ext);
+    let quality = if uti == "public.jpeg" { 0.92 } else { 0.9 };
+    let bytes = encoded(path, &recipe, None, &uti, quality, false)?;
+    Ok(write_new(dir, copy_names(&stem, suffix, &ext), &bytes)?)
+}
+
+#[tauri::command]
+pub async fn save_copy(app: tauri::AppHandle, path: String, suffix: String) -> Result<String, ExportError> {
+    crate::blocking(move || {
+        let path = PathBuf::from(path);
+        let copy = save_copy_at(&path, suffix.trim())?;
+        reindex(&app, &copy);
+        Ok(copy.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+fn reindex(app: &tauri::AppHandle, file: &Path) {
+    use tauri::Manager;
+    if let (Some(index), Some(dir)) = (app.try_state::<std::sync::Arc<crate::index::Index>>(), file.parent()) {
+        index.read_first(dir.to_path_buf());
+    }
+}
+
+/// Exports one photo into the target folder. Returns the new file's path.
+pub fn export_one(path: &Path, options: &ExportOptions) -> Result<PathBuf, ExportError> {
+    let (stem, _) = stem_and_extension(path).ok_or(ExportError::NotFound)?;
+    let recipe = recipe_of(path).unwrap_or_default();
+    let format = options.format;
+    let bytes = encoded(path, &recipe, options.long_edge, format.uti(), options.quality, options.strip_location)?;
+    Ok(write_new(Path::new(&options.target), export_names(&stem, format.extension()), &bytes)?)
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Failed {
+    pub path: String,
+    pub error: ExportError,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase", tag = "event", content = "data")]
+pub enum ExportEvent {
+    Progress { done: usize, total: usize },
+    Finished { written: Vec<String>, failed: Vec<Failed>, cancelled: bool },
+}
+
+static EXPORT: AtomicU64 = AtomicU64::new(0);
+
+/// Exports the photos one after another, reporting progress; stops after
+/// the photo in work when `cancel_export` is called.
+#[tauri::command]
+pub async fn export_photos(app: tauri::AppHandle, paths: Vec<String>, options: ExportOptions, on_event: Channel<ExportEvent>) {
+    let mine = EXPORT.fetch_add(1, Ordering::SeqCst) + 1;
+    crate::blocking(move || {
+        let total = paths.len();
+        let mut written = Vec::new();
+        let mut failed = Vec::new();
+        let mut cancelled = false;
+        for (i, path) in paths.into_iter().enumerate() {
+            if EXPORT.load(Ordering::SeqCst) != mine {
+                cancelled = true;
+                break;
+            }
+            match export_one(Path::new(&path), &options) {
+                Ok(file) => written.push(file.to_string_lossy().into_owned()),
+                Err(error) => {
+                    let stop = error == ExportError::ReadOnly;
+                    failed.push(Failed { path, error });
+                    if stop {
+                        // The target folder refuses every photo alike.
+                        break;
+                    }
+                }
+            }
+            let _ = on_event.send(ExportEvent::Progress { done: i + 1, total });
+        }
+        if let Some(first) = written.first() {
+            reindex(&app, Path::new(first));
+        }
+        let _ = on_event.send(ExportEvent::Finished { written, failed, cancelled });
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_export() {
+    EXPORT.fetch_add(1, Ordering::SeqCst);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_names_like_the_finder() {
+        let copies: Vec<_> = copy_names("Strand", "bearbeitet", "jpg").take(2).collect();
+        assert_eq!(copies, ["Strand (bearbeitet).jpg", "Strand (bearbeitet 2).jpg"]);
+        let exports: Vec<_> = export_names("Strand", "heic").take(2).collect();
+        assert_eq!(exports, ["Strand.heic", "Strand 2.heic"]);
+    }
+
+    #[test]
+    fn never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.jpg"), b"mine").unwrap();
+        let path = write_new(dir.path(), export_names("a", "jpg"), b"new").unwrap();
+        assert_eq!(path, dir.path().join("a 2.jpg"));
+        assert_eq!(fs::read(dir.path().join("a.jpg")).unwrap(), b"mine");
+        assert_eq!(fs::read(path).unwrap(), b"new");
+    }
+
+    #[cfg(target_os = "macos")]
+    fn photo(dir: &Path) -> PathBuf {
+        let bmp = dir.join("src.bmp");
+        let (w, h) = (40u32, 20u32);
+        let pixels = w * 3 * h;
+        let mut out = Vec::new();
+        out.extend(b"BM");
+        out.extend((54 + pixels).to_le_bytes());
+        out.extend([0u8; 4]);
+        out.extend(54u32.to_le_bytes());
+        out.extend(40u32.to_le_bytes());
+        out.extend(w.to_le_bytes());
+        out.extend(h.to_le_bytes());
+        out.extend(1u16.to_le_bytes());
+        out.extend(24u16.to_le_bytes());
+        out.extend([0u8; 24]);
+        out.extend(std::iter::repeat_n(100u8, pixels as usize));
+        fs::write(&bmp, out).unwrap();
+        let jpg = dir.join("Strand.jpg");
+        let ok = std::process::Command::new("sips")
+            .args(["-s", "format", "jpeg"])
+            .arg(&bmp)
+            .arg("--out")
+            .arg(&jpg)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok);
+        fs::remove_file(bmp).unwrap();
+        jpg
+    }
+
+    #[cfg(target_os = "macos")]
+    fn size_of(path: &Path) -> (u32, u32) {
+        let out = std::process::Command::new("sips").args(["-g", "pixelWidth", "-g", "pixelHeight"]).arg(path).output().unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        let num = |key: &str| text.lines().find_map(|l| l.trim().strip_prefix(key)).unwrap().trim().parse().unwrap();
+        (num("pixelWidth:"), num("pixelHeight:"))
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn saves_an_edited_copy_next_to_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let jpg = photo(dir.path());
+        let before = fs::read(&jpg).unwrap();
+        let recipe = Recipe { rotate: 90, ..Recipe::default() }.clamped();
+        crate::sidecar::apply(dir.path(), "Strand.jpg", &crate::sidecar::Change::Edit { recipe: Some(recipe.to_json()) })
+            .unwrap();
+        let copy = save_copy_at(&jpg, "bearbeitet").unwrap();
+        assert_eq!(copy, dir.path().join("Strand (bearbeitet).jpg"));
+        assert_eq!(size_of(&copy), (20, 40), "the copy is turned");
+        let again = save_copy_at(&jpg, "bearbeitet").unwrap();
+        assert_eq!(again, dir.path().join("Strand (bearbeitet 2).jpg"));
+        assert_eq!(fs::read(&jpg).unwrap(), before, "the original stays as it was");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn exports_in_the_chosen_size_and_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let jpg = photo(dir.path());
+        let options = ExportOptions {
+            long_edge: Some(20),
+            format: Format::Png,
+            quality: 0.85,
+            strip_location: true,
+            target: target.path().to_string_lossy().into_owned(),
+        };
+        let file = export_one(&jpg, &options).unwrap();
+        assert_eq!(file, target.path().join("Strand.png"));
+        assert_eq!(size_of(&file), (20, 10));
+        assert_eq!(export_one(&jpg, &options).unwrap(), target.path().join("Strand 2.png"));
+        let gone = export_one(&dir.path().join("gone.jpg"), &options).unwrap_err();
+        assert_eq!(gone, ExportError::NotFound);
+    }
+}

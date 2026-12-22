@@ -389,6 +389,15 @@
     "redEyeAdded": "Auge korrigiert",
     "redEyeRemoved": "Korrektur entfernt",
     "redEyeRemove": "Korrektur entfernen",
-    "redEyeClear": "Alle {n} Korrekturen entfernen"
+    "redEyeClear": "Alle {n} Korrekturen entfernen",
+    "saveCopy": "Als Kopie speichern",
+    "copySuffix": "bearbeitet",
+    "copySaved": "Gespeichert als „{name}“ neben dem Original",
+    "copyError": {
+      "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben.",
+      "readOnly": "In diesem Ordner kann Lichtkasten keine neue Datei anlegen. Exportier das Foto in einen anderen Ordner.",
+      "unreadable": "Lichtkasten konnte das Foto nicht als neue Datei schreiben. Versuch es mit „Exportieren …“ als JPEG.",
+      "other": "Die Kopie konnte nicht gespeichert werden. Versuch es noch einmal."
+    }
   }
 }
