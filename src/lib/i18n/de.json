@@ -79,6 +79,24 @@
     "zoomToFit": "Einpassen",
     "actualSize": "Originalgröße"
   },
+  "info": {
+    "title": "Informationen",
+    "taken": "Aufgenommen",
+    "modified": "Geändert",
+    "camera": "Kamera",
+    "lens": "Objektiv",
+    "dimensions": "Maße",
+    "size": "Dateigröße",
+    "place": "Ort",
+    "details": "Details",
+    "detailsHint": "Aus den EXIF-Daten: Angaben, die die Kamera beim Fotografieren ins Bild schreibt.",
+    "aperture": "Blende",
+    "exposure": "Belichtungszeit",
+    "iso": "ISO",
+    "focalLength": "Brennweite",
+    "focalLength35": "wie {mm} bei Kleinbild",
+    "noDetails": "Dieses Foto enthält keine Aufnahmedaten."
+  },
   "trash": {
     "done": "„{name}“ liegt im Papierkorb.",
     "undo": "Widerrufen",

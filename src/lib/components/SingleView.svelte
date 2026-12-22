@@ -10,6 +10,7 @@
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
+  import PhotoInfo from "$lib/components/PhotoInfo.svelte";
   import {
     clampPan,
     displaySize,
@@ -31,11 +32,13 @@
     entries: Entry[];
     /** The photo shown: the grid's current photo. */
     name: string;
+    /** The details panel beside the photo (#8). */
+    showInfo: boolean;
     onshow: (name: string) => void;
     onclose: () => void;
   }
 
-  let { path, entries, name, onshow, onclose }: Props = $props();
+  let { path, entries, name, showInfo, onshow, onclose }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
   const WEB = /\.(jpe?g|png|gif|webp)$/i;
@@ -291,6 +294,7 @@
     </div>
   </div>
 
+  <div class="body">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class={["stage", { zoomed, dragging }]}
@@ -346,6 +350,10 @@
       </button>
     {/if}
   </div>
+  {#if showInfo && entry}
+    <PhotoInfo path={fullPath(entry.name)} {entry} />
+  {/if}
+  </div>
 </section>
 
 <style>
@@ -400,9 +408,16 @@
     min-width: 7em;
   }
 
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
   .stage {
     position: relative;
     flex: 1;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
     background: var(--surface-sunken);

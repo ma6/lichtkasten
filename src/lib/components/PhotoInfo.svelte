@@ -1,0 +1,223 @@
+<script lang="ts">
+  // The details of the photo in the single view (#8), in a column beside
+  // it. What a hobby photographer asks first (when, with what, where) is
+  // on top; aperture, exposure and the like fold out under "Details".
+  // Nothing missing is filled in with "unknown": it is left out.
+  import { invoke, isTauri } from "@tauri-apps/api/core";
+  import { i18n, t } from "$lib/i18n/index.svelte";
+  import {
+    formatAperture,
+    formatCoordinates,
+    formatDateTime,
+    formatExposure,
+    formatFileSize,
+    formatFocalLength,
+    formatMegapixels,
+    formatNumber,
+    NNBSP,
+  } from "$lib/format";
+  import type { Entry } from "$lib/folder/folder.svelte";
+
+  /** What photo_info sends (thumbs/backend.rs PhotoInfo). */
+  interface Info {
+    make: string | null;
+    model: string | null;
+    lens: string | null;
+    taken: string | null;
+    offset: string | null;
+    fNumber: number | null;
+    exposure: number | null;
+    iso: number | null;
+    focalLength: number | null;
+    focalLength35: number | null;
+    latitude: number | null;
+    longitude: number | null;
+    width: number | null;
+    height: number | null;
+  }
+
+  interface Props {
+    /** Full path of the photo. */
+    path: string;
+    entry: Entry;
+  }
+
+  let { path, entry }: Props = $props();
+
+  let info = $state<Info | null>(null);
+
+  $effect(() => {
+    const target = path;
+    info = null;
+    if (entry.kind === "video" || !isTauri()) return;
+    void invoke<Info | null>("photo_info", { path: target }).then((result) => {
+      if (target === path) info = result;
+    });
+  });
+
+  /** "Apple iPhone 14" reads twice as "Apple"; cameras often repeat the make. */
+  function camera(i: Info): string | null {
+    if (!i.model) return i.make;
+    if (!i.make || i.model.toLowerCase().startsWith(i.make.toLowerCase().split(" ")[0])) return i.model;
+    return `${i.make} ${i.model}`;
+  }
+
+  type Row = { label: string; value: string; note?: string };
+
+  const main = $derived.by((): Row[] => {
+    const locale = i18n.locale;
+    const rows: Row[] = [];
+    if (info?.taken) {
+      rows.push({
+        label: t("info.taken"),
+        value: formatDateTime(info.taken, locale),
+        note: info.offset ? `UTC${info.offset}` : undefined,
+      });
+    } else if (entry.modified !== null) {
+      rows.push({ label: t("info.modified"), value: formatDateTime(localIso(entry.modified), locale) });
+    }
+    const cam = info ? camera(info) : null;
+    if (cam) rows.push({ label: t("info.camera"), value: cam });
+    if (info?.lens) rows.push({ label: t("info.lens"), value: info.lens });
+    if (info?.width && info.height) {
+      rows.push({
+        label: t("info.dimensions"),
+        value: `${formatNumber(info.width, locale, 0)}${NNBSP}×${NNBSP}${formatNumber(info.height, locale, 0)}`,
+        note: formatMegapixels(info.width, info.height, locale),
+      });
+    }
+    rows.push({ label: t("info.size"), value: formatFileSize(entry.size, locale) });
+    if (info?.latitude != null && info.longitude != null) {
+      rows.push({ label: t("info.place"), value: formatCoordinates(info.latitude, info.longitude, locale) });
+    }
+    return rows;
+  });
+
+  const details = $derived.by((): Row[] => {
+    const locale = i18n.locale;
+    const rows: Row[] = [];
+    if (!info) return rows;
+    if (info.fNumber) rows.push({ label: t("info.aperture"), value: formatAperture(info.fNumber, locale) });
+    if (info.exposure) rows.push({ label: t("info.exposure"), value: formatExposure(info.exposure, locale) });
+    if (info.iso) rows.push({ label: t("info.iso"), value: formatNumber(info.iso, locale, 0) });
+    if (info.focalLength) {
+      rows.push({
+        label: t("info.focalLength"),
+        value: formatFocalLength(info.focalLength, locale),
+        note: info.focalLength35
+          ? t("info.focalLength35", { mm: formatFocalLength(info.focalLength35, locale) })
+          : undefined,
+      });
+    }
+    return rows;
+  });
+
+  /** A file's modification time as a wall-clock ISO string in this time zone. */
+  function localIso(ms: number): string {
+    const d = new Date(ms);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+</script>
+
+<aside class="info" aria-label={t("info.title")}>
+  <h2 class="name selectable" title={entry.name}>{entry.name}</h2>
+  <dl>
+    {#each main as row (row.label)}
+      <div class="row">
+        <dt>{row.label}</dt>
+        <dd class="selectable">
+          {row.value}
+          {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+
+  {#if details.length > 0}
+    <details>
+      <summary>{t("info.details")}</summary>
+      <p class="text-secondary hint">{t("info.detailsHint")}</p>
+      <dl>
+        {#each details as row (row.label)}
+          <div class="row">
+            <dt>{row.label}</dt>
+            <dd class="selectable">
+              {row.value}
+              {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    </details>
+  {:else if info && entry.kind !== "video" && !info.make && !info.taken}
+    <p class="text-secondary hint">{t("info.noDetails")}</p>
+  {/if}
+</aside>
+
+<style>
+  .info {
+    width: 260px;
+    flex: none;
+    overflow-y: auto;
+    padding: var(--space-4);
+    border-left: var(--border-width) solid var(--separator);
+    background: var(--surface);
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+
+  .name {
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  dl {
+    margin: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .row {
+    display: grid;
+    gap: 2px;
+  }
+
+  dt {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dd span {
+    margin-left: var(--space-1);
+  }
+
+  details {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  summary {
+    cursor: default;
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-2);
+  }
+
+  summary:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  .hint {
+    font-size: var(--font-size-sm);
+    margin-bottom: var(--space-2);
+  }
+</style>

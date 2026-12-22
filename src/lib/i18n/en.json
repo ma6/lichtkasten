@@ -79,6 +79,24 @@
     "zoomToFit": "Zoom to Fit",
     "actualSize": "Actual Size"
   },
+  "info": {
+    "title": "Info",
+    "taken": "Taken",
+    "modified": "Modified",
+    "camera": "Camera",
+    "lens": "Lens",
+    "dimensions": "Dimensions",
+    "size": "File size",
+    "place": "Location",
+    "details": "Details",
+    "detailsHint": "From the EXIF data: details the camera writes into the photo when you take it.",
+    "aperture": "Aperture",
+    "exposure": "Exposure time",
+    "iso": "ISO",
+    "focalLength": "Focal length",
+    "focalLength35": "like {mm} on 35 mm film",
+    "noDetails": "This photo holds no details about how it was taken."
+  },
   "trash": {
     "done": "“{name}” is in the Trash.",
     "undo": "Undo",

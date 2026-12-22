@@ -29,6 +29,20 @@ pub const UNDO_ID: &str = "undo";
 /// Our own Select All: all photos in the grid, text in a text field (#37).
 pub const SELECT_ALL_ID: &str = "select-all";
 
+/// Show or hide the photo's details in the single view (#8).
+pub const INFO_ID: &str = "info";
+
+/// What the main window reports for the menu: which items work now and
+/// how stateful ones read. Kept in AppState so a rebuilt menu keeps it.
+#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuState {
+    /// A photo is selected in a folder that may be changed.
+    pub trash_enabled: bool,
+    /// The details panel is shown.
+    pub info_shown: bool,
+}
+
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
 /// in, out, actual or fit; the frontend decides what it means where.
 pub const ZOOM_PREFIX: &str = "zoom:";
@@ -79,6 +93,8 @@ pub struct Labels {
     pub zoom_out: &'static str,
     pub actual_size: &'static str,
     pub zoom_to_fit: &'static str,
+    pub show_info: &'static str,
+    pub hide_info: &'static str,
     pub window: &'static str,
     pub minimize: &'static str,
     pub zoom: &'static str,
@@ -113,6 +129,8 @@ pub fn labels(lang: Lang) -> Labels {
             zoom_out: "Verkleinern",
             actual_size: "Originalgröße",
             zoom_to_fit: "Einpassen",
+            show_info: "Informationen einblenden",
+            hide_info: "Informationen ausblenden",
             window: "Fenster",
             minimize: "Im Dock ablegen",
             zoom: "Zoomen",
@@ -144,6 +162,8 @@ pub fn labels(lang: Lang) -> Labels {
             zoom_out: "Zoom Out",
             actual_size: "Actual Size",
             zoom_to_fit: "Zoom to Fit",
+            show_info: "Show Info",
+            hide_info: "Hide Info",
             window: "Window",
             minimize: "Minimize",
             zoom: "Zoom",
@@ -151,14 +171,19 @@ pub fn labels(lang: Lang) -> Labels {
     }
 }
 
+/// "Show Info" or "Hide Info", as the panel is now.
+pub fn info_label(l: &Labels, shown: bool) -> &'static str {
+    if shown { l.hide_info } else { l.show_info }
+}
+
 /// The menu in `lang`; `recent` are the labels of the recently opened
 /// folders, newest first (see recent.rs).
-/// `trash_enabled`: a photo is selected in a folder that may be changed.
+/// `state`: what the main window last reported (see MenuState).
 pub fn build<R: Runtime>(
     app: &AppHandle<R>,
     lang: Lang,
     recent: &[String],
-    trash_enabled: bool,
+    state: MenuState,
 ) -> tauri::Result<Menu<R>> {
     let l = labels(lang);
     let open_folder = MenuItem::with_id(app, OPEN_FOLDER_ID, l.open_folder, true, Some("CmdOrCtrl+O"))?;
@@ -175,7 +200,7 @@ pub fn build<R: Runtime>(
     // Not the predefined item, so the app decides what ⌘W closes.
     let close_window = MenuItem::with_id(app, CLOSE_WINDOW_ID, l.close_window, true, Some("CmdOrCtrl+W"))?;
     // ⌘⌫ as in the Finder.
-    let trash = MenuItem::with_id(app, TRASH_ID, l.trash, trash_enabled, Some("CmdOrCtrl+Backspace"))?;
+    let trash = MenuItem::with_id(app, TRASH_ID, l.trash, state.trash_enabled, Some("CmdOrCtrl+Backspace"))?;
     // Not the predefined item: that goes to the WebView's text editing
     // only. The frontend undoes text in a field and photo moves elsewhere.
     let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
@@ -207,6 +232,9 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}out"), l.zoom_out, true, Some("CmdOrCtrl+-"))?,
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}actual"), l.actual_size, true, Some("CmdOrCtrl+0"))?,
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}fit"), l.zoom_to_fit, true, Some("CmdOrCtrl+9"))?,
+            &PredefinedMenuItem::separator(app)?,
+            // ⌘I as in Apple Photos.
+            &MenuItem::with_id(app, INFO_ID, info_label(&l, state.info_shown), true, Some("CmdOrCtrl+I"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some(l.fullscreen))?,
         ],

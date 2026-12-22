@@ -184,9 +184,17 @@
 
   // "Move to Trash" in the menu only when there is something to move.
   $effect(() => {
-    const trashEnabled = folder.status === "done" && folder.writable && folder.selected !== null;
-    if (isTauri()) void invoke("set_photo_menu", { trashEnabled });
+    const state = {
+      trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
+      infoShown: settings.showInfo,
+    };
+    if (isTauri()) void invoke("set_photo_menu", { state });
   });
+
+  /** ⌘I: details beside the photo; remembered for the next single view. */
+  function toggleInfo() {
+    void setSetting("showInfo", !settings.showInfo);
+  }
 
   function summary(): string {
     const parts: string[] = [];
@@ -265,6 +273,7 @@
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
       listen<string>("menu://zoom", (event) => onZoom(event.payload)),
+      listen("menu://info", toggleInfo),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -362,6 +371,7 @@
         path={folder.path}
         entries={folder.entries}
         name={folder.selected}
+        showInfo={settings.showInfo}
         onshow={(name) => setSelection(only(name))}
         onclose={closeView}
       />

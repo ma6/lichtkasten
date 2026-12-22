@@ -23,6 +23,8 @@ export interface Settings {
   checkForUpdates: boolean;
   /** Edge of a grid cell in CSS pixels; set by the slider above the grid. */
   thumbSize: number;
+  /** The details panel beside the photo in the single view (#8). */
+  showInfo: boolean;
 }
 
 const oneOf =
@@ -38,6 +40,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   checkForUpdates: isBoolean,
   thumbSize: (value: unknown): value is number =>
     typeof value === "number" && Number.isInteger(value) && value >= CELL_MIN && value <= CELL_MAX,
+  showInfo: isBoolean,
 };
 
 /** Former settings, deleted from the store at launch. */
@@ -64,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiLanguage: "system",
   checkForUpdates: true,
   thumbSize: CELL_DEFAULT,
+  showInfo: false,
 };
 
 export const settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));

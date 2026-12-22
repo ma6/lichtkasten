@@ -30,3 +30,62 @@ export function formatFileSize(bytes: number, locale: Locale): string {
   }
   return `${formatNumber(value, locale, unit === 0 ? 0 : 1)}${NNBSP}${SIZE_UNITS[unit]}`;
 }
+
+/**
+ * When a photo was taken, as the camera's clock said (`2023-08-12T14:32:10`,
+ * from EXIF). Shown as that wall-clock time, never moved to another zone:
+ * a photo taken at noon in Tokyo stays at noon.
+ */
+export function formatDateTime(iso: string, locale: Locale): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  if (!match) return iso;
+  const [, y, mo, d, h, mi] = match.map(Number);
+  // UTC in and UTC out: no time zone can shift the clock.
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  return new Intl.DateTimeFormat(intlTag[locale], {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** The aperture as photographers write it: f/2.8, f/2,8 in German. */
+export function formatAperture(fNumber: number, locale: Locale): string {
+  return `f/${formatNumber(fNumber, locale, 1)}`;
+}
+
+/** Exposure time as cameras show it: 1/250 s for fractions of a second, else 0.6 s or 2 s. */
+export function formatExposure(seconds: number, locale: Locale): string {
+  if (seconds < 1) {
+    const inverse = 1 / seconds;
+    const denominator = Math.round(inverse);
+    if (denominator > 1 && Math.abs(inverse - denominator) / denominator < 0.05)
+      return `1/${denominator}${NNBSP}s`; // 1/8000, never 1/8.000
+  }
+  return `${formatNumber(seconds, locale, 1)}${NNBSP}s`;
+}
+
+export function formatFocalLength(mm: number, locale: Locale): string {
+  return `${formatNumber(mm, locale, 1)}${NNBSP}mm`;
+}
+
+/** 12 MP for 4032 × 3024. */
+export function formatMegapixels(width: number, height: number, locale: Locale): string {
+  const mp = (width * height) / 1_000_000;
+  return `${formatNumber(mp, locale, mp < 10 ? 1 : 0)}${NNBSP}MP`;
+}
+
+const COMPASS: Record<Locale, { n: string; s: string; e: string; w: string }> = {
+  de: { n: "N", s: "S", e: "O", w: "W" },
+  en: { n: "N", s: "S", e: "E", w: "W" },
+};
+
+/** 52.5200° N, 13.4050° E: four decimals are about ten metres. */
+export function formatCoordinates(latitude: number, longitude: number, locale: Locale): string {
+  const c = COMPASS[locale];
+  const part = (value: number, positive: string, negative: string) =>
+    `${new Intl.NumberFormat(intlTag[locale], { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(
+      Math.abs(value),
+    )}°${NNBSP}${value < 0 ? negative : positive}`;
+  return `${part(latitude, c.n, c.s)}, ${part(longitude, c.e, c.w)}`;
+}

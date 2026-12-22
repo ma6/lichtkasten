@@ -19,7 +19,9 @@ describe("i18n", () => {
       for (const key of keysOf(dictionaries[locale])) {
         const text = t(key, undefined, locale);
         expect(text, `${locale}:${key}`).not.toMatch(/!/);
-        expect(text, `${locale}:${key}`).not.toMatch(/\b[A-ZÄÖÜ]{4,}\b/);
+        // Names of formats are no shouting: EXIF, HEIC, JPEG.
+        const words = text.replace(/\b(EXIF|HEIC|HEIF|JPEG|TIFF)\b/g, "");
+        expect(words, `${locale}:${key}`).not.toMatch(/\b[A-ZÄÖÜ]{4,}\b/);
       }
     }
   });

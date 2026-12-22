@@ -21,9 +21,9 @@ struct AppState {
     /// Paths that macOS handed over while the app was still starting
     /// (Opened can come before setup has run); `None` once setup is done.
     early_open: Mutex<Option<Vec<PathBuf>>>,
-    /// Whether "Move to Trash" is available (a photo selected, folder
-    /// writable), so a rebuilt menu keeps it.
-    trash_enabled: Mutex<bool>,
+    /// What the main window last reported for the menu (Move to Trash,
+    /// Show/Hide Info), so a rebuilt menu keeps it.
+    menu_state: Mutex<menu::MenuState>,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -117,24 +117,27 @@ fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
 fn set_menu(app: &AppHandle) -> tauri::Result<()> {
     let lang = *app.state::<AppState>().menu_lang.lock().expect("menu language lock");
     let recent = recent::labels(&recent::load(app));
-    let trash_enabled = *app.state::<AppState>().trash_enabled.lock().expect("trash lock");
-    app.set_menu(menu::build(app, lang, &recent, trash_enabled)?)?;
+    let state = *app.state::<AppState>().menu_state.lock().expect("menu state lock");
+    app.set_menu(menu::build(app, lang, &recent, state)?)?;
     Ok(())
 }
 
-/// The main window says whether a photo can be moved to the Trash now.
-/// Changes only that item: rebuilding the menu on every arrow key would
-/// be wasteful.
+/// The main window reports what the menu should offer now (Move to Trash,
+/// Show/Hide Info). Changes only those items: rebuilding the menu on every
+/// arrow key would be wasteful.
 #[tauri::command]
-fn set_photo_menu(app: AppHandle, trash_enabled: bool) {
-    *app.state::<AppState>().trash_enabled.lock().expect("trash lock") = trash_enabled;
+fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
+    *app.state::<AppState>().menu_state.lock().expect("menu state lock") = state;
+    let lang = *app.state::<AppState>().menu_lang.lock().expect("menu language lock");
+    let labels = menu::labels(lang);
     let Some(menu) = app.menu() else { return };
     let Ok(items) = menu.items() else { return };
-    for item in items {
-        if let Some(item) = item.as_submenu().and_then(|s| s.get(menu::TRASH_ID))
-            && let Some(item) = item.as_menuitem()
-        {
-            let _ = item.set_enabled(trash_enabled);
+    for submenu in items.iter().filter_map(|i| i.as_submenu()) {
+        if let Some(item) = submenu.get(menu::TRASH_ID).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_enabled(state.trash_enabled);
+        }
+        if let Some(item) = submenu.get(menu::INFO_ID).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_text(menu::info_label(&labels, state.info_shown));
         }
     }
 }
@@ -325,7 +328,7 @@ pub fn run() {
             menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
             pending_open: Mutex::new(None),
             early_open: Mutex::new(Some(Vec::new())),
-            trash_enabled: Mutex::new(false),
+            menu_state: Mutex::new(menu::MenuState::default()),
         })
         .manage(trash::TrashState::default())
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
@@ -371,6 +374,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "recent://changed", ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
+            } else if id == menu::INFO_ID {
+                let _ = app.emit_to("main", "menu://info", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::SELECT_ALL_ID {
