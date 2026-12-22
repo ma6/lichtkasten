@@ -41,6 +41,8 @@ and models listed below, each under its own licence.
 <!-- Fixed entries go here: sidecar programs, vendored libraries, models
      the app downloads. Each with source, version and full licence text. -->
 
+${read("scripts/notices/sface.md")}
+
 ${read(rustPath)}
 
 ## npm packages

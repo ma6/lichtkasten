@@ -29,6 +29,12 @@ scripts/check-licenses.sh
 npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
 ```
 
+Vor jedem `npm run tauri …` lädt `scripts/fetch-models.sh` (über
+`pretauri` in package.json) das Gesichtsmodell SFace (39 MB, Apache-2.0,
+#50) nach `src-tauri/resources/models/sface.onnx`, falls es fehlt, und
+prüft seine SHA-256. Die Datei ist nicht in git; das Bundle enthält sie
+unter `Resources/models/`. Ohne Netz und ohne Datei bricht der Build ab.
+
 Ohne `--config` will der Build das Update-Archiv signieren und bricht ohne
 Schlüssel ab (siehe „Updates“). `scripts/release.sh` baut mit Schlüssel.
 
