@@ -106,9 +106,10 @@ mod tests {
         path
     }
 
-    /// A photo-like test image: the app icon, which has edges and colour.
+    /// A test image with edges and colour (the template's old app icon),
+    /// kept apart so a new app icon does not change the measurements.
     fn icon() -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("icons/icon.png")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cleanup/testbild.png")
     }
 
     #[test]
