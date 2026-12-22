@@ -461,7 +461,10 @@ export type RateResult =
   | { ok: false; error: "readOnly" | "nothing" };
 
 /** One step ⌘Z can take back, newest last. */
-type Step = { kind: "trash" } | { kind: "stars"; folder: string; previous: [string, number][] };
+type Step =
+  | { kind: "trash" }
+  | { kind: "stars"; folder: string; previous: [string, number][] }
+  | { kind: "tags"; folder: string; previous: [string, string[]][] };
 
 const history: Step[] = [];
 /** As many steps as Rust keeps for the Trash (trash.rs). */
@@ -553,6 +556,7 @@ export async function discardPending(): Promise<void> {
 export type UndoResult =
   | { kind: "trash"; result: TrashResult }
   | { kind: "stars"; names: string[] }
+  | { kind: "tags"; names: string[] }
   | { kind: "nothing" };
 
 /** ⌘Z: takes back the newest move to the Trash or change of stars. */
@@ -564,6 +568,21 @@ export async function undoLast(): Promise<UndoResult> {
     return result.ok ? { kind: "trash", result } : { kind: "nothing" };
   }
   if (step.kind === "trash") return { kind: "trash", result: await undoTrash() };
+  if (step.kind === "tags") {
+    const names = step.previous.map(([n]) => n);
+    if (folder.path === step.folder) setTagsLocally(step.previous);
+    if (isTauri()) {
+      const groups = new Map<string, string[]>();
+      for (const [name, tags] of step.previous) {
+        const key = JSON.stringify(tags);
+        groups.set(key, [...(groups.get(key) ?? []), name]);
+      }
+      for (const [key, group] of groups) {
+        await invoke("update_sidecars", { folder: step.folder, names: group, change: { kind: "setTags", tags: JSON.parse(key) } });
+      }
+    }
+    return { kind: "tags", names };
+  }
   const names = step.previous.map(([n]) => n);
   if (folder.path === step.folder) {
     for (const [stars, group] of byStars(step.previous)) setStarsLocally(group, stars);
@@ -575,4 +594,68 @@ export async function undoLast(): Promise<UndoResult> {
     }
   }
   return { kind: "stars", names };
+}
+
+// --- Tags (#16) -------------------------------------------------------
+
+/** Tags differ only in case: "Meer" and "meer" are one tag (as in sidecar.rs). */
+export function sameTag(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** A photo's tags after adding or removing one, as Rust will write them. */
+export function withTag(tags: readonly string[], change: TagChange): string[] {
+  const tag = change.tag.trim();
+  if (change.kind === "removeTag") return tags.filter((t) => !sameTag(t, tag));
+  if (tag === "" || tags.some((t) => sameTag(t, tag))) return [...tags];
+  return [...tags, tag];
+}
+
+/** The tags all `entries` have (in the first one's order), and whether some have more. */
+export function commonTags(entries: readonly Pick<Entry, "tags">[]): { common: string[]; partial: boolean } {
+  if (entries.length === 0) return { common: [], partial: false };
+  const [first, ...rest] = entries;
+  const common = first.tags.filter((tag) => rest.every((e) => e.tags.some((t) => sameTag(t, tag))));
+  const partial = entries.some((e) => e.tags.length > common.length);
+  return { common, partial };
+}
+
+export type TagChange = { kind: "addTag"; tag: string } | { kind: "removeTag"; tag: string };
+
+export type TagResult = { ok: true; names: string[]; failed: string[] } | { ok: false; error: "readOnly" | "nothing" };
+
+function setTagsLocally(tags: readonly [string, string[]][]) {
+  const byName = new Map(tags);
+  folder.entries = folder.entries.map((e) => {
+    const next = byName.get(e.name);
+    return next && JSON.stringify(next) !== JSON.stringify(e.tags) ? { ...e, tags: next } : e;
+  });
+}
+
+/** Shows what the sidecars of `names` say now, after a write failed. */
+async function reloadFields(path: string, names: string[]) {
+  const fields = await invoke<{ name: string; rating: number; tags: string[] }[]>("sidecar_fields", { folder: path, names });
+  if (folder.path !== path) return;
+  setTagsLocally(fields.map((f) => [f.name, f.tags]));
+}
+
+/** Adds a tag to `names` or removes it, shown at once; ⌘Z takes it back. */
+export async function changeTags(change: TagChange, names: string[]): Promise<TagResult> {
+  const path = folder.path;
+  const targets = names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video"));
+  if (folder.status !== "done" || targets.length === 0 || change.tag.trim() === "") return { ok: false, error: "nothing" };
+  if (!folder.writable) return { ok: false, error: "readOnly" };
+  const previous: [string, string[]][] = targets.map((n) => [n, folder.entries.find((e) => e.name === n)?.tags ?? []]);
+  setTagsLocally(previous.map(([n, tags]) => [n, withTag(tags, change)]));
+  if (!isTauri()) return { ok: true, names: targets, failed: [] };
+  const results = await invoke<{ name: string; error: SidecarError | null }[]>("update_sidecars", {
+    folder: path,
+    names: targets,
+    change,
+  });
+  const failed = results.filter((r) => r.error !== null && r.error !== "notFound");
+  if (failed.some((f) => f.error === "readOnly") && folder.path === path) folder.writable = false;
+  if (failed.length > 0) await reloadFields(path, failed.map((f) => f.name));
+  remember({ kind: "tags", folder: path, previous });
+  return { ok: true, names: targets, failed: failed.map((f) => f.name) };
 }

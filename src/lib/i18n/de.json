@@ -84,7 +84,8 @@
     "back": "Zurück zur Übersicht",
     "expand": "Unterordner aufklappen",
     "collapse": "Unterordner zuklappen",
-    "gone": "„{name}“ ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht."
+    "gone": "„{name}“ ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
+    "tags": "Tags …"
   },
   "tree": {
     "label": "Ordnerbaum",
@@ -252,5 +253,18 @@
     "none": "Keine Fotos zu „{query}“",
     "clear": "Suche löschen",
     "shown": "{n} von {total}"
+  },
+  "tags": {
+    "title": "Tags",
+    "add": "Tag hinzufügen",
+    "remove": "Tag „{tag}“ entfernen",
+    "partial": "Manche der Fotos haben weitere Tags.",
+    "none": "Keine Tags",
+    "readOnly": "In diesem Ordner lassen sich keine Tags setzen, er ist schreibgeschützt.",
+    "failed": "Tags für {n} Fotos ließen sich nicht speichern.",
+    "failed_one": "Die Tags ließen sich nicht speichern.",
+    "undone": "Tags zurückgenommen",
+    "added": "Tag „{tag}“ hinzugefügt",
+    "removed": "Tag „{tag}“ entfernt"
   }
 }

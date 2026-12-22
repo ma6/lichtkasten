@@ -312,6 +312,17 @@ macOS sie sonst selbst umschaltet; der Klick geht als `menu://sort` mit
 `name`, `taken`, `size`, `asc` oder `desc` ans Fenster. ⌘F schickt
 `menu://find`.
 
+**Tags (#16):** `TagField.svelte` in `PhotoInfo` bekommt ein `Tagging`
+(gemeinsame Tags, `partial`, Schreibrecht, Rückrufe) von `+page.svelte`:
+in der Einzelansicht für das gezeigte Foto, im Raster für die Auswahl.
+`changeTags` in `folder.svelte.ts` zeigt die Änderung sofort (`withTag`,
+wie `sidecar.rs`), schreibt über `update_sidecars` (`addTag`, `removeTag`)
+und legt einen Schritt `tags` in die Rückgängig-Liste; ⌘Z schreibt die
+alten Listen mit `setTags` zurück. Schlägt das Schreiben fehl, liest
+`sidecar_fields` den Stand neu. Vorschläge kommen beim Fokus aus
+`known_tags` (Index) über ein `<datalist>`. Die Tastatur der Einzelansicht
+lässt Eingaben in Textfeldern durch (`isTextField`).
+
 **Unterordner (#14):** `scan_folder` mit `deep` läuft über `scan_with` durch
 alle Unterordner (`is_listed_folder`: keine Links, keine versteckten Ordner,
 keine Pakete) und nennt deren Fotos mit dem Pfad darunter

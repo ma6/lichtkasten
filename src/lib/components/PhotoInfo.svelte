@@ -18,6 +18,16 @@
     NNBSP,
   } from "$lib/format";
   import type { Entry } from "$lib/folder/folder.svelte";
+  import TagField from "$lib/components/TagField.svelte";
+
+  /** Tags of the photo or the selected photos (#16), and what to do with them. */
+  export interface Tagging {
+    tags: string[];
+    partial: boolean;
+    writable: boolean;
+    onadd: (tag: string) => void;
+    onremove: (tag: string) => void;
+  }
 
   /** What photo_info sends (thumbs/backend.rs PhotoInfo). */
   interface Info {
@@ -46,9 +56,11 @@
     entry: Entry | null;
     /** Above the details, e.g. "3 of 40 selected" in the grid. */
     note?: string;
+    /** The tags field (#16); none for videos. */
+    tagging?: Tagging | null;
   }
 
-  let { path, entry, note }: Props = $props();
+  let { path, entry, note, tagging = null }: Props = $props();
 
   /** Holding an arrow key in the grid: ask Rust only once it rests. */
   const ASK_DELAY_MS = 120;
@@ -167,6 +179,10 @@
         </div>
       {/each}
     </dl>
+
+    {#if tagging}
+      <TagField {...tagging} />
+    {/if}
 
     {#if details.length > 0}
       <details>

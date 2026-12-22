@@ -26,6 +26,8 @@
     retryPending,
     discardPending,
     onIndexUpdated,
+    changeTags,
+    commonTags,
     setDeep,
     setQuery,
     setSort,
@@ -40,7 +42,7 @@
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
-  import PhotoInfo from "$lib/components/PhotoInfo.svelte";
+  import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
@@ -208,6 +210,7 @@
     const done = await undoLast();
     if (done.kind === "trash") afterTrash(done.result, "restored");
     else if (done.kind === "stars") showNotice(t("stars.undone"));
+    else if (done.kind === "tags") showNotice(t("tags.undone"));
     else showNotice(t("trash.error.nothingToUndo"));
   }
 
@@ -335,6 +338,48 @@
     void refreshTree(dirs);
   }
 
+  // --- Tags (#16) -------------------------------------------------------
+
+  /** The photos the tags field works on: the one in the single view, else the selection. */
+  function tagTargets(): string[] {
+    if (viewing) return folder.selected ? [folder.selected] : [];
+    const names = chosenInOrder(selection(), visible().map((e) => e.name));
+    return names.length > 0 ? names : folder.selected ? [folder.selected] : [];
+  }
+
+  const tagging = $derived.by((): Tagging | null => {
+    const names = new Set(tagTargets());
+    const entries = folder.entries.filter((e) => names.has(e.name) && e.kind !== "video");
+    if (entries.length === 0) return null;
+    const { common, partial } = commonTags(entries);
+    return {
+      tags: common,
+      partial,
+      writable: folder.writable,
+      onadd: (tag) => void tagAndTell({ kind: "addTag", tag }),
+      onremove: (tag) => void tagAndTell({ kind: "removeTag", tag }),
+    };
+  });
+
+  async function tagAndTell(change: { kind: "addTag" | "removeTag"; tag: string }) {
+    const result = await changeTags(change, tagTargets());
+    if (!result.ok) {
+      if (result.error === "readOnly") showNotice(t("tags.readOnly"));
+      return;
+    }
+    if (result.failed.length > 0) {
+      showNotice(t("tags.failed", { count: result.failed.length, n: formatNumber(result.failed.length, i18n.locale) }));
+      return;
+    }
+    announce(t(change.kind === "addTag" ? "tags.added" : "tags.removed", { tag: change.tag.trim() }));
+  }
+
+  /** "Tags…" in a context menu: the details panel, with the focus in the tags field. */
+  function focusTags() {
+    if (!settings.showInfo) void setSetting("showInfo", true);
+    setTimeout(() => document.querySelector<HTMLInputElement>(".tag-input")?.focus(), 50);
+  }
+
   /** ⌘I: details beside the photo; remembered for the next single view. */
   function toggleInfo() {
     void setSetting("showInfo", !settings.showInfo);
@@ -381,8 +426,10 @@
   function photoEntries(names: string[]): MenuEntry[] {
     const paths = names.map(pathOf);
     const one = names.length === 1;
+    const photos = names.some((n) => folder.entries.some((e) => e.name === n && e.kind !== "video"));
     return [
       starsMenu(names),
+      { text: t("menu.tags"), enabled: photos && folder.writable, action: focusTags },
       SEPARATOR,
       { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
       { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
@@ -686,6 +733,7 @@
         onshow={(name) => setSelection(only(name))}
         onclose={closeView}
         onmenu={onViewMenu}
+        {tagging}
       />
     {:else}
       <header class="folder-head">
@@ -783,6 +831,7 @@
             <PhotoInfo
               path={folder.selected ? pathOf(folder.selected) : ""}
               entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
+              {tagging}
               note={folder.chosen.size > 1 ? chosenText() : undefined}
             />
           {/if}

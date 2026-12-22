@@ -84,7 +84,8 @@
     "back": "Back to Overview",
     "expand": "Expand Subfolders",
     "collapse": "Collapse Subfolders",
-    "gone": "“{name}” is no longer there. It may have been moved or deleted in the Finder."
+    "gone": "“{name}” is no longer there. It may have been moved or deleted in the Finder.",
+    "tags": "Tags…"
   },
   "tree": {
     "label": "Folder tree",
@@ -252,5 +253,18 @@
     "none": "No photos match “{query}”",
     "clear": "Clear Search",
     "shown": "{n} of {total}"
+  },
+  "tags": {
+    "title": "Tags",
+    "add": "Add a tag",
+    "remove": "Remove tag “{tag}”",
+    "partial": "Some of the photos have further tags.",
+    "none": "No tags",
+    "readOnly": "This folder is read-only, so tags can’t be set here.",
+    "failed": "Tags for {n} photos couldn’t be saved.",
+    "failed_one": "The tags couldn’t be saved.",
+    "undone": "Tags taken back",
+    "added": "Tag “{tag}” added",
+    "removed": "Tag “{tag}” removed"
   }
 }

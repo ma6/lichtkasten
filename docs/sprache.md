@@ -134,7 +134,7 @@ auftauchen.
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“; Tasten 0–5, „3 Sterne“, „1 Stern“, „keine Sterne“ |
 | nicht gespeichert | not saved | Sterne, die sich nicht schreiben ließen; Hinweis mit „Erneut versuchen“ (Try Again) und „Verwerfen“ (Discard) |
-| Tag | tag | Stichwort an einem Bild |
+| Tag | tag | Stichwort an einem Bild; Feld „Tags“ in der Infoleiste, „Tag hinzufügen“, Kontextmenü „Tags …“; Groß- und Kleinschreibung zählen nicht |
 | Reihenfolge, Sortieren nach | Order (Auswahl), Sort By (Menü) | Name, Aufnahmedatum oder Größe, auf- oder absteigend; im Aufklappmenü als „Aufnahmedatum (neueste zuerst)“ usw. |
 | Aufnahmedatum | date taken | wann das Foto aufgenommen wurde, laut Kamera; fehlt es, zählt die letzte Änderung der Datei |
 | Suchen, Suche löschen | Find (Menü), Search (Feld), Clear Search | Menü „Bearbeiten“, ⌘F; sucht im Namen, in Tags und im Datum (2019, 2019-07, 2019-07-14) |

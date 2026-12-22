@@ -10,9 +10,9 @@
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
-  import PhotoInfo from "$lib/components/PhotoInfo.svelte";
+  import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import StarRating from "$lib/components/StarRating.svelte";
-  import { anchorOf, isMenuKey, type ViewMenu } from "$lib/contextmenu";
+  import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
     displaySize,
@@ -44,9 +44,11 @@
     onrate: (stars: number) => void;
     /** Right-click or ⇧F10 on the photo (#38); the page builds the menu. */
     onmenu: (menu: ViewMenu) => void;
+    /** The tags field in the details panel (#16). */
+    tagging?: Tagging | null;
   }
 
-  let { path, entries, name, showInfo, writable, onshow, onclose, onrate, onmenu }: Props = $props();
+  let { path, entries, name, showInfo, writable, onshow, onclose, onrate, onmenu, tagging = null }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
   const WEB = /\.(jpe?g|png|gif|webp)$/i;
@@ -177,6 +179,8 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    // Typing in the panel (tags, #16) is text, not keys for the view.
+    if (isTextField(event.target)) return;
     if (isMenuKey(event)) {
       openMenu(event);
       return;
@@ -377,7 +381,7 @@
     {/if}
   </div>
   {#if showInfo && entry}
-    <PhotoInfo path={fullPath(entry.name)} {entry} />
+    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} />
   {/if}
   </div>
 </section>

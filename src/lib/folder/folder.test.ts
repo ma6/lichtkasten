@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, byStars, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, byStars, commonTags, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -68,5 +68,24 @@ describe("folder", () => {
     expect(next?.[0]).toBe(list[0]);
     expect(next?.[1].taken).toBe("2019-07-14T10:00:00");
     expect(applyTaken(next ?? [], { folder: "/x", entries: [{ name: "b.jpg", taken: "2019-07-14T10:00:00" }] })).toBeNull();
+  });
+
+  it("adds and removes tags as the sidecar does: once, without case", () => {
+    expect(withTag(["Meer"], { kind: "addTag", tag: " meer " })).toEqual(["Meer"]);
+    expect(withTag(["Meer"], { kind: "addTag", tag: "Strand" })).toEqual(["Meer", "Strand"]);
+    expect(withTag(["Meer", "Strand"], { kind: "removeTag", tag: "MEER" })).toEqual(["Strand"]);
+  });
+
+  it("shows the tags all selected photos share", () => {
+    const tagged = (tags: string[]) => ({ tags });
+    expect(commonTags([tagged(["Meer", "Urlaub"]), tagged(["urlaub"])])).toEqual({ common: ["Urlaub"], partial: true });
+    expect(commonTags([tagged(["A"]), tagged(["a"])])).toEqual({ common: ["A"], partial: false });
+    expect(commonTags([])).toEqual({ common: [], partial: false });
+  });
+
+  it("names subfolders relative to the open folder", () => {
+    expect(subfolderPrefix("/Fotos", "/Fotos")).toBe("");
+    expect(subfolderPrefix("/Fotos", "/Fotos/2023/Urlaub")).toBe("2023/Urlaub/");
+    expect(subfolderPrefix("/Fotos", "/Fotos2")).toBeNull();
   });
 });

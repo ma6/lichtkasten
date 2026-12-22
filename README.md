@@ -226,10 +226,21 @@ it cannot save stars or tags there. If saving fails for another reason (the
 card was pulled out), the photo keeps a warning sign and the notice offers
 **Try Again** and **Discard**.
 
+### Add tags
+
+Tags are keywords such as “Beach” or “Grandma” that you can search for
+later. They are in the info panel (⌘I) below the details: type a tag and
+press Return (or a comma), and click the small ✕ on a tag to remove it.
+While you type, Lichtkasten suggests tags you already use in the folders it
+knows. With several photos selected, the panel shows the tags they all
+share, and what you add or remove applies to all of them. **Tags…** in the
+right-click menu jumps to the field, and ⌘Z takes back the last change. Tags
+differ only in case count as one (“beach” and “Beach”).
+
 ### Right-click
 
 Right-click (or Control-click, or press ⇧F10) for what you can do right
-there. On photos: open, show the info, give stars, show in Finder, open
+there. On photos: open, show the info, give stars, add tags, show in Finder, open
 with the app your Mac uses for that type (usually Preview), copy the path,
 move to the Trash. A right-click on a photo outside the selection selects
 that photo first, as in the Finder. Beside the photos: select all, larger
@@ -240,8 +251,8 @@ in a read-only folder, is greyed out.
 
 ### Sidecar files
 
-Lichtkasten never writes into your photos. Stars go into a small sidecar
-file next to the photo, named after it with `.xmp` added:
+Lichtkasten never writes into your photos. Stars and tags go into a small
+sidecar file next to the photo, named after it with `.xmp` added:
 
 ```
 Urlaub/
@@ -250,12 +261,13 @@ Urlaub/
 ```
 
 The file is XMP, the format Lightroom, darktable, digiKam and many other
-programs use, so they see the same stars (`xmp:Rating`), and stars they set
-show up in Lichtkasten. When Lichtkasten changes a sidecar, it changes only
-the stars and leaves everything else in it untouched. If another program
+programs use, so they see the same stars (`xmp:Rating`) and tags
+(`dc:subject`, called keywords there), and what they set shows up in
+Lichtkasten. When Lichtkasten changes a sidecar, it changes only what you
+changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
 the stars, it copies its content into `IMG_0042.jpg.xmp` and leaves the
-other file alone. A photo without stars gets no sidecar. Sidecars travel
+other file alone. A photo without stars or tags gets no sidecar. Sidecars travel
 with their photo when you move it to the Trash, and you can copy or move
 them together with the photos in the Finder.
 
