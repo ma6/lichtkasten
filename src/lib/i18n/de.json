@@ -376,6 +376,10 @@
     "contrast": "Kontrast",
     "saturation": "Sättigung",
     "warmth": "Wärme",
-    "sliderHint": "Doppelklick setzt zurück"
+    "sliderHint": "Doppelklick setzt zurück",
+    "effects": "Effekte",
+    "mono": "Schwarzweiß",
+    "sepia": "Sepia",
+    "sharpen": "Schärfen"
   }
 }

@@ -269,6 +269,8 @@ saves, **Cancel** leaves everything as it was.
   **Highlights** (the bright parts), **Shadows** (the dark parts),
   **Contrast**, **Saturation** (how strong the colours are) and **Warmth**
   (yellower or bluer) fine-tune it; double-click a slider to reset it.
+- **Effects:** **Black and white**, a **Sepia** tone as strong as you like,
+  and **Sharpen** for crisper details.
 - **Revert to Original** takes every change back.
 
 In the edit view ⌘Z and ⇧⌘Z undo and redo each step. Afterwards ⌘Z takes

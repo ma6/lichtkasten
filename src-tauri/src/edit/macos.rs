@@ -414,6 +414,10 @@ mod tests {
         let (_, _, k) = look(&render(&png, &cooler, None, Use::Rendition).unwrap(), &[(0.75, 0.5)]);
         let warmth = |c: [u8; 3]| i32::from(c[0]) - i32::from(c[2]);
         assert!(warmth(w[0]) > warmth(k[0]), "warmer has more red: {:?} {:?}", w[0], k[0]);
+
+        let sepia = Recipe { sepia: 1.0, sharpen: 1.0, ..Recipe::default() };
+        let (_, _, c) = look(&render(&png, &sepia, None, Use::Rendition).unwrap(), &[(0.75, 0.5)]);
+        assert!(c[0][0] > c[0][2], "sepia turns blue brown: {:?}", c[0]);
     }
 
     #[test]

@@ -261,7 +261,7 @@
 
 {#snippet slider(key: SliderKey, label: string, min = -1)}
   <label class="slider">
-    <span class="label">{label}<output>{signed(recipe[key])}</output></span>
+    <span class="label">{label}<output>{min === 0 ? formatNumber(Math.round(recipe[key] * 100), i18n.locale) : signed(recipe[key])}</output></span>
     <input
       type="range"
       {min}
@@ -403,6 +403,16 @@
         {@render slider("contrast", t("edit.contrast"))}
         {@render slider("saturation", t("edit.saturation"))}
         {@render slider("warmth", t("edit.warmth"))}
+      </section>
+
+      <section class="group">
+        <h3>{t("edit.effects")}</h3>
+        <label class="check">
+          <input type="checkbox" checked={recipe.mono} onchange={(e) => commit({ ...recipe, mono: e.currentTarget.checked })} />
+          {t("edit.mono")}
+        </label>
+        {@render slider("sepia", t("edit.sepia"), 0)}
+        {@render slider("sharpen", t("edit.sharpen"), 0)}
       </section>
 
       <button class="button wide reset" type="button" disabled={isOriginal(recipe)} onclick={reset}>
@@ -657,6 +667,16 @@
 
   input[type="range"] {
     width: 100%;
+    accent-color: var(--accent);
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .check input {
     accent-color: var(--accent);
   }
 

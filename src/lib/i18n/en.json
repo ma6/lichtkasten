@@ -376,6 +376,10 @@
     "contrast": "Contrast",
     "saturation": "Saturation",
     "warmth": "Warmth",
-    "sliderHint": "Double-click to reset"
+    "sliderHint": "Double-click to reset",
+    "effects": "Effects",
+    "mono": "Black and white",
+    "sepia": "Sepia",
+    "sharpen": "Sharpen"
   }
 }
