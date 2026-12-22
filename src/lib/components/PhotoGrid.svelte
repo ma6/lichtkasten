@@ -488,7 +488,7 @@
 </script>
 
 <div
-  class="grid"
+  class={["grid", { dragging: drag !== null }]}
   role="grid"
   tabindex="0"
   aria-label={label}
@@ -677,7 +677,7 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-thumb);
     background: var(--surface-sunken);
     cursor: default;
   }
@@ -692,6 +692,16 @@
     box-sizing: border-box;
     /* Square crops, centred, as in Apple Photos: a calm, even grid. */
     object-fit: cover;
+    transition: transform var(--duration-base) var(--easing);
+  }
+
+  /* Over a photo the pointer zooms in a little (#57); the cell stays its
+     size and cuts the rest off. Not while dragging or renaming, and with
+     "Reduce motion" the duration is 0 but the zoom would still jump: off. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .grid:not(.dragging) .cell:not(:has(.rename)):hover img {
+      transform: scale(1.06);
+    }
   }
 
   /* The selection must stand out at a glance, after a click as after a
