@@ -355,14 +355,18 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="edit" aria-label={t("edit.title", { name: entry.name })} tabindex="-1" bind:this={root} {onkeydown}>
   <div class="bar">
-    <button class="button" type="button" onclick={oncancel}>{t("edit.cancel")}</button>
+    <span></span>
     <div class="title">
       <span class="name" title={entry.name}>{entry.name}</span>
       {#if changed}<span class="text-secondary">{t("edit.unsaved")}</span>{/if}
     </div>
-    <button class="button button--primary done" type="button" onclick={() => ondone(isOriginal(recipe) ? null : $state.snapshot(recipe))}>
-      {t("edit.done")}
-    </button>
+    <!-- Cancel beside Done, as in macOS dialogs: both where the eye is. -->
+    <div class="actions">
+      <button class="button" type="button" onclick={oncancel}>{t("edit.cancel")}</button>
+      <button class="button button--primary" type="button" onclick={() => ondone(isOriginal(recipe) ? null : $state.snapshot(recipe))}>
+        {t("edit.done")}
+      </button>
+    </div>
   </div>
 
   <div class="body">
@@ -582,12 +586,10 @@
     border-bottom: var(--border-width) solid var(--separator);
   }
 
-  .bar > .button:first-child {
-    justify-self: start;
-  }
-
-  .done {
+  .actions {
     justify-self: end;
+    display: flex;
+    gap: var(--space-2);
   }
 
   .title {
