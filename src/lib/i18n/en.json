@@ -645,7 +645,19 @@
     "suggestLoading": "Looking for suggestions…",
     "suggestDone": "Done",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "markMenu": "Name People…",
+    "markTitle": "Who’s in These Photos?",
+    "markTitleOne": "Who’s in This Photo?",
+    "markSearching": "Looking for faces: {done} of {total}",
+    "markNone": "No faces were found in these photos.",
+    "markNoneOne": "No face was found in this photo.",
+    "markHint": "Faces that look alike are together. Give each row a name; click a face to take it out.",
+    "markLeaveOut": "Take Out",
+    "markTakeIn": "Put Back",
+    "markCancel": "Cancel",
+    "markTooMany": "Name People works for up to {n} photos at a time",
+    "marked": "Names saved"
   },
   "photoFolders": {
     "title": "Photo Folders",

@@ -581,7 +581,14 @@ Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
 sich die Ablehnung. Unbenannte Gruppen, deren Mitte einem Teil näher als
 `SUGGEST` (1,15) liegt, sind Vorschläge für die nächste Person
 (`Person.suggested`, `person_suggestions`, höchstens `SUGGEST_MAX`); „Nein“
-ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
+ruft `reject_faces` (nur Cache, keine Namen im Sidecar). „Personen
+markieren …“ (#51) im Kontextmenü gewählter Fotos ruft `faces_of_photos`:
+Noch nicht angesehene Fotos (`store::needs_look`) werden sofort angesehen
+und im Cache abgelegt (Fortschritt `faces://looking`, höchstens
+`CHOSEN_MAX` = 500 Fotos), dann gruppiert `people::photo_groups` nur ihre
+Gesichter, auch einzelne; Namen kommen frisch aus den Sidecars.
+`NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
+(`changesOf` in `src/lib/people.ts`). Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=1.05 cargo test --release face_sheets -- --ignored --nocapture`
 schreibt einen Kontaktbogen der Gruppen und `aligned.ppm` mit den ersten
 ausgerichteten Gesichtern (nur lesend). `SAME_PERSON` 1,05: Von 1,0 bis 1,1

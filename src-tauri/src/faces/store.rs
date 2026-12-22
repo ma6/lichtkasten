@@ -121,6 +121,61 @@ pub fn faces_under(index: &Index, roots: &[PathBuf]) -> Vec<StoredFace> {
     out
 }
 
+/// Whether a photo needs looking at (#51): never looked at, or changed
+/// since. Size and mtime come from the index, else from the file.
+pub fn needs_look(index: &Index, path: &Path) -> Option<(i64, i64)> {
+    let (Some(folder), Some(name)) = (path.parent().map(|f| f.to_string_lossy().into_owned()), path.file_name().and_then(|n| n.to_str())) else {
+        return None;
+    };
+    let db = index.db();
+    let photo: Option<(i64, i64)> =
+        db.query_row("SELECT size, mtime FROM photos WHERE folder = ?1 AND name = ?2 AND size >= 0", params![folder, name], |r| Ok((r.get(0)?, r.get(1)?))).ok();
+    let scan: Option<(i64, i64)> =
+        db.query_row("SELECT size, mtime FROM face_scans WHERE folder = ?1 AND name = ?2", params![folder, name], |r| Ok((r.get(0)?, r.get(1)?))).ok();
+    drop(db);
+    let now = photo.or_else(|| {
+        let meta = std::fs::metadata(path).ok()?;
+        Some((meta.len() as i64, crate::index::mtime_of(&meta) as i64))
+    })?;
+    match scan {
+        Some(seen) if seen == now => None,
+        _ => Some(now),
+    }
+}
+
+/// The faces of exactly these photos (#51).
+pub fn faces_of(index: &Index, paths: &[PathBuf]) -> Vec<StoredFace> {
+    let db = index.db();
+    let Ok(mut statement) = db.prepare_cached("SELECT idx, x, y, w, h, quality, print FROM faces WHERE folder = ?1 AND name = ?2 ORDER BY idx") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for path in paths {
+        let (Some(folder), Some(name)) = (path.parent().map(|f| f.to_string_lossy().into_owned()), path.file_name().and_then(|n| n.to_str())) else {
+            continue;
+        };
+        if !seen.insert(path) {
+            continue;
+        }
+        let rows = statement.query_map(params![folder, name], |row| {
+            let bytes: Vec<u8> = row.get(6)?;
+            Ok(StoredFace {
+                path: path.clone(),
+                idx: row.get(0)?,
+                x: row.get(1)?,
+                y: row.get(2)?,
+                w: row.get(3)?,
+                h: row.get(4)?,
+                quality: row.get::<_, f64>(5)? as f32,
+                print: crate::cleanup::print_of(&bytes),
+            })
+        });
+        out.extend(rows.into_iter().flatten().flatten());
+    }
+    out
+}
+
 /// "Not this person": the face stays out of `person` ("" for any group
 /// without a name).
 pub fn reject(index: &Index, path: &Path, idx: i64, person: &str) {
@@ -195,5 +250,24 @@ mod tests {
         assert!(faces_under(&index, &roots).is_empty(), "gone with the photo");
         forget_all(&index);
         assert!(rejects(&index).is_empty());
+    }
+
+    #[test]
+    fn faces_of_some_photos_and_whether_to_look() {
+        let dir = tempfile::tempdir().unwrap();
+        for n in ["a.jpg", "b.jpg", "c.jpg"] {
+            std::fs::write(dir.path().join(n), b"photo").unwrap();
+        }
+        let index = Index::in_memory();
+        index.refresh(dir.path(), &|_| crate::index::Meta::default(), |_| {});
+        let (a, b, c) = (dir.path().join("a.jpg"), dir.path().join("b.jpg"), dir.path().join("c.jpg"));
+        let (size, mtime) = needs_look(&index, &a).expect("not looked at yet");
+        put(&index, &a, size, mtime, &[face(0.1), face(0.5)]);
+        let (size, mtime) = needs_look(&index, &b).unwrap();
+        put(&index, &b, size, mtime, &[face(0.3)]);
+        assert_eq!(needs_look(&index, &a), None);
+        assert!(needs_look(&index, &c).is_some());
+        let found = faces_of(&index, &[a.clone(), c.clone(), a.clone()]);
+        assert_eq!(found.iter().map(|f| (f.path.clone(), f.idx)).collect::<Vec<_>>(), [(a.clone(), 0), (a, 1)]);
     }
 }

@@ -616,7 +616,7 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch("PRAGMA user_version = 6;")
 }
 
-fn mtime_of(meta: &std::fs::Metadata) -> u64 {
+pub(crate) fn mtime_of(meta: &std::fs::Metadata) -> u64 {
     meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
 }
 

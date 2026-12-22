@@ -326,6 +326,60 @@ pub async fn reject_faces(app: AppHandle, index: State<'_, Arc<Index>>, faces: V
     Ok(())
 }
 
+/// Sent while faces_of_photos looks at photos not looked at yet (#51):
+/// `{ done, total }`.
+pub const LOOKING_EVENT: &str = "faces://looking";
+/// At most this many photos at once for faces_of_photos (#51).
+pub const CHOSEN_MAX: usize = 500;
+
+/// The faces on the chosen photos in groups of alike ones (#51). Photos
+/// not looked at yet are looked at now and go into the cache like the
+/// worker's.
+#[tauri::command]
+pub async fn faces_of_photos(
+    app: AppHandle,
+    faces: State<'_, Arc<Faces>>,
+    index: State<'_, Arc<Index>>,
+    paths: Vec<String>,
+) -> Result<Vec<people::PhotoGroup>, ()> {
+    let index = Arc::clone(&index);
+    let faces = Arc::clone(&faces);
+    Ok(crate::blocking(move || {
+        let paths: Vec<PathBuf> = paths.into_iter().take(CHOSEN_MAX).map(PathBuf::from).collect();
+        let todo: Vec<(&PathBuf, (i64, i64))> = if faces.enabled.load(Ordering::Relaxed) && model::ready() {
+            paths
+                .iter()
+                .filter(|p| crate::folder::kind_of(&p.to_string_lossy()).is_some_and(|k| !k.is_video()))
+                .filter_map(|p| store::needs_look(&index, p).map(|s| (p, s)))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let total = todo.len();
+        let mut found_any = false;
+        for (done, (path, (size, mtime))) in todo.into_iter().enumerate() {
+            let _ = app.emit_to("main", LOOKING_EVENT, Progress { done, total });
+            if let Some(found) = detect(path) {
+                found_any |= !found.is_empty();
+                store::put(&index, path, size, mtime, &found);
+            }
+        }
+        if found_any {
+            let _ = app.emit_to("main", CHANGED_EVENT, ());
+        }
+        let found = store::faces_of(&index, &paths);
+        let regions: Vec<(PathBuf, Vec<crate::xmp::Region>)> = paths
+            .iter()
+            .filter_map(|p| {
+                let (dir, file) = (p.parent()?, p.file_name()?.to_str()?);
+                Some((p.clone(), crate::sidecar::fields_of(dir, file).regions))
+            })
+            .collect();
+        people::photo_groups(&found, &regions)
+    })
+    .await)
+}
+
 /// A face to name, as people_list gave it.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

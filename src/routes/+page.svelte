@@ -71,6 +71,8 @@
   import MapView from "$lib/components/MapView.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
+  import NamePeopleDialog from "$lib/components/NamePeopleDialog.svelte";
+  import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { monthKey, monthLabel } from "$lib/timeline";
@@ -589,6 +591,23 @@
     else announce(t("people.named", { name, count: done, n: formatNumber(done, i18n.locale) }));
   }
 
+  /** Photos whose people are being named (#51). */
+  let namingPeople = $state<string[] | null>(null);
+  /** At most this many photos at once, as faces/mod.rs CHOSEN_MAX. */
+  const NAME_PEOPLE_MAX = 500;
+
+  async function savePeopleNames(changes: NameChange[]) {
+    if (!isTauri()) return;
+    let failed = 0;
+    for (const change of changes) {
+      const results = await invoke<{ path: string; error: string | null }[]>("name_faces", { faces: change.faces, name: change.name });
+      failed += results.filter((r) => r.error !== null).length;
+    }
+    namingPeople = null;
+    if (failed > 0) showNotice(t("people.nameFailed", { count: failed, n: formatNumber(failed, i18n.locale) }));
+    else announce(t("people.marked"));
+  }
+
   /** "Not This Person" for photos of the person shown. */
   async function notThisPerson(names: string[]) {
     const collection = folder.collection;
@@ -1103,6 +1122,18 @@
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
+      ...(settings.faces
+        ? [
+            {
+              text:
+                paths.length > NAME_PEOPLE_MAX
+                  ? t("people.markTooMany", { n: formatNumber(NAME_PEOPLE_MAX, i18n.locale) })
+                  : t("people.markMenu"),
+              enabled: photos && folder.writable && paths.length <= NAME_PEOPLE_MAX,
+              action: () => (namingPeople = paths),
+            },
+          ]
+        : []),
       ...(folder.collection?.kind === "person" ? [{ text: t("people.notThis"), action: () => void notThisPerson(names) }] : []),
       ...(names.length >= COLLAGE_MIN && names.length <= COLLAGE_MAX
         ? [{ text: t("collage.menu"), enabled: collageOf(names).length >= COLLAGE_MIN, action: () => startCollage(collageOf(names)) }]
@@ -1689,6 +1720,9 @@
         onexport={(choice) => void runExport(choice)}
         oncancel={() => (exporting = null)}
       />
+    {/if}
+    {#if namingPeople}
+      <NamePeopleDialog paths={namingPeople} onsave={savePeopleNames} onclose={() => (namingPeople = null)} />
     {/if}
     {#if collaging}
       <CollageDialog photos={collaging} onsaved={collageSaved} onerror={collageFailed} oncancel={() => (collaging = null)} />

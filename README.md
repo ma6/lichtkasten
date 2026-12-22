@@ -259,6 +259,13 @@ Lichtkasten compares a new face with the nearest part of a person, say
 you as a child or as a grown-up, not with an average over all the years:
 the more ages you name, the more faces find you by themselves.
 
+You can also name people right where you see them: select one photo or
+many (say, all photos of a party) and choose **Name People…** in the
+right-click menu, in the grid or the single view. Lichtkasten shows their
+faces, alike ones together in a row, and you give each row a name. Click a
+face to take it out of its row if it does not belong there. Photos not
+looked at yet are looked at right then.
+
 Apple’s Vision framework finds the faces and their eyes, nose and mouth;
 each face is then set straight and compared with SFace, a small face
 recognition model that comes with the app (from the OpenCV model zoo,

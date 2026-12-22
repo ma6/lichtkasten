@@ -645,7 +645,19 @@
     "suggestLoading": "Vorschläge werden gesucht …",
     "suggestDone": "Fertig",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "markMenu": "Personen markieren …",
+    "markTitle": "Wer ist auf diesen Fotos?",
+    "markTitleOne": "Wer ist auf diesem Foto?",
+    "markSearching": "Gesichter werden gesucht: {done} von {total}",
+    "markNone": "Auf diesen Fotos wurde kein Gesicht gefunden.",
+    "markNoneOne": "Auf diesem Foto wurde kein Gesicht gefunden.",
+    "markHint": "Ähnliche Gesichter stehen zusammen. Gib jeder Reihe einen Namen; ein Klick auf ein Gesicht nimmt es heraus.",
+    "markLeaveOut": "Herausnehmen",
+    "markTakeIn": "Wieder aufnehmen",
+    "markCancel": "Abbrechen",
+    "markTooMany": "Personen markieren geht für höchstens {n} Fotos auf einmal",
+    "marked": "Namen gespeichert"
   },
   "photoFolders": {
     "title": "Fotoordner",
