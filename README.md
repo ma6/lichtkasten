@@ -108,14 +108,23 @@ sudo ln -s /Applications/Lichtkasten.app/Contents/Resources/bin/lichtkasten /usr
 
 `open -a Lichtkasten <folder>` works too.
 
-The sidebar shows the folder's subfolders as a folder tree. Click a folder,
-or move with ↑ and ↓, to see its photos; → and ← expand and collapse it.
-Next to each folder is the number of photos and videos in it. Hidden
-folders, app packages and libraries such as a Photos library are left out.
+The sidebar lists your **Saved Folders** and the folders you opened
+recently (**Recent**), each with its subfolders as a folder tree. Click a
+folder, or move with ↑ and ↓, to see its photos; → and ← expand and
+collapse it. Next to each folder is the number of photos and videos in it.
+Hidden folders, app packages and libraries such as a Photos library are left
+out.
 
-Folders you opened recently are under **File → Open Recent** and on the
-start screen. **Clear Menu** empties the list; the folders themselves stay
-untouched.
+To keep a folder in the sidebar for good, choose **File → Save Folder**, or
+right-click it in the sidebar (or press ⇧F10) and choose **Save Folder**.
+Drag saved folders into the order you like, or use **Move Up** and **Move
+Down** in the same menu. A saved folder on a disk that is not plugged in
+stays in the list as “not available” until the disk is back. **Show in
+Finder** is in that menu too.
+
+Recent folders are also under **File → Open Recent** and on the start
+screen. **Clear Menu** empties the list, **Remove from List** in the
+sidebar removes one folder; the folders themselves stay untouched.
 
 The first time you open a folder on your desktop, in Documents or Downloads,
 on an external disk or on a network drive, macOS asks whether Lichtkasten may
@@ -182,6 +191,9 @@ it cannot save stars or tags there.
   next to your photos. You can delete that folder at any time; Lichtkasten
   makes the thumbnails again when it needs them. Your photos are only read,
   never changed.
+- The lists of saved and recent folders are paths in
+  `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
+  Nothing about your photos is stored there.
 
 ## Good to know
 

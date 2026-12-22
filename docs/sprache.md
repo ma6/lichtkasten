@@ -112,6 +112,9 @@ auftauchen.
 | Liste leeren | Clear Menu (Menü), Clear List (Startbildschirm) | leert „Zuletzt geöffnet“; die Ordner selbst bleiben unberührt |
 | gemerkter Ordner, Ordner merken, Nicht mehr merken | saved folder, Save Folder, Remove from Saved | Ordner, die dauerhaft in der Seitenleiste stehen und überwacht werden |
 | Ordnerbaum | folder tree | Unterordner eines Ordners in der Seitenleiste |
+| Im Finder zeigen | Show in Finder | Kontextmenü der Seitenleiste |
+| Nach oben, Nach unten | Move Up, Move Down | Reihenfolge der gemerkten Ordner |
+| Aus der Liste entfernen | Remove from List | nimmt einen Ordner aus „Zuletzt geöffnet“, der Ordner selbst bleibt |
 | Raster | grid | Ansicht mit Vorschaubildern |
 | Einzelansicht | single view | ein Bild groß, mit ←/→ durch den Ordner |
 | Vorschaubild | thumbnail | kleines Bild im Raster |

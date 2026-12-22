@@ -102,6 +102,7 @@ src-tauri/               Rust-Kern
   src/menu.rs            natives Menü, übersetzt (mit „Ordner öffnen …“, „Zuletzt geöffnet“)
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
+  src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
@@ -152,9 +153,20 @@ Kaltstart über `early_open`. Testen ohne Finder: Bundle mit `lsregister -f`
 registrieren, `pbs -update`, dann `NSPerformService("In Lichtkasten öffnen", …)`. Zum Testen im
 Dev-Build: `scripts/dev.sh -- <pfad>`.
 
-**Ordnerbaum:** Der von außen geöffnete Ordner wird Wurzel (`openRoot` in
-`tree.svelte.ts`); ein Klick im Baum ruft nur `openFolder` und ändert weder
-Wurzel noch „Zuletzt geöffnet“. Unterordner liest `list_subfolders` erst
+**Seitenleiste und Ordnerbaum:** Zwei Bäume (`FolderTree`, je ein ARIA-Baum
+mit mehreren Wurzeln): „Gemerkte Ordner“ (`saved.rs`, Pfade unter
+`savedFolders` in `state.json`, deine Reihenfolge) und „Zuletzt geöffnet“
+(`recent.rs`) ohne die gemerkten. `loadSidebar` holt beide Listen, bei
+`saved://changed` und `recent://changed` neu. Ein von außen geöffneter Ordner
+wird aufgeklappt und frisch gelesen (`openRoot`); ein Klick im Baum ruft
+nur `openFolder` und ändert „Zuletzt geöffnet“ nicht. Fehlt eine Wurzel
+(Platte nicht da), steht sie ausgegraut ohne Unterordner in der Liste.
+Kontextmenü (Rechtsklick, ⇧F10) über `Menu.popup` aus `@tauri-apps/api/menu`;
+„Im Finder zeigen“ geht über den Befehl `reveal_folder`, damit der Opener im
+WebView auf Web-Links beschränkt bleibt. Gemerkte Wurzeln lassen sich ziehen:
+Pointer-Events am Fenster, weil Tauris Datei-Drop HTML-Drag-and-drop
+abfängt; `reorder_saved` nimmt nur eine Reihenfolge derselben Pfade an.
+„Datei › Ordner merken“ meldet sein Etikett über `MenuState.folderSaved`. Unterordner liest `list_subfolders` erst
 beim Aufklappen; Zahlen und ob es Unterordner gibt, liefert `folder_stats`
 für alle sichtbaren Ordner in einem Aufruf (nur Namen und Eintragstyp, kein
 `stat`). Versteckte Ordner, Pakete (`is_listed_folder`) und Verknüpfungen
