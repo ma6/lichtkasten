@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
@@ -166,7 +167,20 @@ Kontextmenü (Rechtsklick, ⇧F10) über `Menu.popup` aus `@tauri-apps/api/menu`
 WebView auf Web-Links beschränkt bleibt. Gemerkte Wurzeln lassen sich ziehen:
 Pointer-Events am Fenster, weil Tauris Datei-Drop HTML-Drag-and-drop
 abfängt; `reorder_saved` nimmt nur eine Reihenfolge derselben Pfade an.
-„Datei › Ordner merken“ meldet sein Etikett über `MenuState.folderSaved`. Unterordner liest `list_subfolders` erst
+„Datei › Ordner merken“ meldet sein Etikett über `MenuState.folderSaved`.
+
+**Ordner überwachen:** `watch.rs` mit `notify` (FSEvents). Beobachtet werden
+die gemerkten Ordner rekursiv und der gezeigte Ordner allein, wenn er nicht
+in einem gemerkten liegt (`wanted`, getestet); `watch_folder` meldet den
+gezeigten Ordner und gibt seinen echten Pfad zurück (`/tmp` heißt bei
+FSEvents `/private/tmp`). `Bundler` sammelt die Ordner der Ereignisse, bis
+300 ms Ruhe ist, höchstens 1 s, und schickt sie als ein `fs://changed`;
+versteckte Dateien (`.DS_Store`, eigene Temporärdateien) zählen nicht. Das
+Frontend liest den gezeigten Ordner still neu (`refreshFolder`, höchstens
+einmal zugleich, `mergeEntries` behält unveränderte Einträge) und die
+betroffenen Ordner im Baum (`refreshTree`). Geänderte Fotos haben eine neue
+mtime und damit neue URLs für Vorschaubild und große Ansicht. Fehlt ein
+Ordner, wird er übersprungen und beim nächsten `refresh` wieder versucht. Unterordner liest `list_subfolders` erst
 beim Aufklappen; Zahlen und ob es Unterordner gibt, liefert `folder_stats`
 für alle sichtbaren Ordner in einem Aufruf (nur Namen und Eintragstyp, kein
 `stat`). Versteckte Ordner, Pakete (`is_listed_folder`) und Verknüpfungen

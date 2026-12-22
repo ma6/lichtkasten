@@ -122,6 +122,12 @@ Down** in the same menu. A saved folder on a disk that is not plugged in
 stays in the list as “not available” until the disk is back. **Show in
 Finder** is in that menu too.
 
+Lichtkasten keeps up with the Finder: photos you copy into a folder,
+rename or delete there appear and disappear in the grid and the sidebar
+within a second, and an edited photo gets a fresh thumbnail. It watches
+your saved folders (with their subfolders) and the folder you are looking
+at; nothing else.
+
 Recent folders are also under **File → Open Recent** and on the start
 screen. **Clear Menu** empties the list, **Remove from List** in the
 sidebar removes one folder; the folders themselves stay untouched.
