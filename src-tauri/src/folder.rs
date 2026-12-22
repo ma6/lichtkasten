@@ -86,6 +86,8 @@ pub struct Entry {
     pub modified: Option<u64>,
     /// `name.xmp` or `stem.xmp` lies next to it (docs/plaene/grundlagen.md).
     pub has_sidecar: bool,
+    /// Stars from the sidecar (#12), 0 to 5; 0 without one.
+    pub rating: u8,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -197,7 +199,7 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         } else {
             images += 1;
         }
-        batch.push(entry_for(name, kind, &meta, &lower));
+        batch.push(entry_for(path, name, kind, &meta, &lower));
         if batch.len() == BATCH_SIZE {
             emit(ScanEvent::Batch { entries: std::mem::replace(&mut batch, Vec::with_capacity(BATCH_SIZE)) });
         }
@@ -310,14 +312,16 @@ pub async fn folder_stats(paths: Vec<String>, on_stat: Channel<FolderStat>) {
 /// `photo.jpg.xmp` (Lichtkasten, darktable) or `photo.xmp` (Lightroom),
 /// compared without case, as on the default macOS file systems.
 /// The entry for one photo or video, as the scan reports it.
-fn entry_for(name: String, kind: Kind, meta: &std::fs::Metadata, lower_names: &HashSet<String>) -> Entry {
+fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, lower_names: &HashSet<String>) -> Entry {
     let modified = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as u64);
     let has_sidecar = !kind.is_video() && has_sidecar(&name, lower_names);
-    Entry { name, kind, size: meta.len(), modified, has_sidecar }
+    // Only photos with a sidecar cost a read, and those are few.
+    let rating = if has_sidecar { crate::sidecar::rating_of(dir, &name) } else { 0 };
+    Entry { name, kind, size: meta.len(), modified, has_sidecar, rating }
 }
 
 /// The entry for a single file, the same the scan would report (used when
@@ -331,7 +335,7 @@ pub fn entry_at(path: &Path) -> Option<Entry> {
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .map(|n| n.to_lowercase())
         .collect();
-    Some(entry_for(name, kind, &meta, &lower))
+    Some(entry_for(path.parent()?, name, kind, &meta, &lower))
 }
 
 fn has_sidecar(name: &str, lower_names: &HashSet<String>) -> bool {

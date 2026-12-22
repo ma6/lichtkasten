@@ -2,7 +2,9 @@ mod folder;
 mod menu;
 mod recent;
 mod saved;
+mod sidecar;
 mod watch;
+mod xmp;
 #[cfg(target_os = "macos")]
 mod services;
 mod thumbs;
@@ -449,6 +451,8 @@ pub fn run() {
             saved::unsave_folder,
             saved::reorder_saved,
             watch::watch_folder,
+            sidecar::rate_photos,
+            sidecar::ratings_of,
             reveal_folder
         ])
         .build(tauri::generate_context!())
