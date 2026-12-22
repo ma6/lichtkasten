@@ -349,14 +349,14 @@
     "aspects": {
       "free": "Freeform",
       "original": "Original",
-      "1:1": "Square",
-      "4:3": "4:3",
-      "3:2": "3:2",
-      "16:9": "16:9",
-      "4:5": "Portrait Post (4:5)",
-      "1.91:1": "Landscape Post (1.91:1)",
-      "9:16": "Story (9:16)",
-      "2.39:1": "Cinemascope (2.39:1)"
+      "1_1": "Square",
+      "4_3": "4:3",
+      "3_2": "3:2",
+      "16_9": "16:9",
+      "4_5": "Portrait",
+      "1_91_1": "Landscape",
+      "9_16": "Story",
+      "2_39_1": "Cinemascope"
     },
     "aspectGroups": {
       "general": "General",

@@ -234,6 +234,16 @@
     commit({ ...recipe, crop: isWhole(next) ? null : next });
   }
 
+  /** The i18n key of a format: no dots, they separate key parts. */
+  function aspectKey(choice: AspectChoice): string {
+    return choice.replace(/[.:]/g, "_");
+  }
+
+  /** "1,91:1" in German, "1.91:1" in English. */
+  function ratioText(choice: AspectChoice): string {
+    return i18n.locale === "de" ? choice.replace(".", ",") : choice;
+  }
+
   /** The little shape on a format button: width and height in px inside a 30 × 22 box. */
   function shapeOf(choice: AspectChoice): { w: number; h: number } {
     const photo = frame ?? 1.5;
@@ -451,7 +461,7 @@
               <div class="formats__grid">
                 {#each choices as choice (choice)}
                   <button
-                    class={["format", { pressed: aspectChoice === choice }]}
+                    class={["format", { pressed: aspectChoice === choice, wide: group === "film" }]}
                     type="button"
                     aria-pressed={aspectChoice === choice}
                     onclick={() => chooseAspect(choice)}
@@ -460,7 +470,10 @@
                       <span class={["format__shape", { free: choice === "free" }]} style:width="{shapeOf(choice).w}px"
                         style:height="{shapeOf(choice).h}px"></span>
                     </span>
-                    {t(`edit.aspects.${choice}`)}
+                    <span class="format__name">{t(`edit.aspects.${aspectKey(choice)}`)}</span>
+                    {#if group !== "general"}
+                      <span class="format__ratio">{ratioText(choice)}</span>
+                    {/if}
                   </button>
                 {/each}
               </div>
@@ -805,7 +818,6 @@
     font-size: var(--font-size-sm);
     line-height: 1.2;
     text-align: center;
-    overflow-wrap: anywhere;
     color: var(--text);
     background: var(--surface-raised);
     border: var(--border-width) solid var(--border-control);
@@ -825,6 +837,26 @@
   .format:focus-visible {
     outline: var(--focus-width) solid var(--focus-ring);
     outline-offset: 1px;
+  }
+
+  .format.wide {
+    grid-column: span 2;
+  }
+
+  .format__name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .format__ratio {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .format.pressed .format__ratio {
+    color: inherit;
   }
 
   .format__box {

@@ -149,7 +149,7 @@ auftauchen.
 | Bild (Menü) | Image | Menü mit „Foto bearbeiten“, Drehen und „Auf Original zurücksetzen“ |
 | Nach rechts drehen, Nach links drehen | Rotate Clockwise, Rotate Anticlockwise | Vierteldrehung, ⌘R und ⌥⌘R; im Button kurz „Rechts“, „Links“ (Right, Left) |
 | Zuschneiden | Crop | Ausschnitt wählen; Rahmen mit Griffen |
-| Format (Zuschneiden) | Format | Seitenverhältnis als Buttons: Allgemein (Frei, Original, Quadrat, 4:3, 3:2, 16:9; Ausrichtung Quer oder Hoch), Soziale Netze (Beitrag hoch 4:5, Beitrag quer 1,91:1, Story 9:16), Film (Cinemascope 2,39:1); engl. General, Social Networks, Film; Portrait Post, Landscape Post, Story. Keine Markennamen in der App |
+| Format (Zuschneiden) | Format | Seitenverhältnis als Buttons, kurze Namen, Verhältnis darunter: Allgemein (Frei, Original, Quadrat, 4:3, 3:2, 16:9; Ausrichtung Quer oder Hoch), Soziale Netze (Hochkant 4:5, Quer 1,91:1, Story 9:16), Film (Cinemascope 2,39:1); engl. General, Social Networks, Film; Freeform, Portrait, Landscape, Story, Cinemascope. Keine Markennamen in der App |
 | Gerade richten | Straighten | schiefes Foto bis 45° drehen; zoomt so weit, dass keine leeren Ecken bleiben |
 | Auf Original zurücksetzen | Revert to Original | nimmt alle Bearbeitungen eines Fotos zurück; ⌘Z holt sie wieder |
 | Automatisch verbessern | Auto Enhance | ein Klick für Helligkeit, Kontrast und Farbe (Core Image) |

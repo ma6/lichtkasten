@@ -6,6 +6,12 @@ describe("i18n", () => {
     expect(keysOf(dictionaries.de).sort()).toEqual(keysOf(dictionaries.en).sort());
   });
 
+  it("has no dots in key names (they separate key parts)", () => {
+    for (const key of keysOf(dictionaries.de)) expect(key.split(".").every((part) => part !== ""), key).toBe(true);
+    const leaves = keysOf(dictionaries.de).map((k) => k.split(".").at(-1) ?? "");
+    for (const leaf of leaves) expect(leaf.includes(":") || leaf.includes(" "), leaf).toBe(false);
+  });
+
   it("has no empty texts", () => {
     for (const locale of ["de", "en"] as const) {
       for (const key of keysOf(dictionaries[locale])) {

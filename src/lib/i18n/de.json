@@ -349,14 +349,14 @@
     "aspects": {
       "free": "Frei",
       "original": "Original",
-      "1:1": "Quadrat",
-      "4:3": "4:3",
-      "3:2": "3:2",
-      "16:9": "16:9",
-      "4:5": "Beitrag hoch (4:5)",
-      "1.91:1": "Beitrag quer (1,91:1)",
-      "9:16": "Story (9:16)",
-      "2.39:1": "Cinemascope (2,39:1)"
+      "1_1": "Quadrat",
+      "4_3": "4:3",
+      "3_2": "3:2",
+      "16_9": "16:9",
+      "4_5": "Hochkant",
+      "1_91_1": "Quer",
+      "9_16": "Story",
+      "2_39_1": "Cinemascope"
     },
     "aspectGroups": {
       "general": "Allgemein",
