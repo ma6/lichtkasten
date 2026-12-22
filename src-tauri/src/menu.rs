@@ -86,6 +86,8 @@ pub struct MenuState {
     pub folder_open: bool,
     /// That folder is saved (the item reads Remove from Saved).
     pub folder_saved: bool,
+    /// An album is shown instead (#19): Save Folder does not apply.
+    pub album_open: bool,
     /// The grid's order (#13), checked in View › Sort By.
     pub sort_key: SortKey,
     pub sort_desc: bool,
@@ -302,7 +304,7 @@ pub fn build<R: Runtime>(
         app,
         SAVE_FOLDER_ID,
         save_folder_label(&l, state.folder_saved),
-        state.folder_open,
+        state.folder_open && !state.album_open,
         None::<&str>,
     )?;
     // ⌘⌫ as in the Finder.

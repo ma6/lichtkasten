@@ -123,6 +123,8 @@ export const folder = $state({
   query: "",
   /** Photos of the subfolders are shown too (#14), from `.lichtkasten`. */
   deep: false,
+  /** An album is shown instead of a folder (#19): `path` is then "/". */
+  album: null as { id: string; name: string } | null,
 });
 
 /** The photos as the grid shows them: sorted and narrowed by the search. */
@@ -161,7 +163,7 @@ async function loadFolderSettings(path: string, mine: number) {
 
 /** Shows the photos of the subfolders too, or no longer (#14); read again at once. */
 export async function setDeep(deep: boolean): Promise<void> {
-  if (deep === folder.deep || folder.status === "idle") return;
+  if (deep === folder.deep || folder.status === "idle" || folder.album) return;
   const path = folder.path;
   folder.deep = deep;
   sessionDeep.set(path, deep);
@@ -179,10 +181,10 @@ export async function setDeep(deep: boolean): Promise<void> {
 /** Sorts the grid; remembered in the folder file, or for the session if it is read-only. */
 export async function setSort(order: SortOrder): Promise<void> {
   if (order.key === folder.sort.key && order.desc === folder.sort.desc) return;
-  const path = folder.path;
+  const path = folder.album ? `album:${folder.album.id}` : folder.path;
   folder.sort = order;
   sessionSorts.set(path, order);
-  if (!isTauri() || !folder.writable) return;
+  if (!isTauri() || !folder.writable || folder.album) return;
   try {
     await invoke("set_folder_setting", { folder: path, key: "sort", value: isDefaultSort(order) ? null : order });
     sessionSorts.delete(path);
@@ -235,6 +237,7 @@ export async function openFolder(path: string, options: { keepSelection?: boolea
     sort: again ? folder.sort : (sessionSorts.get(path) ?? DEFAULT_SORT),
     query: keep?.query ?? "",
     deep: again ? folder.deep : (sessionDeep.get(path) ?? false),
+    album: null,
   });
   if (!isTauri()) return;
   if (!again) await loadFolderSettings(path, mine);
@@ -308,6 +311,7 @@ let refreshAgain = false;
  */
 export async function refreshFolder(): Promise<void> {
   if (folder.status !== "done" || !isTauri()) return;
+  if (folder.album) return refreshAlbum();
   if (refreshing) {
     refreshAgain = true;
     return;
@@ -363,7 +367,7 @@ function rescan(): Promise<void> {
 export function closeFolder(): void {
   generation++;
   if (isTauri()) void invoke("cancel_scan");
-  Object.assign(folder, { status: "idle", path: "", name: "", entries: [], reason: null });
+  Object.assign(folder, { status: "idle", path: "", name: "", entries: [], reason: null, album: null });
 }
 
 /** Why a move to the Trash or its undo failed (src-tauri/src/trash.rs). */
@@ -769,6 +773,11 @@ export async function movePhotos(names: string[], target: string): Promise<MoveR
     .filter((r) => r.error !== null)
     .map((r) => ({ name: byPath.get(r.from) ?? r.from, error: r.error as FileError }));
   if (done.length > 0) remember({ kind: "move", moves: done.map((r) => ({ from: r.from, to: r.to as string })) });
+  if (folder.album && folder.path === path && done.length > 0) {
+    // In an album the photos stay; only their place changes.
+    for (const r of done) renameLocally(byPath.get(r.from) ?? r.from, (r.to as string).replace(/^\/+/, ""));
+    return { moved, failed };
+  }
   if (folder.path === path && moved.length > 0) {
     const gone = new Set(moved);
     const before = visibleNames();
@@ -779,4 +788,66 @@ export async function movePhotos(names: string[], target: string): Promise<MoveR
     if (folder.deep && subfolderPrefix(path, target) !== null) void refreshFolder();
   }
   return { moved, failed };
+}
+
+// --- Albums (#19) -------------------------------------------------------
+
+function countKinds(entries: readonly Entry[]) {
+  folder.images = entries.filter((e) => e.kind !== "video").length;
+  folder.videos = entries.length - folder.images;
+}
+
+/**
+ * Shows an album: its photos from every folder Lichtkasten knows, named by
+ * their path below "/" and grouped by folder, as with subfolders (#14).
+ */
+export async function openAlbum(album: { id: string; name: string }): Promise<void> {
+  const mine = ++generation;
+  if (isTauri()) void invoke("cancel_scan");
+  Object.assign(folder, {
+    status: "loading",
+    path: "/",
+    name: album.name,
+    writable: true,
+    entries: [],
+    images: 0,
+    videos: 0,
+    folders: 0,
+    reason: null,
+    selected: null,
+    chosen: new Set<string>(),
+    anchor: null,
+    pending: new Set<string>(),
+    sort: sessionSorts.get(`album:${album.id}`) ?? DEFAULT_SORT,
+    query: "",
+    deep: true,
+    album,
+  });
+  const entries = isTauri() ? await invoke<Entry[]>("album_entries", { id: album.id }) : [];
+  if (mine !== generation) return;
+  folder.entries = sortByName(entries);
+  countKinds(entries);
+  folder.status = "done";
+}
+
+async function refreshAlbum(): Promise<void> {
+  const album = folder.album;
+  if (!album) return;
+  const mine = generation;
+  const entries = await invoke<Entry[]>("album_entries", { id: album.id });
+  if (mine !== generation || folder.album?.id !== album.id) return;
+  const before = visibleNames();
+  const merged = mergeEntries(folder.entries, sortByName(entries));
+  if (merged.same) return;
+  folder.entries = merged.entries;
+  countKinds(merged.entries);
+  setSelection(folder.selected === null ? EMPTY : afterRemoval(selection(), before, visibleNames()));
+}
+
+/** The album shown was renamed. */
+export function albumRenamed(id: string, name: string): void {
+  if (folder.album?.id === id) {
+    folder.album = { id, name };
+    folder.name = name;
+  }
 }

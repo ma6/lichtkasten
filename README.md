@@ -182,6 +182,22 @@ folder; the small ✕ takes it out, and **Clear Tray** empties it. The photos
 stay where they are: the tray only remembers where they are, also after you
 quit. A photo moved or deleted in the Finder shows as “not found”.
 
+### Albums
+
+An album gathers photos from any folders without copying them. Click **+**
+next to **Albums** in the sidebar and type a name. To fill it, select photos
+and choose **Add to Album** in the right-click menu, drag them onto the
+album in the sidebar, or use **Add to Album** in the tray. Click the album
+to see its photos, grouped by the folder they are in; **Remove from Album**
+in the right-click menu takes a photo out again. Right-click an album to
+rename or dissolve it: dissolving only removes the album, never a photo.
+
+Which albums a photo is in is written into its sidecar file, so albums
+survive moving or copying the folders. Lichtkasten finds the photos of an
+album only in folders it knows: the saved and recently opened ones and
+their subfolders. Open or save a folder once, and its photos show up in
+their albums.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -273,8 +289,8 @@ in a read-only folder, is greyed out.
 
 ### Sidecar files
 
-Lichtkasten never writes into your photos. Stars and tags go into a small
-sidecar file next to the photo, named after it with `.xmp` added:
+Lichtkasten never writes into your photos. Stars, tags and albums go into a
+small sidecar file next to the photo, named after it with `.xmp` added:
 
 ```
 Urlaub/
@@ -285,11 +301,12 @@ Urlaub/
 The file is XMP, the format Lightroom, darktable, digiKam and many other
 programs use, so they see the same stars (`xmp:Rating`) and tags
 (`dc:subject`, called keywords there), and what they set shows up in
-Lichtkasten. When Lichtkasten changes a sidecar, it changes only what you
+Lichtkasten. Albums are Lichtkasten’s own (`lichtkasten:albums`); other
+programs leave them alone. When Lichtkasten changes a sidecar, it changes only what you
 changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
 the stars, it copies its content into `IMG_0042.jpg.xmp` and leaves the
-other file alone. A photo without stars or tags gets no sidecar. Sidecars travel
+other file alone. A photo without stars, tags or albums gets no sidecar. Sidecars travel
 with their photo when you move it to the Trash, and you can copy or move
 them together with the photos in the Finder.
 
@@ -307,7 +324,8 @@ them together with the photos in the Finder.
   You can delete that folder at any time; Lichtkasten builds it again when it
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
   Your photos are only read, never changed.
-- The lists of saved and recent folders and the photos in the tray are paths in
+- The lists of saved and recent folders, the photos in the tray and new,
+  still empty albums are kept in
   `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
   Nothing about your photos is stored there.
 

@@ -9,7 +9,7 @@
 
   interface Action {
     label: string;
-    run: () => void;
+    run: (event: MouseEvent) => void;
     enabled?: boolean;
   }
 

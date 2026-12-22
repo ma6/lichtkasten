@@ -299,5 +299,30 @@
     "added": "Added {n} photos to the tray",
     "added_one": "Added 1 photo to the tray",
     "already": "Already in the tray"
+  },
+  "albums": {
+    "title": "Albums",
+    "new": "New Album",
+    "newMenu": "New Album…",
+    "newName": "Album name",
+    "renameLabel": "New name for “{name}”",
+    "rename": "Rename…",
+    "dissolve": "Dissolve Album…",
+    "dissolveQuestion": "Dissolve the album “{name}”?",
+    "dissolveText": "The photos stay where they are; only the album leaves their sidecar files.",
+    "dissolveConfirm": "Dissolve Album",
+    "dissolveCancel": "Keep Album",
+    "dissolved": "Album “{name}” dissolved",
+    "addTo": "Add to Album",
+    "removeFrom": "Remove from Album",
+    "added": "Added {n} photos to the album “{album}”",
+    "added_one": "Added 1 photo to the album “{album}”",
+    "removed": "Removed {n} photos from the album",
+    "removed_one": "Removed 1 photo from the album",
+    "failed": "{n} photos couldn’t be changed, for example in read-only folders.",
+    "failed_one": "One photo couldn’t be changed, for example in a read-only folder.",
+    "note": "Album: photos from all folders Lichtkasten knows",
+    "empty": "There are no photos in this album yet. Select photos and choose Add to Album, or drag them onto the album.",
+    "trayAction": "Add to Album"
   }
 }

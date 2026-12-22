@@ -26,8 +26,10 @@
     retryPending,
     discardPending,
     onIndexUpdated,
+    albumRenamed,
     baseName,
     changeTags,
+    openAlbum,
     commonTags,
     movePhotos,
     renamePhoto,
@@ -49,11 +51,25 @@
   import SingleView from "$lib/components/SingleView.svelte";
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
+  import AlbumList from "$lib/components/AlbumList.svelte";
+  import {
+    addToAlbum,
+    albums,
+    createAlbum,
+    dissolveAlbum,
+    loadAlbums,
+    removeFromAlbum,
+    renameAlbum,
+    type Album,
+    type AlbumInfo,
+  } from "$lib/albums.svelte";
+  import { ask } from "@tauri-apps/plugin-dialog";
+  import type { LogicalPosition } from "@tauri-apps/api/dpi";
   import { addToTray, loadTray, tray, trayMoved } from "$lib/tray.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
-  import { SEPARATOR, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
+  import { SEPARATOR, anchorOf, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
 
   /** Something is being dragged over the window. */
   let dropping = $state(false);
@@ -162,7 +178,7 @@
 
   /** File › Save Folder: the folder the content shows. */
   function toggleSaved() {
-    if (folder.status === "idle") return;
+    if (folder.status === "idle" || folder.album) return;
     const path = folder.path;
     void invoke(isSaved(path) ? "unsave_folder" : "save_folder", { path });
   }
@@ -326,7 +342,8 @@
         folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
       infoShown: settings.showInfo,
       folderOpen: folder.status !== "idle",
-      folderSaved: folder.status !== "idle" && isSaved(folder.path),
+      folderSaved: folder.status !== "idle" && !folder.album && isSaved(folder.path),
+      albumOpen: folder.album !== null,
       sortKey: folder.sort.key,
       sortDesc: folder.sort.desc,
     };
@@ -337,7 +354,7 @@
   /** The open folder as FSEvents names it (links resolved). */
   let watchedPath = "";
   $effect(() => {
-    const path = folder.status === "idle" ? null : folder.path;
+    const path = folder.status === "idle" || folder.album ? null : folder.path;
     const deep = folder.deep;
     if (!isTauri()) return;
     void invoke<string | null>("watch_folder", { path, deep }).then((real) => {
@@ -355,6 +372,99 @@
         (subfolderPrefix(folder.path, dir) !== null || (watchedPath !== "" && subfolderPrefix(watchedPath, dir) !== null)));
     if (dirs.some(mine)) void refreshFolder();
     void refreshTree(dirs);
+  }
+
+  // --- Albums (#19) -----------------------------------------------------
+
+  let creatingAlbum = $state(false);
+  /** Photos (full paths) waiting for the album being created. */
+  let forNewAlbum: string[] = [];
+  let renamingAlbum = $state<string | null>(null);
+
+  function newAlbum(paths: string[] = []) {
+    forNewAlbum = paths;
+    creatingAlbum = true;
+  }
+
+  async function onCreateAlbum(name: string) {
+    creatingAlbum = false;
+    const album = await createAlbum(name);
+    const paths = forNewAlbum;
+    forNewAlbum = [];
+    if (album && paths.length > 0) await albumAndTell(paths, album);
+  }
+
+  async function albumAndTell(paths: string[], album: Album) {
+    const failed = await addToAlbum(paths, album);
+    const n = paths.length - failed;
+    if (failed > 0) showNotice(t("albums.failed", { count: failed, n: formatNumber(failed, i18n.locale) }));
+    else announce(t("albums.added", { count: n, n: formatNumber(n, i18n.locale), album: album.name }));
+    if (folder.album?.id === album.id) void refreshFolder();
+  }
+
+  async function removeFromAlbumAndTell(names: string[]) {
+    const album = folder.album;
+    if (!album) return;
+    const failed = await removeFromAlbum(names.map(pathOf), album.id);
+    await refreshFolder();
+    const n = names.length - failed;
+    if (failed > 0) showNotice(t("albums.failed", { count: failed, n: formatNumber(failed, i18n.locale) }));
+    else showNotice(t("albums.removed", { count: n, n: formatNumber(n, i18n.locale) }));
+  }
+
+  async function onRenameAlbum(album: AlbumInfo, name: string) {
+    renamingAlbum = null;
+    if (name.trim() === "" || name.trim() === album.name) return;
+    const failed = await renameAlbum(album.id, name);
+    albumRenamed(album.id, name.trim());
+    if (failed > 0) showNotice(t("albums.failed", { count: failed, n: formatNumber(failed, i18n.locale) }));
+  }
+
+  async function onDissolveAlbum(album: AlbumInfo) {
+    const sure = await ask(t("albums.dissolveText"), {
+      title: t("albums.dissolveQuestion", { name: album.name }),
+      kind: "warning",
+      okLabel: t("albums.dissolveConfirm"),
+      cancelLabel: t("albums.dissolveCancel"),
+    });
+    if (!sure) return;
+    const failed = await dissolveAlbum(album.id);
+    if (folder.album?.id === album.id) closeFolder();
+    showNotice(
+      failed > 0
+        ? t("albums.failed", { count: failed, n: formatNumber(failed, i18n.locale) })
+        : t("albums.dissolved", { name: album.name }),
+    );
+  }
+
+  function onAlbumMenu(album: AlbumInfo, anchor: LogicalPosition | undefined) {
+    void popup(
+      [
+        { text: t("menu.open"), action: () => openAlbumView(album) },
+        SEPARATOR,
+        { text: t("albums.rename"), action: () => (renamingAlbum = album.id) },
+        { text: t("albums.dissolve"), action: () => void onDissolveAlbum(album) },
+      ],
+      anchor,
+    );
+  }
+
+  function openAlbumView(album: Album) {
+    if (viewing) closeView();
+    void openAlbum(album);
+  }
+
+  /** "Add to Album" with every album and "New Album…", for photos given by full path. */
+  function albumMenu(paths: () => string[], enabled = true): MenuEntry {
+    return {
+      text: t("albums.addTo"),
+      enabled,
+      items: [
+        ...albums.list.map((album) => ({ text: album.name, action: () => void albumAndTell(paths(), album) })),
+        ...(albums.list.length > 0 ? [SEPARATOR] : []),
+        { text: t("albums.newMenu"), action: () => newAlbum(paths()) },
+      ],
+    };
   }
 
   // --- Tray (#18) -------------------------------------------------------
@@ -555,6 +665,8 @@
       starsMenu(names),
       { text: t("menu.tags"), enabled: photos && folder.writable, action: focusTags },
       { text: t("tray.add"), action: () => void trayAndTell(names) },
+      albumMenu(() => paths, photos),
+      ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
@@ -583,9 +695,13 @@
           { text: t("menu.larger"), accelerator: "CmdOrCtrl+=", action: () => onZoom("in") },
           { text: t("menu.smaller"), accelerator: "CmdOrCtrl+-", action: () => onZoom("out") },
           { text: t("menu.defaultSize"), accelerator: "CmdOrCtrl+0", action: () => onZoom("actual") },
-          SEPARATOR,
-          { text: saved ? t("sidebar.unsave") : t("sidebar.save"), action: toggleSaved },
-          { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
+          ...(folder.album
+            ? []
+            : [
+                SEPARATOR,
+                { text: saved ? t("sidebar.unsave") : t("sidebar.save"), action: toggleSaved },
+                { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
+              ]),
         ],
         menu.anchor,
       );
@@ -732,6 +848,10 @@
       listen("menu://info", toggleInfo),
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
+      listen("index://albums", () => {
+        void loadAlbums();
+        if (folder.album) void refreshFolder();
+      }),
       listen("menu://rename", startRename),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
@@ -748,6 +868,7 @@
     ];
     void loadSidebar();
     void loadTray();
+    void loadAlbums();
     void takePending();
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
@@ -770,6 +891,28 @@
         <FolderTree roots={tree.saved} label={t("sidebar.saved")} kind="saved" />
       </section>
     {/if}
+    <section class="sidebar-section" aria-labelledby="albums-title">
+      <div class="section-head">
+        <h2 id="albums-title">{t("albums.title")}</h2>
+        <button type="button" class="add" aria-label={t("albums.new")} title={t("albums.new")} onclick={() => newAlbum()}>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8" /></svg>
+        </button>
+      </div>
+      <AlbumList
+        current={folder.album?.id ?? null}
+        onopen={openAlbumView}
+        oncreate={(name) => void onCreateAlbum(name)}
+        onrename={(album, name) => void onRenameAlbum(album, name)}
+        onmenu={onAlbumMenu}
+        creating={creatingAlbum}
+        oncancel={() => {
+          creatingAlbum = false;
+          renamingAlbum = null;
+          forNewAlbum = [];
+        }}
+        renaming={renamingAlbum}
+      />
+    </section>
     {#if tree.recent.length > 0}
       <section class="sidebar-section" aria-labelledby="recent-side-title">
         <h2 id="recent-side-title">{t("recent.title")}</h2>
@@ -870,7 +1013,7 @@
     {:else}
       <header class="folder-head">
         <h1>{folder.name}</h1>
-        <p class="text-secondary path selectable">{folder.path}</p>
+        <p class="text-secondary path selectable">{folder.album ? t("albums.note") : folder.path}</p>
         <div class="toolbar">
           {#if folder.status === "loading"}
             <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
@@ -891,6 +1034,7 @@
             oninput={(event) => setQuery(event.currentTarget.value)}
             onkeydown={onSearchKey}
           />
+          {#if !folder.album}
           <label class="deep" title={t("grid.subfoldersHint")}>
             <input
               type="checkbox"
@@ -900,6 +1044,7 @@
             />
             {t("grid.subfolders")}
           </label>
+          {/if}
           <select class="sort" value={sortChoice} aria-label={t("grid.sort")} title={t("grid.sort")} onchange={onSortChoice}>
             {#each SORT_CHOICES as choice (choice)}
               <option value={choice}>{sortLabel(choice)}</option>
@@ -927,9 +1072,11 @@
       {#if folder.status === "done" && folder.entries.length === 0}
         <div class="start">
           <p class="text-secondary">
-            {folder.folders > 0
-              ? t("folder.emptyWithFolders", { count: folder.folders, n: formatNumber(folder.folders, i18n.locale) })
-              : t("folder.empty")}
+            {folder.album
+              ? t("albums.empty")
+              : folder.folders > 0
+                ? t("folder.emptyWithFolders", { count: folder.folders, n: formatNumber(folder.folders, i18n.locale) })
+                : t("folder.empty")}
           </p>
           <div class="actions">
             <button class="button" type="button" onclick={chooseFolder}>{t("folder.openOther")}</button>
@@ -962,6 +1109,10 @@
             onrenamed={(name, stem) => void onRenamed(name, stem)}
             ondropfolder={(names, target) => void moveAndTell(names, target)}
             ontray={(names) => void trayAndTell(names)}
+            ondropalbum={(names, id) => {
+              const album = albums.list.find((a) => a.id === id);
+              if (album) void albumAndTell(names.map(pathOf), album);
+            }}
           />
           {#if settings.showInfo}
             <PhotoInfo
@@ -975,7 +1126,19 @@
       {/if}
     {/if}
     {#if tray.items.length > 0}
-      <Tray onshow={showFromTray} />
+      <Tray
+        onshow={showFromTray}
+        actions={[
+          {
+            label: t("albums.trayAction"),
+            run: (event) =>
+              void popup(
+                [albumMenu(() => tray.items.filter((i) => i.exists).map((i) => i.path))],
+                anchorOf(event, event.currentTarget as Element),
+              ),
+          },
+        ]}
+      />
     {/if}
   </main>
 
@@ -1063,6 +1226,41 @@
   .sidebar-section {
     display: grid;
     gap: var(--space-1);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .section-head .add {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-right: var(--space-1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-secondary);
+  }
+
+  .section-head .add:hover {
+    background: var(--surface-sunken);
+    color: var(--text);
+  }
+
+  .section-head .add:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+  }
+
+  .section-head .add svg {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    stroke-width: 1.5;
   }
 
   .sidebar-section h2 {

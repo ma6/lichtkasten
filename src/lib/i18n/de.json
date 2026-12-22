@@ -299,5 +299,30 @@
     "added": "{n} Fotos in die Ablage gelegt",
     "added_one": "1 Foto in die Ablage gelegt",
     "already": "Schon in der Ablage"
+  },
+  "albums": {
+    "title": "Alben",
+    "new": "Neues Album",
+    "newMenu": "Neues Album …",
+    "newName": "Name des Albums",
+    "renameLabel": "Neuer Name für „{name}“",
+    "rename": "Umbenennen …",
+    "dissolve": "Album auflösen …",
+    "dissolveQuestion": "Album „{name}“ auflösen?",
+    "dissolveText": "Die Fotos bleiben, wo sie sind; nur das Album verschwindet aus ihren Begleitdateien.",
+    "dissolveConfirm": "Album auflösen",
+    "dissolveCancel": "Album behalten",
+    "dissolved": "Album „{name}“ aufgelöst",
+    "addTo": "Zum Album hinzufügen",
+    "removeFrom": "Aus dem Album entfernen",
+    "added": "{n} Fotos zum Album „{album}“ hinzugefügt",
+    "added_one": "1 Foto zum Album „{album}“ hinzugefügt",
+    "removed": "{n} Fotos aus dem Album genommen",
+    "removed_one": "1 Foto aus dem Album genommen",
+    "failed": "{n} Fotos ließen sich nicht ändern, zum Beispiel in schreibgeschützten Ordnern.",
+    "failed_one": "Ein Foto ließ sich nicht ändern, zum Beispiel in einem schreibgeschützten Ordner.",
+    "note": "Album: Fotos aus allen Ordnern, die Lichtkasten kennt",
+    "empty": "In diesem Album sind noch keine Fotos. Wähl Fotos aus und leg sie mit „Zum Album hinzufügen“ hinein oder zieh sie auf das Album.",
+    "trayAction": "In Album legen"
   }
 }

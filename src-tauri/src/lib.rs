@@ -1,4 +1,5 @@
 mod ai;
+mod albums;
 mod folder;
 mod files;
 mod folderfile;
@@ -160,7 +161,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
         }
         if let Some(item) = submenu.get(menu::SAVE_FOLDER_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::save_folder_label(&labels, state.folder_saved));
-            let _ = item.set_enabled(state.folder_open);
+            let _ = item.set_enabled(state.folder_open && !state.album_open);
         }
     }
 }
@@ -490,9 +491,13 @@ pub fn run() {
             watch::watch_folder,
             sidecar::update_sidecars,
             sidecar::sidecar_fields,
-            index::known_albums,
             index::known_tags,
-            index::album_photos,
+            albums::albums,
+            albums::create_album,
+            albums::album_entries,
+            albums::change_album,
+            albums::rename_album,
+            albums::dissolve_album,
             paths::reveal_paths,
             paths::open_with_default_app,
             paths::copy_paths

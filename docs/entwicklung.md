@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
@@ -331,6 +332,19 @@ Ziel ist das Element mit `data-drop-folder` unter dem Zeiger
 (`FolderTree`), markiert mit `.drop-target`. Das Namensfeld ist ein
 `<input>` in der Zelle (`renaming`), Return übernimmt, Esc bricht ab,
 Wegklicken übernimmt wie im Finder.
+
+**Alben (#19):** `albums.rs`. Die Mitgliedschaft steht im Sidecar
+(`lichtkasten:albums`, „ID Name“); `albums` führt die Alben des Index mit
+den hier angelegten, noch leeren aus `state.json` (`albums`) zusammen.
+`create_album` vergibt eine UUID (v4). `change_album` nimmt volle Pfade und
+ändert die Sidecars ordnerweise (`change_at`, danach `sidecars_changed`);
+`rename_album` und `dissolve_album` gehen über alle Mitglieder laut Index.
+Im Frontend ist ein Album ein Ordner mit `path` „/“ und Namen relativ dazu
+(`openAlbum`, `album_entries`), mit Überschriften wie bei Unterordnern; so
+gelten Sterne, Tags, Papierkorb, Umbenennen und Verschieben unverändert.
+Die Sortierung gilt dort nur für die Sitzung, und weder Überwachung noch
+`.lichtkasten` gelten für „/“. Umbenennen und Verschieben lassen den Index
+die betroffenen Ordner neu lesen; `index://albums` lädt die Liste neu.
 
 **Ablage (#18):** `tray.rs` hält die Pfade unter `tray` in `state.json`
 (`tray_items`, `set_tray`, beide sagen je Pfad, ob die Datei noch da ist).

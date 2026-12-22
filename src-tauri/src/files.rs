@@ -177,23 +177,49 @@ pub fn move_into(path: &Path, target: &Path) -> Result<PathBuf, FileError> {
 
 /// Renames a photo of `folder` (#27). `name` may lie in a subfolder (#14).
 #[tauri::command]
-pub async fn rename_photo(folder: String, name: String, new_name: String) -> Result<(), FileError> {
-    crate::blocking(move || rename(Path::new(&folder), &name, &new_name)).await
+pub async fn rename_photo(app: tauri::AppHandle, folder: String, name: String, new_name: String) -> Result<(), FileError> {
+    crate::blocking(move || {
+        rename(Path::new(&folder), &name, &new_name)?;
+        let (dir, _) = folder::split_name(Path::new(&folder), &name);
+        reindex(&app, [dir]);
+        Ok(())
+    })
+    .await
+}
+
+/// The index reads these folders again, so albums (#19) find moved photos.
+fn reindex(app: &tauri::AppHandle, dirs: impl IntoIterator<Item = PathBuf>) {
+    use tauri::Manager;
+    if let Some(index) = app.try_state::<std::sync::Arc<crate::index::Index>>() {
+        for dir in dirs {
+            index.read_first(dir);
+        }
+    }
 }
 
 /// Moves photos (full paths) into `target`. Every photo is tried; the
 /// result says where each went or why it stayed.
 #[tauri::command]
-pub async fn move_photos(paths: Vec<String>, target: String) -> Vec<Moved> {
+pub async fn move_photos(app: tauri::AppHandle, paths: Vec<String>, target: String) -> Vec<Moved> {
     crate::blocking(move || {
         let target = Path::new(&target);
-        paths
+        let moved: Vec<Moved> = paths
             .into_iter()
             .map(|from| match move_into(Path::new(&from), target) {
                 Ok(to) => Moved { from, to: Some(to.to_string_lossy().into_owned()), error: None },
                 Err(error) => Moved { from, to: None, error: Some(error) },
             })
-            .collect()
+            .collect();
+        let mut dirs: Vec<PathBuf> = moved
+            .iter()
+            .filter(|m| m.to.is_some())
+            .filter_map(|m| Path::new(&m.from).parent().map(Path::to_path_buf))
+            .collect();
+        dirs.sort();
+        dirs.dedup();
+        dirs.push(target.to_path_buf());
+        reindex(&app, dirs);
+        moved
     })
     .await
 }

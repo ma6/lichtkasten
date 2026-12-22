@@ -150,13 +150,17 @@ impl Index {
         out
     }
 
-    /// Forgets photos of `folder` that are no longer there.
-    fn keep_only(&self, folder: &Path, present: &HashSet<String>) {
+    /// Forgets photos of `folder` that are no longer there; returns how many.
+    fn keep_only(&self, folder: &Path, present: &HashSet<String>) -> usize {
         let known: Vec<String> = self.headers(folder).into_keys().collect();
         let db = self.db.lock().unwrap();
+        let mut gone = 0;
         for name in known.iter().filter(|n| !present.contains(*n)) {
-            let _ = db.execute("DELETE FROM photos WHERE folder = ?1 AND name = ?2", params![folder.to_string_lossy(), name]);
+            gone += db
+                .execute("DELETE FROM photos WHERE folder = ?1 AND name = ?2", params![folder.to_string_lossy(), name])
+                .unwrap_or(0);
         }
+        gone
     }
 
     /// All albums known across folders, by name.
@@ -252,7 +256,7 @@ impl Index {
                 // A folder that is gone takes its rows along; one that is
                 // only unreachable (unmounted disk) keeps them.
                 if e.kind() == std::io::ErrorKind::NotFound && folder.parent().is_some_and(Path::exists) {
-                    self.keep_only(folder, &HashSet::new());
+                    return self.keep_only(folder, &HashSet::new()) > 0;
                 }
                 return false;
             }
@@ -302,7 +306,8 @@ impl Index {
             emit(batch);
         }
         let present: HashSet<String> = photos.into_iter().map(|(name, ..)| name).collect();
-        self.keep_only(folder, &present);
+        // Photos that went away may have been in albums.
+        albums_changed |= self.keep_only(folder, &present) > 0;
         albums_changed
     }
 }
@@ -406,17 +411,6 @@ pub fn sidecars_changed<'a>(app: &AppHandle, folder: &Path, names: impl Iterator
         index.put_sidecar(&dir, &file, &fields.tags, &fields.albums, mtime);
     }
     let _ = app.emit_to("main", ALBUMS_EVENT, ());
-}
-
-#[tauri::command]
-pub fn known_albums(index: tauri::State<'_, Arc<Index>>) -> Vec<AlbumInfo> {
-    index.albums()
-}
-
-/// The photos of an album, from every folder the index knows.
-#[tauri::command]
-pub fn album_photos(index: tauri::State<'_, Arc<Index>>, id: String) -> Vec<String> {
-    index.album_members(&id).into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
 }
 
 #[tauri::command]

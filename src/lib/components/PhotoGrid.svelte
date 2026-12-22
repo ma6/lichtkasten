@@ -57,6 +57,8 @@
     ondropfolder?: (names: string[], folder: string) => void;
     /** Key A or photos dropped on the tray (#18); without names the selection. */
     ontray?: (names?: string[]) => void;
+    /** Photos dropped on an album in the sidebar (#19). */
+    ondropalbum?: (names: string[], id: string) => void;
   }
 
   let {
@@ -77,6 +79,7 @@
     onrenamed = () => {},
     ondropfolder = () => {},
     ontray = () => {},
+    ondropalbum = () => {},
   }: Props = $props();
 
   // --- Renaming (#27) -----------------------------------------------------
@@ -130,7 +133,7 @@
 
   function folderAt(x: number, y: number): HTMLElement | null {
     const element = document.elementFromPoint(x, y);
-    const row = element?.closest<HTMLElement>("[data-drop-folder], [data-drop-tray]");
+    const row = element?.closest<HTMLElement>("[data-drop-folder], [data-drop-tray], [data-drop-album]");
     return row ?? null;
   }
 
@@ -165,6 +168,7 @@
       const folder = dropTarget?.dataset.dropFolder;
       if (drop && folder) ondropfolder(drag.names, folder);
       else if (drop && dropTarget?.dataset.dropTray !== undefined) ontray(drag.names);
+      else if (drop && dropTarget?.dataset.dropAlbum) ondropalbum(drag.names, dropTarget.dataset.dropAlbum);
       if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
     }
     dropTarget?.classList.remove("drop-target");
