@@ -194,13 +194,15 @@
 
 
   /** Picks up a folder Rust has opened (menu, dialog, later drag and drop). */
-  async function takePending() {
+  /** Opens a folder handed over (Finder, command line, Dock); whether there was one. */
+  async function takePending(): Promise<boolean> {
     const pending = await invoke<{ path: string; select: string | null; view: boolean } | null>("take_pending_open");
-    if (pending === null) return;
+    if (pending === null) return false;
     viewing = false;
     void loadSidebar();
     await openRoot(pending.path, pending.select);
     if (pending.view && folder.selected !== null) viewing = true;
+    return true;
   }
 
   /** A recent folder from the start screen: through Rust, like the menu. */
@@ -1320,7 +1322,7 @@
     void getCurrentWindow()
       .title()
       .then((title) => (appTitle = title));
-    void loadPhotoFolders();
+    const foldersLoaded = loadPhotoFolders();
     const stops = [
       listen(PHOTO_FOLDERS_EVENT, () => {
         void loadPhotoFolders();
@@ -1374,7 +1376,12 @@
     void loadSidebar();
     void loadTray();
     void loadAlbums();
-    void takePending();
+    // Nothing handed over: the timeline of the photo folders (#56).
+    void takePending().then(async (opened) => {
+      if (opened) return;
+      await foldersLoaded;
+      if (folder.status === "idle") openOverview("timeline");
+    });
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);

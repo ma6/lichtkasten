@@ -479,7 +479,8 @@ in `state.json`; fehlt der Schlüssel, gilt der Ordner Bilder
 einem vorhandenen kommt nicht dazu, ein übergeordneter ersetzt seine
 Unterordner (`with_added`). Befehle `photo_folders`, `add_photo_folder`,
 `remove_photo_folder`, Event `photo-folders://changed` an alle Fenster.
-Zeitleiste, Karte und Personen fragen nur die Fotoordner ab
+Ohne übergebenen Ordner (`take_pending_open` liefert nichts) startet die App
+mit der Zeitleiste (#56). Zeitleiste, Karte und Personen fragen nur die Fotoordner ab
 (`photo_folders::roots`); gemerkte Ordner sind reine Lesezeichen. Im
 Frontend: `photo-folders.svelte.ts`, Einstellungen › Fotoordner
 (`PhotoFoldersSection`), `NoPhotoFolders` in leeren Übersichten,

@@ -214,6 +214,7 @@ with this.
 
 ### Timeline
 
+Lichtkasten opens with the timeline, unless you open it with a folder.
 **Timeline** at the top of the sidebar (or **View → Timeline**) shows the
 photos and videos of all your photo folders and their subfolders in one
 grid, newest first, with a heading for each month. The years at the right
