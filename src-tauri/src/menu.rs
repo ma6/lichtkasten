@@ -29,6 +29,9 @@ pub const UNDO_ID: &str = "undo";
 /// Our own Select All: all photos in the grid, text in a text field (#37).
 pub const SELECT_ALL_ID: &str = "select-all";
 
+/// Save the folder shown, or stop saving it (#10); the frontend does it.
+pub const SAVE_FOLDER_ID: &str = "save-folder";
+
 /// Show or hide the photo's details in the single view (#8).
 pub const INFO_ID: &str = "info";
 
@@ -41,6 +44,10 @@ pub struct MenuState {
     pub trash_enabled: bool,
     /// The details panel is shown.
     pub info_shown: bool,
+    /// A folder is shown in the content (Save Folder works).
+    pub folder_open: bool,
+    /// That folder is saved (the item reads Remove from Saved).
+    pub folder_saved: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -80,6 +87,8 @@ pub struct Labels {
     pub clear_recent: &'static str,
     pub close_window: &'static str,
     pub trash: &'static str,
+    pub save_folder: &'static str,
+    pub unsave_folder: &'static str,
     pub edit: &'static str,
     pub undo: &'static str,
     pub redo: &'static str,
@@ -116,6 +125,8 @@ pub fn labels(lang: Lang) -> Labels {
             clear_recent: "Liste leeren",
             close_window: "Fenster schließen",
             trash: "In den Papierkorb legen",
+            save_folder: "Ordner merken",
+            unsave_folder: "Nicht mehr merken",
             edit: "Bearbeiten",
             undo: "Widerrufen",
             redo: "Wiederholen",
@@ -149,6 +160,8 @@ pub fn labels(lang: Lang) -> Labels {
             clear_recent: "Clear Menu",
             close_window: "Close Window",
             trash: "Move to Trash",
+            save_folder: "Save Folder",
+            unsave_folder: "Remove from Saved",
             edit: "Edit",
             undo: "Undo",
             redo: "Redo",
@@ -169,6 +182,11 @@ pub fn labels(lang: Lang) -> Labels {
             zoom: "Zoom",
         },
     }
+}
+
+/// "Save Folder" or "Remove from Saved", for the folder shown.
+pub fn save_folder_label(l: &Labels, saved: bool) -> &'static str {
+    if saved { l.unsave_folder } else { l.save_folder }
 }
 
 /// "Show Info" or "Hide Info", as the panel is now.
@@ -199,6 +217,13 @@ pub fn build<R: Runtime>(
     let about = MenuItem::with_id(app, ABOUT_ID, &l.about, true, None::<&str>)?;
     // Not the predefined item, so the app decides what ⌘W closes.
     let close_window = MenuItem::with_id(app, CLOSE_WINDOW_ID, l.close_window, true, Some("CmdOrCtrl+W"))?;
+    let save_folder = MenuItem::with_id(
+        app,
+        SAVE_FOLDER_ID,
+        save_folder_label(&l, state.folder_saved),
+        state.folder_open,
+        None::<&str>,
+    )?;
     // ⌘⌫ as in the Finder.
     let trash = MenuItem::with_id(app, TRASH_ID, l.trash, state.trash_enabled, Some("CmdOrCtrl+Backspace"))?;
     // Not the predefined item: that goes to the WebView's text editing
@@ -278,6 +303,8 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
+                &save_folder,
+                &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,
                 &close_window,
@@ -295,6 +322,8 @@ pub fn build<R: Runtime>(
             &[
                 &open_folder,
                 &open_recent,
+                &PredefinedMenuItem::separator(app)?,
+                &save_folder,
                 &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,

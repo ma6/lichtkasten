@@ -1,6 +1,7 @@
 mod folder;
 mod menu;
 mod recent;
+mod saved;
 #[cfg(target_os = "macos")]
 mod services;
 mod thumbs;
@@ -139,6 +140,10 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
         if let Some(item) = submenu.get(menu::INFO_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::info_label(&labels, state.info_shown));
         }
+        if let Some(item) = submenu.get(menu::SAVE_FOLDER_ID).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_text(menu::save_folder_label(&labels, state.folder_saved));
+            let _ = item.set_enabled(state.folder_open);
+        }
     }
 }
 
@@ -236,6 +241,14 @@ fn choose_folder(app: AppHandle) {
 #[tauri::command]
 fn open_recent_folder(app: AppHandle, path: String) {
     open_folder(&app, PathBuf::from(path), None);
+}
+
+/// "Show in Finder" from the sidebar's context menu. From Rust, so the
+/// opener scope of the webview stays limited to web links.
+#[tauri::command]
+fn reveal_folder(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
 
 /// System Settings at Privacy & Security › Files and Folders, where the
@@ -374,6 +387,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "recent://changed", ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
+            } else if id == menu::SAVE_FOLDER_ID {
+                let _ = app.emit_to("main", "menu://save-folder", ());
             } else if id == menu::INFO_ID {
                 let _ = app.emit_to("main", "menu://info", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
@@ -426,7 +441,12 @@ pub fn run() {
             trash::undo_trash,
             recent::recent_folders,
             recent::remove_recent_folder,
-            recent::clear_recent_folders
+            recent::clear_recent_folders,
+            saved::saved_folders,
+            saved::save_folder,
+            saved::unsave_folder,
+            saved::reorder_saved,
+            reveal_folder
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
