@@ -487,6 +487,21 @@ zeigen“ öffnet den echten Ordner mit `openFolder(dir, { select })`. Die
 Seitenleiste hat oben den Abschnitt „Übersicht“ (`OverviewList`), das Menü
 Darstellung den Eintrag „Zeitleiste“ (`menu://timeline`).
 
+**Karte (#29):** `MapView.svelte` mit MapLibre GL (BSD-3-Clause, per
+`import()` erst geladen, wenn die Karte startet). Der Kartenstil steht als
+`STYLE_URL` in `src/lib/map/style.ts` (OpenFreeMap „liberty“); die CSP in
+`tauri.conf.json` erlaubt genau diesen Host in `connect-src` und `img-src`,
+dazu `worker-src blob:` für den Worker von MapLibre (`points.test.ts` prüft
+beides). Vor der Zustimmung (`mapAllowed`, Einstellungen › Datenschutz,
+`PrivacySection`) wird nichts geladen. `map_points` liefert die Fotos der
+gemerkten Ordner mit Ort aus dem Index (ohne 0/0 und ungültige Werte).
+Bündel macht die GeoJSON-Quelle selbst (`cluster: true`); ein Klick zoomt
+mit `getClusterExpansionZoom`. Der Streifen unten zeigt die Fotos im
+Ausschnitt (`pointsIn`, neueste zuerst, höchstens 200) und funktioniert
+auch ohne Netz. „Im Raster zeigen“ öffnet sie als Sammlung `place`
+(`collection_entries`). Die Karte ersetzt den Inhalt (`showingMap`), bis
+etwas anderes geöffnet wird.
+
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft
 vorher `preventDefault()` auf (Svelte delegiert `contextmenu` an die Wurzel,

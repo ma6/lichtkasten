@@ -930,7 +930,7 @@ function collectionEntries(collection: Collection): Promise<Entry[]> {
  * Shows a collection. The timeline is sorted by date with a heading per
  * month; a place or a person is grouped by folder, as an album is.
  */
-export async function openCollection(collection: Collection): Promise<void> {
+export async function openCollection(collection: Collection, select?: string): Promise<void> {
   const mine = ++generation;
   if (isTauri()) void invoke("cancel_scan");
   const timeline = collection.kind === "timeline";
@@ -959,6 +959,9 @@ export async function openCollection(collection: Collection): Promise<void> {
   folder.entries = sortByName(entries);
   countKinds(entries);
   folder.status = "done";
+  // A photo from the map strip (#29): its name is its path below "/".
+  const name = select?.replace(/^\/+/, "");
+  if (name && entries.some((e) => e.name === name)) setSelection({ selected: name, chosen: new Set([name]), anchor: name });
 }
 
 async function refreshCollection(): Promise<void> {

@@ -8,9 +8,11 @@
   import "$lib/styles/settings.css";
   import AppearanceSection from "$lib/components/AppearanceSection.svelte";
   import UpdatesSection from "$lib/components/UpdatesSection.svelte";
+  import PrivacySection from "$lib/components/PrivacySection.svelte";
 
   const SECTIONS = [
     { id: "appearance", label: "appearance.title" },
+    { id: "privacy", label: "privacy.title" },
     { id: "updates", label: "update.title" },
   ] as const;
   // Keep in step with SETTINGS_SECTIONS in src-tauri/src/lib.rs.
@@ -93,6 +95,8 @@
     <div id="panel-{active}" role="tabpanel" aria-labelledby="tab-{active}">
       {#if active === "appearance"}
         <AppearanceSection />
+      {:else if active === "privacy"}
+        <PrivacySection />
       {:else}
         <UpdatesSection />
       {/if}

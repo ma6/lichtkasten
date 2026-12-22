@@ -527,5 +527,31 @@
     "years": "Years",
     "noSaved": "Save folders with “Save Folder” in the File menu or a folder’s context menu, so their photos appear here.",
     "empty": "Lichtkasten hasn’t found any photos in your saved folders yet. It reads them in the background and shows them here as they come."
+  },
+  "map": {
+    "title": "Map",
+    "consent": "The map loads its tiles from OpenFreeMap over the internet. The service sees your IP address and the part of the map you look at, but no photos and none of your photos’ coordinates.",
+    "allow": "Load Map",
+    "later": "You can turn this off again in Settings under Privacy.",
+    "offline": "The map can’t be reached right now. You’ll still find your photos with a place below.",
+    "loading": "Reading the places of your photos…",
+    "noPlaces": "Lichtkasten hasn’t found any photos with a place in your saved folders yet. Whether a photo has a place depends on the camera: phones usually save it.",
+    "noSaved": "Save folders with “Save Folder” in the File menu, so their photos with a place appear here.",
+    "inView": "{n} photos in this part of the map",
+    "inView_one": "1 photo in this part of the map",
+    "more": "newest {n} shown",
+    "showInGrid": "Show in Grid",
+    "place": "Photos from the Map",
+    "label": "Map with your photos",
+    "strip": "Photos in this part of the map",
+    "placeNote": "Photos from the part of the map you chose"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "What Lichtkasten loads from the internet and what it works out on your Mac.",
+    "map": {
+      "label": "Load map",
+      "hint": "The map loads tiles from OpenFreeMap. The service sees your IP address and the part of the map, no photos."
+    }
   }
 }

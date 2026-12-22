@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: lk-thumb: lk-image:; media-src lk-video:; connect-src ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: lk-thumb: lk-image: https://tiles.openfreemap.org; media-src lk-video:; connect-src ipc: http://ipc.localhost https://tiles.openfreemap.org; worker-src 'self' blob:",
       "devCsp": null
     }
   },

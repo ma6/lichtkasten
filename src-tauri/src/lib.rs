@@ -63,7 +63,7 @@ const SETTINGS_WINDOW: &str = "settings";
 const ABOUT_WINDOW: &str = "about";
 
 /// Sections of the settings window, see routes/settings/+page.svelte.
-const SETTINGS_SECTIONS: [&str; 2] = ["appearance", "updates"];
+const SETTINGS_SECTIONS: [&str; 3] = ["appearance", "privacy", "updates"];
 
 /// Opens the settings window, or focuses it if it is already open; with
 /// `section`, at that section. The frontend passes the translated title.
@@ -463,6 +463,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://cleanup", ());
             } else if id == menu::TIMELINE_ID {
                 let _ = app.emit_to("main", "menu://timeline", ());
+            } else if id == menu::MAP_ID {
+                let _ = app.emit_to("main", "menu://map", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
@@ -551,6 +553,7 @@ pub fn run() {
             albums::album_entries,
             collections::timeline_entries,
             collections::collection_entries,
+            collections::map_points,
             albums::change_album,
             albums::rename_album,
             albums::dissolve_album,

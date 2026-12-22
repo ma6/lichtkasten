@@ -68,6 +68,7 @@
   import Tray from "$lib/components/Tray.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
+  import MapView from "$lib/components/MapView.svelte";
   import { monthKey, monthLabel } from "$lib/timeline";
   import {
     addToAlbum,
@@ -534,12 +535,28 @@
 
   // --- Overviews (#31) -----------------------------------------------------
 
-  /** The overview shown in the grid, if any. */
-  const overview = $derived<Overview | null>(folder.collection?.kind === "timeline" ? "timeline" : null);
+  /** The map instead of the content (#29); opening anything else closes it. */
+  let showingMap = $state(false);
+  $effect(() => {
+    if (folder.status === "loading") untrack(() => (showingMap = false));
+  });
+
+  /** The overview shown, if any. */
+  const overview = $derived<Overview | null>(
+    showingMap ? "map" : folder.collection?.kind === "timeline" ? "timeline" : null,
+  );
 
   function openOverview(which: Overview) {
     if (viewing) closeView();
+    if (editing || cleaning) return;
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
+    else showingMap = true;
+  }
+
+  /** Photos from the map as a collection; with `path`, that one large. */
+  async function openPlace(paths: string[], path?: string) {
+    await openCollection({ kind: "place", name: t("map.place"), paths }, path);
+    if (path !== undefined && folder.selected !== null) viewing = true;
   }
 
   /** In the timeline, an album and the like: the photo's own folder, with it selected. */
@@ -1173,6 +1190,7 @@
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
       listen("menu://timeline", () => openOverview("timeline")),
+      listen("menu://map", () => openOverview("map")),
       listen("index://albums", () => {
         void loadAlbums();
         if (folder.album) void refreshFolder();
@@ -1271,7 +1289,9 @@
       <p class="drop-notice" role="status">{dropNotice}</p>
     {/if}
 
-    {#if folder.status === "idle"}
+    {#if showingMap}
+      <MapView hasSaved={tree.saved.length > 0} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+    {:else if folder.status === "idle"}
       <div class="start">
         <h1>{t("home.title")}</h1>
         <p class="text-secondary">{t("home.empty")}</p>
@@ -1373,7 +1393,13 @@
       <header class="folder-head">
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">
-          {folder.album ? t("albums.note") : overview === "timeline" ? t("timeline.note") : folder.path}
+          {folder.album
+            ? t("albums.note")
+            : overview === "timeline"
+              ? t("timeline.note")
+              : folder.collection?.kind === "place"
+                ? t("map.placeNote")
+                : folder.path}
         </p>
         <div class="toolbar">
           {#if folder.status === "loading"}

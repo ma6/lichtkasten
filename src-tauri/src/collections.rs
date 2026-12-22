@@ -44,6 +44,43 @@ pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> R
     .await)
 }
 
+/// A photo with a place, for the map (#29).
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct MapPoint {
+    pub path: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub taken: Option<String>,
+    /// For the thumbnail URL, as `Entry::modified`.
+    pub modified: u64,
+}
+
+/// The photos of the saved folders that know where they were taken (#29).
+#[tauri::command]
+pub async fn map_points(app: AppHandle, index: State<'_, Arc<Index>>) -> Result<Vec<MapPoint>, ()> {
+    let index = Arc::clone(&index);
+    let roots = saved_roots(&app);
+    Ok(crate::blocking(move || points_of(index.photos_under(&roots))).await)
+}
+
+fn points_of(photos: Vec<crate::index::Indexed>) -> Vec<MapPoint> {
+    photos
+        .into_iter()
+        .filter_map(|p| {
+            let (lat, lon) = (p.lat?, p.lon?);
+            // 0/0 is where broken GPS data points, in the sea off Africa.
+            let valid = lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0;
+            (valid && (lat, lon) != (0.0, 0.0)).then(|| MapPoint {
+                path: p.path.to_string_lossy().into_owned(),
+                lat,
+                lon,
+                taken: p.taken,
+                modified: p.mtime,
+            })
+        })
+        .collect()
+}
+
 /// The entries of photos given by full path (a place on the map, a person).
 #[tauri::command]
 pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>) -> Result<Vec<Entry>, ()> {
@@ -93,6 +130,25 @@ mod tests {
         let paths: Vec<PathBuf> = photos.into_iter().map(|p| p.path).collect();
         let entries = folder::entries_at(&paths);
         println!("timeline: {} entries ({with_place} with a place) in {:?}", entries.len(), start.elapsed());
+    }
+
+    #[test]
+    fn map_points_leave_out_photos_without_a_real_place() {
+        let at = |lat: Option<f64>, lon: Option<f64>| crate::index::Indexed {
+            path: PathBuf::from("/a.jpg"),
+            mtime: 0,
+            taken: None,
+            lat,
+            lon,
+        };
+        let points = points_of(vec![
+            at(Some(52.5), Some(13.4)),
+            at(None, None),
+            at(Some(0.0), Some(0.0)),
+            at(Some(95.0), Some(10.0)),
+        ]);
+        assert_eq!(points.len(), 1);
+        assert_eq!((points[0].lat, points[0].lon), (52.5, 13.4));
     }
 
     #[test]

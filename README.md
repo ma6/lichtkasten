@@ -211,6 +211,21 @@ Only saved folders are in the timeline: save a folder with **File → Save
 Folder**, and Lichtkasten reads its photos in the background. The first time
 this takes a while for many photos; after that only what changed is read.
 
+### Map
+
+**Map** at the top of the sidebar (or **View → Map**) shows the photos of
+your saved folders that know where they were taken, as circles with the
+number of photos. Click a circle to zoom in. Below the map, a strip shows
+the photos in the part of the map you see; click one to see it large, or
+choose **Show in Grid** to see them all in the grid. Phones usually save
+the place with a photo; many cameras don’t.
+
+The map tiles come from [OpenFreeMap](https://openfreemap.org) over the
+internet, map data © OpenStreetMap contributors. Nothing is loaded before
+you choose **Load Map** the first time; turn it off again under
+**Settings → Privacy**. If the map can’t be reached, the strip with your
+photos still works.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -421,6 +436,10 @@ them together with the photos in the Finder.
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
+- The map loads its tiles from OpenFreeMap, but only after you chose
+  **Load Map** once. The service sees your IP address and the part of the
+  map you look at; no photos and none of their coordinates are sent. Turn
+  it off under **Settings → Privacy**.
 - Thumbnails and a search index (capture dates, places, tags and albums of
   the folders you open or save, and what **Tidy Up** measured: sharpness,
   brightness and a fingerprint of each photo for finding similar ones,

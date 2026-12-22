@@ -1,0 +1,315 @@
+<script lang="ts">
+  // The map (#29): photos of the saved folders that know where they were
+  // taken, bundled into circles with a count. Nothing is loaded from the
+  // internet before "Load Map" was chosen once (settings.mapAllowed); the
+  // map library itself is part of the app. Below the map, a strip with the
+  // photos in the part of the map shown; it also works when the map can't
+  // be reached.
+  import { onDestroy } from "svelte";
+  import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+  import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from "maplibre-gl";
+  import "maplibre-gl/dist/maplibre-gl.css";
+  import { i18n, t } from "$lib/i18n/index.svelte";
+  import { formatNumber } from "$lib/format";
+  import { setSetting, settings } from "$lib/settings.svelte";
+  import { STYLE_URL } from "$lib/map/style";
+  import { boundsOf, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
+
+  interface Props {
+    /** Whether any folder is saved: without one there is nothing to show. */
+    hasSaved: boolean;
+    /** "Show in Grid": these photos as a collection. */
+    onshowgrid: (paths: string[]) => void;
+    /** A click on a photo in the strip: these photos, that one large. */
+    onopen: (paths: string[], path: string) => void;
+  }
+
+  let { hasSaved, onshowgrid, onopen }: Props = $props();
+
+  /** At most this many thumbnails in the strip, the newest. */
+  const STRIP_MAX = 200;
+
+  let points = $state<MapPoint[] | null>(null);
+  let inView = $state<MapPoint[]>([]);
+  let offline = $state(false);
+  let container = $state<HTMLDivElement>();
+  let map: MapLibre | null = null;
+
+  async function loadPoints() {
+    const list = isTauri() ? await invoke<MapPoint[]>("map_points") : [];
+    points = list;
+    inView = [...list].sort(newestFirst);
+  }
+  void loadPoints();
+
+  /** A colour token as the map wants it (it knows no CSS variables). */
+  function tokenColour(name: string): string {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }
+
+  function updateInView() {
+    if (!map || !points) return;
+    const b = map.getBounds();
+    inView = pointsIn(points, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+  }
+
+  async function startMap(element: HTMLDivElement, list: MapPoint[]) {
+    const maplibre = (await import("maplibre-gl")).default;
+    const accent = tokenColour("--accent");
+    const accentText = tokenColour("--accent-text");
+    const box = boundsOf(list);
+    map = new maplibre.Map({
+      container: element,
+      style: STYLE_URL,
+      bounds: box ?? undefined,
+      fitBoundsOptions: { padding: 48, maxZoom: 14 },
+      center: box ? undefined : [10, 50],
+      zoom: box ? undefined : 3,
+      attributionControl: { compact: false },
+      dragRotate: false,
+      pitchWithRotate: false,
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+    let styled = false;
+    map.on("error", () => {
+      // Without its style the map shows nothing; tiles that fail later
+      // leave gaps, which the map shows itself.
+      if (!styled) offline = true;
+    });
+    map.on("load", () => {
+      styled = true;
+      offline = false;
+      if (!map) return;
+      map.addSource("photos", { type: "geojson", data: toGeoJSON(list), cluster: true, clusterRadius: 48, clusterMaxZoom: 16 });
+      map.addLayer({
+        id: "clusters",
+        type: "circle",
+        source: "photos",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": accent,
+          "circle-stroke-color": accentText,
+          "circle-stroke-width": 2,
+          "circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 100, 24, 1000, 30],
+        },
+      });
+      map.addLayer({
+        id: "cluster-count",
+        type: "symbol",
+        source: "photos",
+        filter: ["has", "point_count"],
+        layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 12 },
+        paint: { "text-color": accentText },
+      });
+      map.addLayer({
+        id: "photo",
+        type: "circle",
+        source: "photos",
+        filter: ["!", ["has", "point_count"]],
+        paint: { "circle-color": accent, "circle-radius": 7, "circle-stroke-color": accentText, "circle-stroke-width": 2 },
+      });
+      updateInView();
+    });
+    map.on("moveend", updateInView);
+    map.on("click", "clusters", (event) => void zoomInto(event.features?.[0]));
+    map.on("click", "photo", (event) => {
+      const id = event.features?.[0]?.properties?.id;
+      const point = typeof id === "number" ? list[id] : undefined;
+      if (point) onopen([point.path], point.path);
+    });
+    for (const layer of ["clusters", "photo"]) {
+      map.on("mouseenter", layer, () => map && (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", layer, () => map && (map.getCanvas().style.cursor = ""));
+    }
+  }
+
+  /** A click on a circle: closer, until its photos stand apart. */
+  async function zoomInto(feature: MapGeoJSONFeature | undefined) {
+    if (!map || !feature || feature.geometry.type !== "Point") return;
+    const source = map.getSource("photos") as GeoJSONSource;
+    const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
+    map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom });
+  }
+
+  // The map starts once it may load and there is something to show.
+  $effect(() => {
+    if (!settings.mapAllowed || !container || !points || points.length === 0 || map) return;
+    void startMap(container, points);
+  });
+
+  // Turned off in the settings meanwhile: the map goes.
+  $effect(() => {
+    if (settings.mapAllowed || !map) return;
+    map.remove();
+    map = null;
+  });
+
+  onDestroy(() => {
+    map?.remove();
+    map = null;
+  });
+
+  function thumb(point: MapPoint): string {
+    return `${convertFileSrc(point.path, "lk-thumb")}?s=160&m=${point.modified}`;
+  }
+
+  const shown = $derived(inView.slice(0, STRIP_MAX));
+</script>
+
+<section class="map-view" aria-label={t("map.title")}>
+  <header class="head">
+    <h1>{t("map.title")}</h1>
+  </header>
+
+  {#if points === null}
+    <p class="message text-secondary">{t("map.loading")}</p>
+  {:else if points.length === 0}
+    <p class="message text-secondary">{hasSaved ? t("map.noPlaces") : t("map.noSaved")}</p>
+  {:else if !settings.mapAllowed}
+    <div class="consent">
+      <p>{t("map.consent")}</p>
+      <p class="text-secondary">{t("map.later")}</p>
+      <button class="button button--primary" type="button" onclick={() => setSetting("mapAllowed", true)}>
+        {t("map.allow")}
+      </button>
+    </div>
+  {:else}
+    <div class="map-box">
+      <div class="map" bind:this={container} role="region" aria-label={t("map.label")}></div>
+      {#if offline}
+        <p class="offline" role="status">{t("map.offline")}</p>
+      {/if}
+    </div>
+  {/if}
+
+  {#if points && points.length > 0}
+    <div class="strip-head">
+      <p class="text-secondary">
+        {t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })}{inView.length > STRIP_MAX
+          ? ` · ${t("map.more", { n: formatNumber(STRIP_MAX, i18n.locale) })}`
+          : ""}
+      </p>
+      <button class="button" type="button" disabled={inView.length === 0} onclick={() => onshowgrid(inView.map((p) => p.path))}>
+        {t("map.showInGrid")}
+      </button>
+    </div>
+    <ul class="strip" aria-label={t("map.strip")}>
+      {#each shown as point (point.path)}
+        <li>
+          <button
+            type="button"
+            class="photo"
+            title={point.path.slice(point.path.lastIndexOf("/") + 1)}
+            onclick={() => onopen(inView.map((p) => p.path), point.path)}
+          >
+            <img src={thumb(point)} alt="" loading="lazy" decoding="async" />
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+<style>
+  .map-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: 0 var(--space-6) var(--space-4);
+  }
+
+  .head h1 {
+    margin: 0;
+  }
+
+  .message,
+  .consent {
+    max-width: 36rem;
+  }
+
+  .consent {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  .consent p {
+    margin: 0;
+  }
+
+  .map-box {
+    position: relative;
+    flex: 1;
+    min-height: 200px;
+  }
+
+  .map {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+  }
+
+  .offline {
+    position: absolute;
+    inset: auto var(--space-4) var(--space-4) var(--space-4);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    color: var(--text);
+  }
+
+  .strip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .strip-head p {
+    margin: 0;
+  }
+
+  .strip {
+    display: flex;
+    gap: var(--space-1);
+    min-height: 88px;
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    overflow-x: auto;
+    list-style: none;
+  }
+
+  .photo {
+    display: block;
+    width: 80px;
+    height: 80px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+    cursor: default;
+  }
+
+  .photo:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  .photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+</style>
