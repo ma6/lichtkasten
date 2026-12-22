@@ -96,6 +96,7 @@ impl ImageBackend for MacBackend {
             longitude: coordinate(unsafe { kCGImagePropertyGPSLongitude }, unsafe { kCGImagePropertyGPSLongitudeRef }),
             width,
             height,
+            ai: None,
         })
     }
 }

@@ -1,3 +1,4 @@
+mod ai;
 mod folder;
 mod menu;
 mod paths;

@@ -178,7 +178,12 @@ pub async fn photo_size(path: String) -> Option<(u32, u32)> {
 /// videos and files ImageIO cannot read.
 #[tauri::command]
 pub async fn photo_info(path: String) -> Option<backend::PhotoInfo> {
-    tauri::async_runtime::spawn_blocking(move || backend::system().info(std::path::Path::new(&path)))
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        let mut info = backend::system().info(path)?;
+        info.ai = crate::ai::ai_of(path);
+        Some(info)
+    })
         .await
         .ok()
         .flatten()

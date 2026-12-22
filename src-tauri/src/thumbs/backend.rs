@@ -32,6 +32,9 @@ pub struct PhotoInfo {
     /// Pixels, the right way up.
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Made or edited with AI, if the file says so (#39). Filled by
+    /// `photo_info`, not by the backend.
+    pub ai: Option<crate::ai::AiInfo>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
