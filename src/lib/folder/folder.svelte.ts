@@ -2,7 +2,7 @@
 // the photos in batches over a Channel; nothing is copied or imported.
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
+import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 
 export type Kind = "image" | "raw" | "video";
 
@@ -136,6 +136,86 @@ export function openFolder(path: string): Promise<void> {
     }
   };
   return invoke("scan_folder", { path, onEvent: channel });
+}
+
+/**
+ * The fresh list from a re-read, keeping the old objects of unchanged
+ * photos, so the grid redraws only what changed. `same` when nothing did.
+ */
+export function mergeEntries(old: readonly Entry[], fresh: readonly Entry[]): { entries: Entry[]; same: boolean } {
+  const byName = new Map(old.map((e) => [e.name, e]));
+  let same = old.length === fresh.length;
+  const entries = fresh.map((entry, i) => {
+    const before = byName.get(entry.name);
+    // Every field counts: size, mtime, sidecar and (#12) stars.
+    const unchanged = before !== undefined && JSON.stringify(before) === JSON.stringify(entry);
+    if (!unchanged || old[i] !== before) same = false;
+    return unchanged ? before : entry;
+  });
+  return { entries, same };
+}
+
+let refreshing = false;
+let refreshAgain = false;
+
+/**
+ * Reads the open folder again, quietly, after the Finder or another app
+ * changed it (#11): new photos appear, removed ones go, changed ones get a
+ * new thumbnail (their mtime is in its URL). The selection stays where it
+ * can. At most one re-read runs; calls meanwhile make one more afterwards.
+ */
+export async function refreshFolder(): Promise<void> {
+  if (folder.status !== "done" || !isTauri()) return;
+  if (refreshing) {
+    refreshAgain = true;
+    return;
+  }
+  refreshing = true;
+  try {
+    do {
+      refreshAgain = false;
+      await rescan();
+    } while (refreshAgain);
+  } finally {
+    refreshing = false;
+  }
+}
+
+function rescan(): Promise<void> {
+  const mine = generation;
+  const path = folder.path;
+  let collected: Entry[] = [];
+  return new Promise((resolve) => {
+    const channel = new Channel<ScanEvent>();
+    channel.onmessage = (message) => {
+      // Another folder opened meanwhile: this result is stale.
+      if (mine !== generation || folder.path !== path) {
+        if (message.event === "finished" || message.event === "failed") resolve();
+        return;
+      }
+      if (message.event === "started") folder.writable = message.data.writable;
+      else if (message.event === "batch") collected = collected.concat(message.data.entries);
+      else if (message.event === "finished") {
+        const before = folder.entries.map((e) => e.name);
+        const merged = mergeEntries(folder.entries, sortByName(collected));
+        if (!merged.same) {
+          folder.entries = merged.entries;
+          const after = merged.entries.map((e) => e.name);
+          setSelection(folder.selected === null ? EMPTY : afterRemoval(selection(), before, after));
+        }
+        folder.images = message.data.images;
+        folder.videos = message.data.videos;
+        folder.folders = message.data.folders;
+        resolve();
+      } else if (message.event === "failed") {
+        // The folder itself is gone or unreadable now: say so, as on opening.
+        folder.reason = message.data.reason;
+        folder.status = "failed";
+        resolve();
+      }
+    };
+    invoke("scan_folder", { path, onEvent: channel }).catch(() => resolve());
+  });
 }
 
 /** Back to the start screen. */

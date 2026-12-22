@@ -172,6 +172,23 @@ export async function expand(path: string): Promise<void> {
   }
 }
 
+/**
+ * Folders the Finder changed (#11): read their subfolders again if they
+ * were read, and count them again if they were counted.
+ */
+export async function refreshTree(dirs: readonly string[]): Promise<void> {
+  for (const dir of dirs) {
+    if (tree.stats.has(dir)) refreshStats(dir);
+    if (!Array.isArray(tree.children.get(dir)) || !isTauri()) continue;
+    try {
+      const list = await invoke<Subfolder[]>("list_subfolders", { path: dir });
+      tree.children.set(dir, sortByName(list));
+    } catch (reason) {
+      tree.children.set(dir, reason as FailReason);
+    }
+  }
+}
+
 export function collapse(path: string): void {
   tree.expanded.delete(path);
 }

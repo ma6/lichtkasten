@@ -48,6 +48,7 @@ fn save(app: &AppHandle, list: &[String]) {
         let _ = store.save();
     }
     crate::refresh_menu(app);
+    crate::watch::refresh(app);
     let _ = app.emit_to("main", CHANGED_EVENT, ());
 }
 

@@ -2,6 +2,7 @@ mod folder;
 mod menu;
 mod recent;
 mod saved;
+mod watch;
 #[cfg(target_os = "macos")]
 mod services;
 mod thumbs;
@@ -355,6 +356,7 @@ pub fn run() {
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
             #[cfg(target_os = "macos")]
             services::register(app.handle());
+            app.manage(watch::Watch::start(app.handle().clone()));
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -446,6 +448,7 @@ pub fn run() {
             saved::save_folder,
             saved::unsave_folder,
             saved::reorder_saved,
+            watch::watch_folder,
             reveal_folder
         ])
         .build(tauri::generate_context!())

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderName, insertEntry, sortByName, type Entry } from "./folder.svelte";
+import { folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({ name, kind: "image", size: 1, modified: null, hasSidecar: false });
 
@@ -20,5 +20,22 @@ describe("folder", () => {
     expect(insertEntry(list, entry("IMG_2.jpg")).map((e) => e.name)).toEqual(["IMG_1.jpg", "IMG_2.jpg", "IMG_10.jpg"]);
     expect(insertEntry(list, entry("IMG_99.jpg")).map((e) => e.name)).toEqual(["IMG_1.jpg", "IMG_10.jpg", "IMG_99.jpg"]);
     expect(insertEntry(list, entry("IMG_1.jpg"))).toHaveLength(2);
+  });
+
+  it("keeps unchanged photos when a folder is read again", () => {
+    const old = ["a.jpg", "b.jpg", "c.jpg"].map(entry);
+    const fresh = [entry("a.jpg"), { ...entry("b.jpg"), modified: 5 }, entry("d.jpg")];
+    const { entries, same } = mergeEntries(old, fresh);
+    expect(same).toBe(false);
+    expect(entries[0]).toBe(old[0]);
+    expect(entries[1]).not.toBe(old[1]);
+    expect(entries.map((e) => e.name)).toEqual(["a.jpg", "b.jpg", "d.jpg"]);
+  });
+
+  it("notices when nothing changed", () => {
+    const old = ["a.jpg", "b.jpg"].map(entry);
+    const { entries, same } = mergeEntries(old, ["a.jpg", "b.jpg"].map(entry));
+    expect(same).toBe(true);
+    expect(entries[1]).toBe(old[1]);
   });
 });

@@ -17,13 +17,14 @@
     closeFolder,
     folder,
     openFolder,
+    refreshFolder,
     selection,
     setSelection,
     trashSelected,
     undoTrash,
     type TrashResult,
   } from "$lib/folder/folder.svelte";
-  import { isSaved, loadSidebar, openRoot, refreshStats, tree } from "$lib/folder/tree.svelte";
+  import { isSaved, loadSidebar, openRoot, refreshStats, refreshTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
@@ -192,6 +193,23 @@
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
 
+  // Watch the folder shown (#11); the saved ones Rust watches anyway.
+  /** The open folder as FSEvents names it (links resolved). */
+  let watchedPath = "";
+  $effect(() => {
+    const path = folder.status === "idle" ? null : folder.path;
+    if (!isTauri()) return;
+    void invoke<string | null>("watch_folder", { path }).then((real) => {
+      if (path === (folder.status === "idle" ? null : folder.path)) watchedPath = real ?? "";
+    });
+  });
+
+  /** The Finder or another app changed these folders (watch.rs). */
+  function onFsChanged(dirs: string[]) {
+    if (dirs.includes(folder.path) || (watchedPath !== "" && dirs.includes(watchedPath))) void refreshFolder();
+    void refreshTree(dirs);
+  }
+
   /** ⌘I: details beside the photo; remembered for the next single view. */
   function toggleInfo() {
     void setSetting("showInfo", !settings.showInfo);
@@ -272,6 +290,7 @@
       listen("recent://changed", () => void loadSidebar()),
       listen("saved://changed", () => void loadSidebar()),
       listen("menu://save-folder", toggleSaved),
+      listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
