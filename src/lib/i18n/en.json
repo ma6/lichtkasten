@@ -399,5 +399,44 @@
       "unreadable": "Lichtkasten couldn’t write the photo as a new file. Try “Export…” as JPEG.",
       "other": "The copy couldn’t be saved. Try again."
     }
+  },
+  "export": {
+    "menu": "Export…",
+    "trayAction": "Export…",
+    "title": "Export {n} Photos",
+    "title_one": "Export 1 Photo",
+    "size": "Size",
+    "sizeOriginal": "Original size",
+    "sizeEdge": "Long edge {n} px",
+    "sizeCustom": "Custom size",
+    "customEdge": "Long edge in pixels",
+    "format": "Format",
+    "formatHint": {
+      "jpeg": "Works everywhere, small files.",
+      "heic": "Smaller than JPEG at the same quality; not every app opens it.",
+      "png": "Lossless, large files."
+    },
+    "quality": "Quality",
+    "stripLocation": "Remove location",
+    "stripLocationHint": "The new files don’t reveal where the photos were taken.",
+    "target": "Destination folder",
+    "noTarget": "none chosen yet",
+    "chooseTarget": "Choose Folder…",
+    "chooseTitle": "Destination folder for the export",
+    "cancel": "Cancel",
+    "run": "Export {n} Photos",
+    "run_one": "Export 1 Photo",
+    "progress": "Exporting {done} of {total}…",
+    "done": "Exported {n} photos to “{folder}”",
+    "done_one": "Exported 1 photo to “{folder}”",
+    "doneSome": "Exported {n} photos to “{folder}”, {failed} failed",
+    "cancelled": "Export cancelled, {n} photos already exported",
+    "cancelled_one": "Export cancelled, 1 photo already exported",
+    "error": {
+      "readOnly": "Lichtkasten can’t write to the destination folder. Choose another folder.",
+      "notFound": "The photos are no longer there. They may have been moved in the Finder.",
+      "unreadable": "Lichtkasten couldn’t write the photos in this format. Try JPEG.",
+      "other": "The export didn’t work. Try again."
+    }
   }
 }

@@ -16,6 +16,23 @@ export const COLOUR_SCHEMES: readonly ColourScheme[] = ["system", "light", "dark
 export type UiLanguage = "system" | "de" | "en";
 export const UI_LANGUAGES: readonly UiLanguage[] = ["system", "de", "en"];
 
+/** What the export dialog chose last (#25). */
+export interface ExportChoice {
+  /** Long edge in pixels; null keeps the photo's size. */
+  longEdge: number | null;
+  format: "jpeg" | "heic" | "png";
+  /** 1 to 100. */
+  quality: number;
+  stripLocation: boolean;
+  /** The folder exported to last; null until there is one. */
+  target: string | null;
+}
+
+export const EXPORT_FORMATS: readonly ExportChoice["format"][] = ["jpeg", "heic", "png"];
+
+/** Seconds per photo in the slideshow (#26). */
+export const SLIDE_INTERVALS: readonly number[] = [3, 5, 10];
+
 export interface Settings {
   colourScheme: ColourScheme;
   uiLanguage: UiLanguage;
@@ -25,6 +42,8 @@ export interface Settings {
   thumbSize: number;
   /** The details panel beside the photo in the single view (#8). */
   showInfo: boolean;
+  exportChoice: ExportChoice;
+  slideInterval: number;
 }
 
 const oneOf =
@@ -41,6 +60,21 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   thumbSize: (value: unknown): value is number =>
     typeof value === "number" && Number.isInteger(value) && value >= CELL_MIN && value <= CELL_MAX,
   showInfo: isBoolean,
+  exportChoice: (value: unknown): value is ExportChoice => {
+    if (typeof value !== "object" || value === null) return false;
+    const v = value as Record<string, unknown>;
+    const edge = v.longEdge;
+    return (
+      (edge === null || (typeof edge === "number" && Number.isInteger(edge) && edge >= 16 && edge <= 50000)) &&
+      oneOf(EXPORT_FORMATS)(v.format) &&
+      typeof v.quality === "number" &&
+      v.quality >= 1 &&
+      v.quality <= 100 &&
+      isBoolean(v.stripLocation) &&
+      (v.target === null || typeof v.target === "string")
+    );
+  },
+  slideInterval: oneOf(SLIDE_INTERVALS),
 };
 
 /** Former settings, deleted from the store at launch. */
@@ -68,6 +102,8 @@ export const DEFAULT_SETTINGS: Settings = {
   checkForUpdates: true,
   thumbSize: CELL_DEFAULT,
   showInfo: false,
+  exportChoice: { longEdge: 2048, format: "jpeg", quality: 85, stripLocation: false, target: null },
+  slideInterval: 5,
 };
 
 export const settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));

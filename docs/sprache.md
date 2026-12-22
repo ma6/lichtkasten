@@ -159,7 +159,7 @@ auftauchen.
 | bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original, ⇧⌘S; Name „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“, sonst mit Zahl |
-| Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität |
+| Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
 | Diashow | slideshow | Bilder nacheinander im Vollbild |
 | Begleitdatei | sidecar file | `bild.jpg.xmp` neben dem Bild mit Sternen, Tags, Bearbeitungen und Alben |
 | schreibgeschützt | read-only | Ordner, in den Lichtkasten nicht schreiben darf; ansehen geht, ordnen nicht |

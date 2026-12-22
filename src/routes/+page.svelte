@@ -54,6 +54,9 @@
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
+  import ExportDialog from "$lib/components/ExportDialog.svelte";
+  import { Channel } from "@tauri-apps/api/core";
+  import type { ExportChoice } from "$lib/settings.svelte";
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
@@ -96,6 +99,8 @@
   /** The photo in the edit view (#20) and what its sidecar held when it opened. */
   let editing = $state<{ name: string; before: Recipe | null } | null>(null);
   let editView = $state<ReturnType<typeof EditView>>();
+  /** The photos the export dialog (#25) is open for, as full paths. */
+  let exporting = $state<string[] | null>(null);
   let searchField = $state<HTMLInputElement>();
 
   /** The six orders of the dropdown, as `key` or `key-desc`. */
@@ -714,6 +719,61 @@
     return rotateTargets();
   }
 
+  // --- Export (#25) -----------------------------------------------------------
+
+  /** ⇧⌘E, the context menu, the tray: opens the dialog for these photos. */
+  function startExport(paths = exportTargets().map(pathOf)) {
+    if (paths.length > 0 && !exporting) exporting = paths;
+  }
+
+  type ExportEvent =
+    | { event: "progress"; data: { done: number; total: number } }
+    | { event: "finished"; data: { written: string[]; failed: { path: string; error: string }[]; cancelled: boolean } };
+
+  async function runExport(choice: ExportChoice) {
+    const paths = exporting ?? [];
+    exporting = null;
+    void setSetting("exportChoice", choice);
+    if (!isTauri() || !choice.target || paths.length === 0) return;
+    const target = choice.target;
+    const where = target.slice(target.lastIndexOf("/") + 1) || target;
+    const cancel = { label: t("export.cancel"), run: () => void invoke("cancel_export") };
+    const n = (v: number) => formatNumber(v, i18n.locale);
+    showNotice(t("export.progress", { done: n(0), total: n(paths.length) }), [cancel], true);
+    const onEvent = new Channel<ExportEvent>();
+    onEvent.onmessage = (message) => {
+      if (message.event === "progress") {
+        if (message.data.done < message.data.total)
+          showNotice(t("export.progress", { done: n(message.data.done), total: n(message.data.total) }), [cancel], true);
+        return;
+      }
+      const { written, failed, cancelled } = message.data;
+      const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", written.length > 0 ? written : [target]) };
+      if (written.length === 0 && failed.length > 0) {
+        const error = failed[0].error;
+        showNotice(t(`export.error.${["readOnly", "notFound", "unreadable"].includes(error) ? error : "other"}`));
+      } else if (cancelled) {
+        showNotice(t("export.cancelled", { count: written.length, n: n(written.length) }), [reveal]);
+      } else if (failed.length > 0) {
+        showNotice(t("export.doneSome", { n: n(written.length), failed: n(failed.length), folder: where }), [reveal]);
+      } else {
+        showNotice(t("export.done", { count: written.length, n: n(written.length), folder: where }), [reveal]);
+      }
+      if (target === folder.path) void refreshFolder();
+    };
+    await invoke("export_photos", {
+      paths,
+      options: {
+        longEdge: choice.longEdge,
+        format: choice.format,
+        quality: choice.quality / 100,
+        stripLocation: choice.stripLocation,
+        target,
+      },
+      onEvent,
+    });
+  }
+
   // --- Save as Copy (#24) ---------------------------------------------------
 
   /** The one edited photo ⇧⌘S would save as a new file. */
@@ -813,6 +873,7 @@
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
+      { text: t("export.menu"), enabled: photos, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport(names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video")).map(pathOf)) },
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
@@ -1007,6 +1068,7 @@
       listen<string>("menu://rotate", (event) => void rotateAndTell(event.payload)),
       listen("menu://revert", () => void revertAndTell()),
       listen("menu://save-copy", () => void saveCopyAndTell()),
+      listen("menu://export", () => startExport()),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
@@ -1294,6 +1356,10 @@
         onshow={showFromTray}
         actions={[
           {
+            label: t("export.trayAction"),
+            run: () => startExport(tray.items.filter((i) => i.exists && !i.video).map((i) => i.path)),
+          },
+          {
             label: t("albums.trayAction"),
             run: (event) =>
               void popup(
@@ -1303,6 +1369,14 @@
           },
         ]}
       />
+      {#if exporting}
+        <ExportDialog
+          count={exporting.length}
+          initial={settings.exportChoice}
+          onexport={(choice) => void runExport(choice)}
+          oncancel={() => (exporting = null)}
+        />
+      {/if}
     {/if}
   </main>
 

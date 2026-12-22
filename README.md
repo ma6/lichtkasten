@@ -286,6 +286,18 @@ the original, named like `IMG_0042 (edited).jpg` (a number is added if that
 name is taken; nothing is ever overwritten). It keeps the format and the
 EXIF details of the original; RAW photos become JPEG.
 
+### Export
+
+**File → Export…** (⇧⌘E), **Export…** in the right-click menu or in the
+tray makes new files of the selected photos in a folder you choose, for
+example to send them to someone. Choose the size (original, or the long
+edge in pixels), the format (JPEG, HEIC or PNG), the quality and whether
+to **Remove location** (the GPS coordinates). Edits are applied; the
+originals stay as they are. A name that is taken in the destination folder
+gets a number, so nothing is overwritten. The notice at the bottom shows
+the progress and lets you cancel. Lichtkasten remembers your choice for
+the next export.
+
 ### Give stars
 
 Press 1 to 5 to give the selected photos that many stars, and 0 to take

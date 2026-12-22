@@ -399,5 +399,44 @@
       "unreadable": "Lichtkasten konnte das Foto nicht als neue Datei schreiben. Versuch es mit „Exportieren …“ als JPEG.",
       "other": "Die Kopie konnte nicht gespeichert werden. Versuch es noch einmal."
     }
+  },
+  "export": {
+    "menu": "Exportieren …",
+    "trayAction": "Exportieren …",
+    "title": "{n} Fotos exportieren",
+    "title_one": "1 Foto exportieren",
+    "size": "Größe",
+    "sizeOriginal": "Originalgröße",
+    "sizeEdge": "Lange Kante {n} px",
+    "sizeCustom": "Eigene Größe",
+    "customEdge": "Lange Kante in Pixeln",
+    "format": "Format",
+    "formatHint": {
+      "jpeg": "Passt überall, kleine Dateien.",
+      "heic": "Kleiner als JPEG bei gleicher Qualität, nicht jedes Programm kann es öffnen.",
+      "png": "Ohne Verlust, große Dateien."
+    },
+    "quality": "Qualität",
+    "stripLocation": "Ort entfernen",
+    "stripLocationHint": "Die neuen Dateien verraten nicht, wo die Fotos entstanden sind.",
+    "target": "Zielordner",
+    "noTarget": "noch keiner gewählt",
+    "chooseTarget": "Ordner wählen …",
+    "chooseTitle": "Zielordner für den Export",
+    "cancel": "Abbrechen",
+    "run": "{n} Fotos exportieren",
+    "run_one": "1 Foto exportieren",
+    "progress": "Exportiere {done} von {total} …",
+    "done": "{n} Fotos nach „{folder}“ exportiert",
+    "done_one": "1 Foto nach „{folder}“ exportiert",
+    "doneSome": "{n} Fotos nach „{folder}“ exportiert, {failed} nicht",
+    "cancelled": "Export abgebrochen, {n} Fotos sind schon exportiert",
+    "cancelled_one": "Export abgebrochen, 1 Foto ist schon exportiert",
+    "error": {
+      "readOnly": "In den Zielordner kann Lichtkasten nicht schreiben. Wähl einen anderen Ordner.",
+      "notFound": "Die Fotos sind nicht mehr da. Vielleicht wurden sie im Finder verschoben.",
+      "unreadable": "Lichtkasten konnte die Fotos nicht in diesem Format schreiben. Versuch es mit JPEG.",
+      "other": "Der Export hat nicht geklappt. Versuch es noch einmal."
+    }
   }
 }

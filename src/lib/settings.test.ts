@@ -11,4 +11,14 @@ describe("settings", () => {
     expect(isValid("thumbSize", 150.5)).toBe(false);
     expect(isValid("thumbSize", "160")).toBe(false);
   });
+
+  it("accepts export choices and slideshow intervals it can use", () => {
+    expect(isValid("exportChoice", DEFAULT_SETTINGS.exportChoice)).toBe(true);
+    expect(isValid("exportChoice", { ...DEFAULT_SETTINGS.exportChoice, longEdge: null, target: "/Bilder" })).toBe(true);
+    expect(isValid("exportChoice", { ...DEFAULT_SETTINGS.exportChoice, format: "gif" })).toBe(false);
+    expect(isValid("exportChoice", { ...DEFAULT_SETTINGS.exportChoice, quality: 0 })).toBe(false);
+    expect(isValid("exportChoice", null)).toBe(false);
+    expect(isValid("slideInterval", 5)).toBe(true);
+    expect(isValid("slideInterval", 7)).toBe(false);
+  });
 });
