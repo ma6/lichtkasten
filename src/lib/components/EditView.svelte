@@ -13,9 +13,10 @@
   import type { Entry } from "$lib/folder/folder.svelte";
   import { isTextField } from "$lib/contextmenu";
   import {
-    ASPECTS,
+    ASPECT_GROUPS,
     Steps,
     aspectOf,
+    turnable,
     complete,
     coverScale,
     dragCrop,
@@ -233,6 +234,14 @@
     commit({ ...recipe, crop: isWhole(next) ? null : next });
   }
 
+  /** The little shape on a format button: width and height in px inside a 30 × 22 box. */
+  function shapeOf(choice: AspectChoice): { w: number; h: number } {
+    const photo = frame ?? 1.5;
+    const ratio = choice === "free" || choice === "original" ? photo : (aspectOf(choice, 1, portrait) ?? photo);
+    const w = ratio >= 30 / 22 ? 30 : 22 * ratio;
+    return { w: Math.round(w), h: Math.round(w / ratio) };
+  }
+
   function isWhole(c: Crop): boolean {
     return c.x <= 0.0005 && c.y <= 0.0005 && c.w >= 0.999 && c.h >= 0.999;
   }
@@ -435,15 +444,29 @@
           {t("edit.crop")}
         </button>
         {#if cropping}
-          <label class="field">
+          <div class="formats" role="group" aria-label={t("edit.aspect")}>
             <span class="label">{t("edit.aspect")}</span>
-            <select value={aspectChoice} onchange={(e) => chooseAspect(e.currentTarget.value as AspectChoice)}>
-              {#each ASPECTS as choice (choice)}
-                <option value={choice}>{t(`edit.aspects.${choice}`)}</option>
-              {/each}
-            </select>
-          </label>
-          {#if aspectChoice !== "free" && aspectChoice !== "1:1"}
+            {#each ASPECT_GROUPS as { group, choices } (group)}
+              <span class="formats__group">{t(`edit.aspectGroups.${group}`)}</span>
+              <div class="formats__grid">
+                {#each choices as choice (choice)}
+                  <button
+                    class={["format", { pressed: aspectChoice === choice }]}
+                    type="button"
+                    aria-pressed={aspectChoice === choice}
+                    onclick={() => chooseAspect(choice)}
+                  >
+                    <span class="format__box" aria-hidden="true">
+                      <span class={["format__shape", { free: choice === "free" }]} style:width="{shapeOf(choice).w}px"
+                        style:height="{shapeOf(choice).h}px"></span>
+                    </span>
+                    {t(`edit.aspects.${choice}`)}
+                  </button>
+                {/each}
+              </div>
+            {/each}
+          </div>
+          {#if turnable(aspectChoice)}
             <div class="segmented" role="radiogroup" aria-label={t("edit.orientation")}>
               <label><input type="radio" name="orientation" checked={!portrait} onchange={() => chooseAspect(aspectChoice, false)} />{t("edit.landscape")}</label>
               <label><input type="radio" name="orientation" checked={portrait} onchange={() => chooseAspect(aspectChoice, true)} />{t("edit.portrait")}</label>
@@ -753,6 +776,71 @@
   .field {
     display: grid;
     gap: var(--space-1);
+  }
+
+  .formats {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .formats__group {
+    margin-top: var(--space-1);
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .formats__grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1);
+  }
+
+  .format {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-2) var(--space-1);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    background: var(--surface-raised);
+    border: var(--border-width) solid var(--border-control);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  .format:hover {
+    background: var(--surface-sunken);
+  }
+
+  .format.pressed {
+    background: var(--selection);
+    border-color: var(--accent);
+  }
+
+  .format:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  .format__box {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 22px;
+  }
+
+  .format__shape {
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+  }
+
+  .format__shape.free {
+    border-style: dashed;
   }
 
   .slider {

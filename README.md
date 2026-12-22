@@ -266,9 +266,11 @@ small pencil in the corner), large, and later when you export it. **Done**
 saves, **Cancel** leaves everything as it was.
 
 - **Crop and rotate:** **Left** and **Right** turn the photo a quarter turn.
-  **Crop** shows a frame with handles; drag them or the frame, and choose an
-  aspect ratio (freeform, original, square, 4:3, 3:2, 16:9, landscape or
-  portrait). **Straighten** tilts the photo up to 45° and zooms in just
+  **Crop** shows a frame with handles; drag them or the frame, and pick a
+  format with one click: freeform, original, square, 4:3, 3:2 or 16:9
+  (landscape or portrait), the usual sizes for Instagram and similar
+  services (**Portrait Post** 4:5, **Landscape Post** 1.91:1, **Story** 9:16)
+  or **Cinemascope** 2.39:1. **Straighten** tilts the photo up to 45° and zooms in just
   enough that no empty corner shows.
 - **Light and colour:** **Auto Enhance** lets macOS improve brightness,
   contrast and colour in one click. The sliders **Brightness**,

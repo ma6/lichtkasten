@@ -141,8 +141,36 @@ function turn(p: Point, degrees: number): Point {
 
 // --- Crop -------------------------------------------------------------
 
-export type AspectChoice = "free" | "original" | "1:1" | "4:3" | "3:2" | "16:9";
-export const ASPECTS: AspectChoice[] = ["free", "original", "1:1", "4:3", "3:2", "16:9"];
+export type AspectChoice =
+  | "free"
+  | "original"
+  | "1:1"
+  | "4:3"
+  | "3:2"
+  | "16:9"
+  | "4:5"
+  | "1.91:1"
+  | "9:16"
+  | "2.39:1";
+
+/** The crop formats as the edit view groups them (#41). */
+export const ASPECT_GROUPS: { group: "general" | "social" | "film"; choices: AspectChoice[] }[] = [
+  { group: "general", choices: ["free", "original", "1:1", "4:3", "3:2", "16:9"] },
+  { group: "social", choices: ["4:5", "1.91:1", "9:16"] },
+  { group: "film", choices: ["2.39:1"] },
+];
+
+/** Formats made for one orientation (posts, stories, cinema): "Landscape/Portrait" does not turn them. */
+export function fixedOrientation(choice: AspectChoice): "portrait" | "landscape" | null {
+  if (choice === "4:5" || choice === "9:16") return "portrait";
+  if (choice === "1.91:1" || choice === "2.39:1") return "landscape";
+  return null;
+}
+
+/** Whether "Landscape/Portrait" applies to the format. */
+export function turnable(choice: AspectChoice): boolean {
+  return choice !== "free" && choice !== "1:1" && fixedOrientation(choice) === null;
+}
 
 /**
  * The crop's width / height in normalised units of a frame with aspect
@@ -156,7 +184,7 @@ export function aspectOf(choice: AspectChoice, frame: number, portrait: boolean)
     const [a, b] = choice.split(":").map(Number);
     ratio = a / b;
   }
-  if (portrait) ratio = 1 / ratio;
+  if (fixedOrientation(choice) === null && portrait) ratio = 1 / ratio;
   return ratio / frame;
 }
 

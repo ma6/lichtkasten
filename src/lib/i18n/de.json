@@ -345,14 +345,23 @@
     "rotatedRight": "Nach rechts gedreht",
     "crop": "Zuschneiden",
     "cropBox": "Ausschnitt, mit den Pfeiltasten verschieben",
-    "aspect": "Seitenverhältnis",
+    "aspect": "Format",
     "aspects": {
       "free": "Frei",
       "original": "Original",
       "1:1": "Quadrat",
       "4:3": "4:3",
       "3:2": "3:2",
-      "16:9": "16:9"
+      "16:9": "16:9",
+      "4:5": "Beitrag hoch (4:5)",
+      "1.91:1": "Beitrag quer (1,91:1)",
+      "9:16": "Story (9:16)",
+      "2.39:1": "Cinemascope (2,39:1)"
+    },
+    "aspectGroups": {
+      "general": "Allgemein",
+      "social": "Soziale Netze",
+      "film": "Film"
     },
     "orientation": "Ausrichtung",
     "landscape": "Quer",

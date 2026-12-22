@@ -345,14 +345,23 @@
     "rotatedRight": "Rotated clockwise",
     "crop": "Crop",
     "cropBox": "Crop area, move it with the arrow keys",
-    "aspect": "Aspect ratio",
+    "aspect": "Format",
     "aspects": {
       "free": "Freeform",
       "original": "Original",
       "1:1": "Square",
       "4:3": "4:3",
       "3:2": "3:2",
-      "16:9": "16:9"
+      "16:9": "16:9",
+      "4:5": "Portrait Post (4:5)",
+      "1.91:1": "Landscape Post (1.91:1)",
+      "9:16": "Story (9:16)",
+      "2.39:1": "Cinemascope (2.39:1)"
+    },
+    "aspectGroups": {
+      "general": "General",
+      "social": "Social Networks",
+      "film": "Film"
     },
     "orientation": "Orientation",
     "landscape": "Landscape",

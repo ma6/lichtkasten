@@ -3,6 +3,7 @@ import {
   ORIGINAL,
   Steps,
   aspectOf,
+  turnable,
   complete,
   coverScale,
   dragCrop,
@@ -66,6 +67,13 @@ describe("recipe", () => {
     expect(aspectOf("1:1", 1.5, false)).toBeCloseTo(1 / 1.5);
     expect(aspectOf("original", 1.5, false)).toBe(1);
     expect(aspectOf("16:9", 1, true)).toBeCloseTo(9 / 16);
+    expect(aspectOf("4:5", 1, false)).toBeCloseTo(0.8);
+    expect(aspectOf("4:5", 1, true)).toBeCloseTo(0.8, 5);
+    expect(aspectOf("2.39:1", 1.5, true)).toBeCloseTo(2.39 / 1.5);
+    expect(aspectOf("9:16", 1, false)).toBeCloseTo(9 / 16);
+    expect(turnable("4:3")).toBe(true);
+    expect(turnable("1:1")).toBe(false);
+    expect(turnable("1.91:1")).toBe(false);
     const square = fitAspect({ x: 0, y: 0, w: 1, h: 1 }, aspectOf("1:1", 1.5, false));
     near(square.w * 1.5, square.h);
     near(square.h, 1);
