@@ -117,6 +117,12 @@ pub struct Region {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// Named by Lichtkasten's face recognition, not by you (#54):
+    /// `lichtkasten:recognised="True"` on the region, which other programs
+    /// pass over. Such names are not compared with new faces, so a person
+    /// cannot drift from face to look-alike face.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recognised: bool,
 }
 
 /// What a sidecar says, as far as Lichtkasten cares.
@@ -235,7 +241,7 @@ fn read_regions(xml: &[u8]) -> (Vec<Region>, Option<(u32, u32)>) {
                     current = Some(std::collections::HashMap::new());
                 }
                 if let Some(c) = current.as_mut() {
-                    for key in ["Name", "Type", "x", "y", "w", "h"] {
+                    for key in ["Name", "Type", "x", "y", "w", "h", "recognised"] {
                         if let Some(v) = values.get(key) {
                             c.entry(key.to_owned()).or_insert_with(|| v.clone());
                         }
@@ -286,6 +292,7 @@ fn read_regions(xml: &[u8]) -> (Vec<Region>, Option<(u32, u32)>) {
                                 y,
                                 w,
                                 h,
+                                recognised: c.get("recognised").is_some_and(|v| v.trim().eq_ignore_ascii_case("true")),
                             });
                         }
                     }
@@ -313,8 +320,9 @@ fn regions_element(qname: &str, p: &RegionPrefixes, regions: &[Region], size: Op
     out.push_str(&format!("\n{i} <{mwg}:RegionList>\n{i}  <{rdf}:Bag>"));
     let n = |v: f64| format!("{:.5}", v.clamp(0.0, 1.0)).trim_end_matches('0').trim_end_matches('.').to_owned();
     for r in regions {
+        let mark = if r.recognised { format!(" xmlns:lichtkasten=\"{LK_NS}\" lichtkasten:recognised=\"True\"") } else { String::new() };
         out.push_str(&format!(
-            "\n{i}   <{rdf}:li>\n{i}    <{rdf}:Description {mwg}:Name=\"{}\" {mwg}:Type=\"{}\">\n{i}     <{mwg}:Area {area}:x=\"{}\" {area}:y=\"{}\" {area}:w=\"{}\" {area}:h=\"{}\" {area}:unit=\"normalized\"/>\n{i}    </{rdf}:Description>\n{i}   </{rdf}:li>",
+            "\n{i}   <{rdf}:li>\n{i}    <{rdf}:Description {mwg}:Name=\"{}\" {mwg}:Type=\"{}\"{mark}>\n{i}     <{mwg}:Area {area}:x=\"{}\" {area}:y=\"{}\" {area}:w=\"{}\" {area}:h=\"{}\" {area}:unit=\"normalized\"/>\n{i}    </{rdf}:Description>\n{i}   </{rdf}:li>",
             escape(r.name.as_str()),
             escape(r.kind.as_str()),
             n(r.x),
@@ -1094,13 +1102,13 @@ mod tests {
         assert_eq!(fields.people(), ["Anna & Co", "Ben"]);
         assert_eq!(
             fields.regions[1],
-            Region { name: "Ben".into(), kind: "Face".into(), x: 0.7, y: 0.5, w: 0.08, h: 0.1 }
+            Region { name: "Ben".into(), kind: "Face".into(), x: 0.7, y: 0.5, w: 0.08, h: 0.1, recognised: false }
         );
     }
 
     #[test]
     fn writes_faces_that_read_back_and_keep_the_rest() {
-        let anna = Region { name: "Anna".into(), kind: "Face".into(), x: 0.25, y: 0.4, w: 0.1, h: 0.15 };
+        let anna = Region { name: "Anna".into(), kind: "Face".into(), x: 0.25, y: 0.4, w: 0.1, h: 0.15, recognised: false };
         // Into a sidecar without regions.
         let start = with(&empty_sidecar(), Prop::Rating, &Value::Simple(Some("4".into()))).unwrap();
         let next = with(&start, Prop::Regions, &Value::Regions(vec![anna.clone()], Some((4032, 3024)))).unwrap();
@@ -1122,5 +1130,15 @@ mod tests {
         let gone = with(&out, Prop::Regions, &Value::Regions(Vec::new(), None)).unwrap();
         assert!(!String::from_utf8(gone.clone()).unwrap().contains("Regions"));
         assert_eq!(read(&gone).rating, Some(3));
+    }
+
+    #[test]
+    fn marks_recognised_names_and_reads_the_mark_back() {
+        let set = Region { name: "Anna".into(), kind: "Face".into(), x: 0.25, y: 0.4, w: 0.1, h: 0.15, recognised: false };
+        let found = Region { name: "Ben".into(), kind: "Face".into(), x: 0.7, y: 0.5, w: 0.1, h: 0.1, recognised: true };
+        let out = with(&empty_sidecar(), Prop::Regions, &Value::Regions(vec![set.clone(), found.clone()], None)).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert_eq!(text.matches("recognised=").count(), 1, "only on the recognised one: {text}");
+        assert_eq!(read(&out).regions, [set, found]);
     }
 }

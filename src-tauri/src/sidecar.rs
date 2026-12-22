@@ -75,8 +75,19 @@ pub enum Change {
     Edit { recipe: Option<String> },
     /// Names the face in this area (#28), MWG's centre and size from 0 to
     /// 1; None takes the name away. `size`: the photo's pixels, for a
-    /// sidecar that has no regions yet.
-    Face { x: f64, y: f64, w: f64, h: f64, name: Option<String>, size: Option<(u32, u32)> },
+    /// sidecar that has no regions yet. `recognised` (#54): named by face
+    /// recognition, which only adds a region where none is and never
+    /// changes one; a name you give clears the mark.
+    Face {
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        name: Option<String>,
+        size: Option<(u32, u32)>,
+        #[serde(default)]
+        recognised: bool,
+    },
 }
 
 /// How much two areas overlap: the shared part of the smaller one, 0 to 1.
@@ -116,7 +127,7 @@ impl Change {
                 return Value::Simple((stars > 0).then(|| stars.to_string()));
             }
             Change::Edit { recipe } => return Value::Simple(recipe.clone().filter(|r| !r.is_empty())),
-            Change::Face { x, y, w, h, name, size } => {
+            Change::Face { x, y, w, h, name, size, recognised } => {
                 let area = (*x, *y, *w, *h);
                 let mut regions = now.regions.clone();
                 let same = regions
@@ -124,7 +135,11 @@ impl Change {
                     .position(|r| r.kind == "Face" && overlap((r.x, r.y, r.w, r.h), area) >= SAME_FACE);
                 let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
                 match (same, name) {
-                    (Some(i), Some(name)) => regions[i].name = name.to_owned(),
+                    (Some(_), _) if *recognised => {}
+                    (Some(i), Some(name)) => {
+                        regions[i].name = name.to_owned();
+                        regions[i].recognised = false;
+                    }
                     (Some(i), None) => {
                         regions.remove(i);
                     }
@@ -135,6 +150,7 @@ impl Change {
                         y: *y,
                         w: *w,
                         h: *h,
+                        recognised: *recognised,
                     }),
                     (None, None) => {}
                 }
@@ -447,7 +463,15 @@ mod tests {
     fn names_a_face_renames_it_and_takes_the_name_away() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.jpg"), b"photo").unwrap();
-        let name = |n: Option<&str>, x: f64| Change::Face { x, y: 0.3, w: 0.1, h: 0.1, name: n.map(str::to_owned), size: Some((400, 300)) };
+        let name = |n: Option<&str>, x: f64| Change::Face {
+            x,
+            y: 0.3,
+            w: 0.1,
+            h: 0.1,
+            name: n.map(str::to_owned),
+            size: Some((400, 300)),
+            recognised: false,
+        };
         assert!(apply(dir.path(), "a.jpg", &name(Some("Anna"), 0.5)).unwrap());
         assert!(apply(dir.path(), "a.jpg", &name(Some("Ben"), 0.2)).unwrap());
         assert_eq!(fields_of(dir.path(), "a.jpg").people(), ["Anna", "Ben"]);
@@ -458,6 +482,28 @@ mod tests {
         assert!(apply(dir.path(), "a.jpg", &name(None, 0.2)).unwrap());
         assert_eq!(fields_of(dir.path(), "a.jpg").people(), ["Anne"]);
         assert!(!apply(dir.path(), "a.jpg", &name(None, 0.8)).unwrap(), "no face there: nothing to change");
+    }
+
+    #[test]
+    fn a_recognised_name_never_replaces_one_and_yours_clears_the_mark() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.jpg"), b"photo").unwrap();
+        let face = |n: &str, x: f64, recognised: bool| Change::Face {
+            x,
+            y: 0.3,
+            w: 0.1,
+            h: 0.1,
+            name: Some(n.to_owned()),
+            size: Some((400, 300)),
+            recognised,
+        };
+        assert!(apply(dir.path(), "a.jpg", &face("Anna", 0.5, false)).unwrap());
+        assert!(!apply(dir.path(), "a.jpg", &face("Ben", 0.5, true)).unwrap(), "Anna stays");
+        assert!(apply(dir.path(), "a.jpg", &face("Ben", 0.2, true)).unwrap());
+        let regions = fields_of(dir.path(), "a.jpg").regions;
+        assert_eq!(regions.iter().map(|r| (r.name.as_str(), r.recognised)).collect::<Vec<_>>(), [("Anna", false), ("Ben", true)]);
+        assert!(apply(dir.path(), "a.jpg", &face("Ben", 0.2, false)).unwrap(), "confirmed by you");
+        assert!(!fields_of(dir.path(), "a.jpg").regions[1].recognised);
     }
 
     #[test]

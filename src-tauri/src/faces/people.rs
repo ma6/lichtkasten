@@ -93,6 +93,8 @@ pub(crate) fn nearest(parts: &[Vec<f32>], print: &[f32]) -> f32 {
 struct Analysis {
     people: Vec<Person>,
     suggested: HashMap<String, Vec<usize>>,
+    /// Faces without a name in their sidecar that join a named person.
+    recognised: Vec<(FaceRef, String)>,
 }
 
 /// The people in the photos: named ones first (most photos first), then
@@ -165,7 +167,10 @@ fn labels(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) -> Vec<Optio
 /// Every named person of the photo folders with the middles of their
 /// parts, sorted by name: what faces on chosen photos are compared with.
 pub fn named_parts(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) -> Vec<(String, Vec<Vec<f32>>)> {
-    let label = labels(faces, regions);
+    // Only names you gave (#54).
+    let yours: Vec<(PathBuf, Vec<Region>)> =
+        regions.iter().map(|(p, list)| (p.clone(), list.iter().filter(|r| !r.recognised).cloned().collect())).collect();
+    let label = labels(faces, &yours);
     let mut by_name: HashMap<&str, Vec<&[f32]>> = HashMap::new();
     for (i, name) in label.iter().enumerate() {
         if let Some(name) = name {
@@ -218,6 +223,16 @@ pub fn photo_groups(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], kn
     out
 }
 
+/// Faces that join a named person but carry no name in their sidecar yet
+/// (#54): for writing it there, marked as recognised.
+pub fn recognised(
+    faces: &[StoredFace],
+    regions: &[(PathBuf, Vec<Region>)],
+    rejects: &HashSet<(PathBuf, i64, String)>,
+) -> Vec<(FaceRef, String)> {
+    analyse(faces, regions, rejects, &Hidden::default()).recognised
+}
+
 fn analyse(
     faces: &[StoredFace],
     regions: &[(PathBuf, Vec<Region>)],
@@ -230,8 +245,10 @@ fn analyse(
     }
     let rejected = |f: &StoredFace, person: &str| rejects.contains(&(f.path.clone(), f.idx, person.to_owned()));
 
-    // 1. Faces named in a sidecar.
+    // 1. Faces named in a sidecar; those you named, not face recognition
+    // (#54), are what new faces are compared with.
     let mut label: Vec<Option<String>> = vec![None; faces.len()];
+    let mut yours = vec![false; faces.len()];
     let mut named: HashMap<String, Vec<(FaceRef, f32)>> = HashMap::new();
     for (path, list) in regions {
         for r in list {
@@ -244,6 +261,7 @@ fn analyse(
             match found {
                 Some(i) => {
                     label[i] = Some(r.name.clone());
+                    yours[i] = !r.recognised;
                     named.entry(r.name.clone()).or_default().push((face_ref(&faces[i]), faces[i].quality));
                 }
                 None => {
@@ -260,13 +278,14 @@ fn analyse(
     let mut by_name: Vec<(String, Vec<Vec<f32>>)> = Vec::new();
     for name in named.keys() {
         let prints: Vec<&[f32]> =
-            (0..faces.len()).filter(|&i| label[i].as_deref() == Some(name)).map(|i| faces[i].print.as_slice()).collect();
+            (0..faces.len()).filter(|&i| yours[i] && label[i].as_deref() == Some(name)).map(|i| faces[i].print.as_slice()).collect();
         if !prints.is_empty() {
             by_name.push((name.clone(), parts(&prints)));
         }
     }
     by_name.sort_by(|a, b| a.0.cmp(&b.0));
     let mut pool = Vec::new();
+    let mut recognised = Vec::new();
     for (i, f) in faces.iter().enumerate() {
         if label[i].is_some() || f.quality < MIN_QUALITY {
             continue;
@@ -279,6 +298,7 @@ fn analyse(
         match near {
             Some((name, d)) if d < SAME_PERSON => {
                 named.get_mut(name).expect("named").push((face_ref(f), f.quality));
+                recognised.push((face_ref(f), name.clone()));
             }
             _ if !rejected(f, "") => pool.push(i),
             _ => {}
@@ -338,7 +358,7 @@ fn analyse(
             p.suggested = suggested.get(name).map_or(0, Vec::len);
         }
     }
-    Analysis { people: out, suggested }
+    Analysis { people: out, suggested, recognised }
 }
 
 #[cfg(test)]
@@ -359,7 +379,7 @@ mod tests {
     }
 
     fn named(name: &str, x: f64) -> Region {
-        Region { name: name.into(), kind: "Face".into(), x: x + 0.05, y: 0.25, w: 0.1, h: 0.1 }
+        Region { name: name.into(), kind: "Face".into(), x: x + 0.05, y: 0.25, w: 0.1, h: 0.1, recognised: false }
     }
 
     #[test]
@@ -431,6 +451,27 @@ mod tests {
         let everyone = vec![face("/a.jpg", 0, 0.1, at(0.0), 0.9), face("/b.jpg", 0, 0.5, at(90.0), 0.9)];
         let regions = vec![(PathBuf::from("/a.jpg"), vec![named("Anna", 0.1)])];
         assert_eq!(named_parts(&everyone, &regions), known);
+    }
+
+    #[test]
+    fn recognised_names_count_but_do_not_draw_more_faces() {
+        let step = deg(SAME_PERSON) * 0.8;
+        let faces = vec![
+            face("/a.jpg", 0, 0.1, at(0.0), 0.9),
+            face("/b.jpg", 0, 0.1, at(step), 0.9),
+            face("/c.jpg", 0, 0.1, at(2.0 * step), 0.9),
+            face("/d.jpg", 0, 0.1, at(0.3), 0.9),
+        ];
+        let mut by_lk = named("Anna", 0.1);
+        by_lk.recognised = true;
+        let regions = vec![(PathBuf::from("/a.jpg"), vec![named("Anna", 0.1)]), (PathBuf::from("/b.jpg"), vec![by_lk])];
+        let found = people(&faces, &regions, &HashSet::new(), &Hidden::default());
+        assert_eq!(found[0].name.as_deref(), Some("Anna"));
+        assert_eq!(found[0].paths, ["/a.jpg", "/b.jpg", "/d.jpg"], "/c is only like the recognised /b");
+        let to_write = recognised(&faces, &regions, &HashSet::new());
+        assert_eq!(to_write.iter().map(|(f, n)| (f.path.as_str(), n.as_str())).collect::<Vec<_>>(), [("/d.jpg", "Anna")]);
+        let no = HashSet::from([(PathBuf::from("/d.jpg"), 0, "Anna".to_owned())]);
+        assert!(recognised(&faces, &regions, &no).is_empty(), "not after a no");
     }
 
     #[test]
@@ -559,5 +600,30 @@ mod tests {
         let start = std::time::Instant::now();
         let found = people(&faces, &[], &HashSet::new(), &Hidden::default());
         println!("{} faces, {} people in {:?}", faces.len(), found.len(), start.elapsed());
+    }
+}
+
+/// What #54 would write, from a copy of your index (only reads):
+/// `LK_INDEX=<copy of index.sqlite> cargo test --release recognised_dry_run -- --ignored --nocapture`.
+#[cfg(test)]
+#[test]
+#[ignore]
+fn recognised_dry_run() {
+    let Ok(db) = std::env::var("LK_INDEX") else { return };
+    let index = crate::index::Index::open(std::path::Path::new(&db));
+    let all = [PathBuf::from("/")];
+    let faces = super::store::faces_under(&index, &all);
+    let regions = index.regions_under(&all);
+    let list = recognised(&faces, &regions, &super::store::rejects(&index));
+    let mut by_name: HashMap<&str, usize> = HashMap::new();
+    for (_, name) in &list {
+        *by_name.entry(name).or_default() += 1;
+    }
+    let files: HashSet<&str> = list.iter().map(|(f, _)| f.path.as_str()).collect();
+    let mut names: Vec<_> = by_name.into_iter().collect();
+    names.sort_by(|a, b| b.1.cmp(&a.1));
+    println!("{} names into {} files, {} faces, {} photos with names", list.len(), files.len(), faces.len(), regions.len());
+    for (name, n) in names {
+        println!("  {n:5}  {name}");
     }
 }

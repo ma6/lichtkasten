@@ -128,6 +128,8 @@ fn nearest(middles: &[Vec<f32>], print: &[f32]) -> Option<(usize, f32)> {
 #[derive(Default)]
 pub struct Faces {
     enabled: AtomicBool,
+    /// Faces or names changed: recognised names may want writing (#54).
+    names_due: AtomicBool,
     /// Something new to look at.
     kicked: Mutex<bool>,
     wake: Condvar,
@@ -166,6 +168,16 @@ pub fn kick(app: &AppHandle) {
     }
 }
 
+/// Names changed: recognised ones are written into the sidecars soon (#54).
+pub fn names_changed(app: &AppHandle) {
+    if let Some(faces) = app.try_state::<Arc<Faces>>()
+        && faces.enabled.load(Ordering::Relaxed)
+    {
+        faces.names_due.store(true, Ordering::Relaxed);
+        faces.kick();
+    }
+}
+
 /// Whether the setting is on, read from the settings store at launch.
 fn setting_on(app: &AppHandle) -> bool {
     use tauri_plugin_store::StoreExt;
@@ -180,6 +192,8 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Faces>> {
     let faces = Arc::new(Faces::default());
     faces.enabled.store(setting_on(app), Ordering::Relaxed);
     *faces.kicked.lock().unwrap() = true;
+    // Once at launch: names may have come from elsewhere meanwhile.
+    faces.names_due.store(true, Ordering::Relaxed);
     let worker = Arc::clone(&faces);
     let handle = app.clone();
     std::thread::Builder::new().name("faces".into()).spawn(move || {
@@ -193,6 +207,9 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Faces>> {
                 *kicked = false;
             }
             look(&handle, &worker);
+            if worker.names_due.swap(false, Ordering::Relaxed) && worker.enabled.load(Ordering::Relaxed) {
+                write_recognised(&handle);
+            }
         }
     })?;
     Ok(faces)
@@ -239,6 +256,9 @@ fn look(app: &AppHandle, faces: &Faces) {
         // stored as a photo without faces (#50).
         let Some(found) = detect(&path) else { continue };
         found_any |= !found.is_empty();
+        if !found.is_empty() {
+            faces.names_due.store(true, Ordering::Relaxed);
+        }
         // Switched off meanwhile: nothing more goes into the cache.
         if faces.enabled.load(Ordering::Relaxed) {
             store::put(&index, &path, size, mtime, &found);
@@ -248,6 +268,34 @@ fn look(app: &AppHandle, faces: &Faces) {
     store::prune(&index);
     let _ = app.emit_to("main", PROGRESS_EVENT, Progress::default());
     let _ = app.emit_to("main", CHANGED_EVENT, ());
+}
+
+/// Writes the names of recognised faces into their sidecars (#54), marked
+/// as recognised: only where no region is yet, never over a name. A photo
+/// in a folder that cannot be written is tried again next time.
+fn write_recognised(app: &AppHandle) {
+    let Some(index) = app.try_state::<Arc<Index>>() else { return };
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(app);
+    let faces = store::faces_under(&index, &roots);
+    let regions = index.regions_under(&roots);
+    let list = people::recognised(&faces, &regions, &store::rejects(&index));
+    let mut written: std::collections::HashMap<PathBuf, Vec<String>> = std::collections::HashMap::new();
+    for (face, name) in list {
+        let path = Path::new(&face.path);
+        let (Some(dir), Some(file)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else { continue };
+        let (x, y, w, h) = people::centre(face.x, face.y, face.w, face.h);
+        let change = crate::sidecar::Change::Face { x, y, w, h, name: Some(name), size: photo_size(path), recognised: true };
+        if let Ok(true) = crate::sidecar::apply(dir, file, &change) {
+            written.entry(dir.to_path_buf()).or_default().push(file.to_owned());
+        }
+    }
+    // Into the index folder by folder, so the frontend hears it once each.
+    for (dir, files) in &written {
+        crate::index::sidecars_changed(app, dir, files.iter().map(String::as_str));
+    }
+    if !written.is_empty() {
+        let _ = app.emit_to("main", CHANGED_EVENT, ());
+    }
 }
 
 fn detect(path: &Path) -> Option<Vec<FoundFace>> {
@@ -397,6 +445,7 @@ pub async fn faces_of_photos(
         }
         if found_any {
             let _ = app.emit_to("main", CHANGED_EVENT, ());
+            names_changed(&app);
         }
         let found = store::faces_of(&index, &paths);
         let regions: Vec<(PathBuf, Vec<crate::xmp::Region>)> = paths
@@ -443,7 +492,7 @@ pub async fn name_faces(app: AppHandle, faces: Vec<FaceArea>, name: Option<Strin
             let (Some(dir), Some(file)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else { continue };
             let (x, y, w, h) = people::centre(face.x, face.y, face.w, face.h);
             let size = photo_size(path);
-            let change = crate::sidecar::Change::Face { x, y, w, h, name: name.clone(), size };
+            let change = crate::sidecar::Change::Face { x, y, w, h, name: name.clone(), size, recognised: false };
             let error = crate::sidecar::apply(dir, file, &change).err();
             if error.is_none() {
                 crate::index::sidecars_changed(&app, dir, std::iter::once(file));
@@ -451,6 +500,7 @@ pub async fn name_faces(app: AppHandle, faces: Vec<FaceArea>, name: Option<Strin
             results.push(NameResult { path: face.path.clone(), error });
         }
         let _ = app.emit_to("main", CHANGED_EVENT, ());
+        names_changed(&app);
         results
     })
     .await
@@ -473,7 +523,7 @@ pub async fn reject_face(app: AppHandle, index: State<'_, Arc<Index>>, face: Fac
             && let (Some(dir), Some(file)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
         {
             let (x, y, w, h) = people::centre(face.x, face.y, face.w, face.h);
-            let change = crate::sidecar::Change::Face { x, y, w, h, name: None, size: None };
+            let change = crate::sidecar::Change::Face { x, y, w, h, name: None, size: None, recognised: false };
             // Only if the sidecar holds this very name there.
             let holds = crate::sidecar::fields_of(dir, file).regions.iter().any(|r| {
                 &r.name == name && crate::sidecar::overlap((r.x, r.y, r.w, r.h), (x, y, w, h)) >= crate::sidecar::SAME_FACE

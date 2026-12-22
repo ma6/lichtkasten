@@ -287,6 +287,18 @@ digiKam and other programs see them, and names they set show up in
 Lichtkasten. Turn face recognition off under **Settings → Privacy**; that
 deletes the faces found, but keeps the names.
 
+Once you have named a person, Lichtkasten writes their name into the
+sidecar of every photo it recognises them in for sure, in the background,
+so the names are with your photos and not only in the cache. It never
+replaces a name that is already there, and **Not This Person** takes such a
+name out again. These names carry a mark of their own
+(`lichtkasten:recognised`) that other programs pass over: Lichtkasten
+compares new faces only with the faces you named yourself, so a person
+cannot drift from one look-alike to the next. Naming a recognised face
+yourself takes the mark away. One limit: a **Not This Person** is kept in
+the cache; after deleting the cache, Lichtkasten may recognise and write
+that name again.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -494,7 +506,8 @@ The file is XMP, the format Lightroom, darktable, digiKam and many other
 programs use, so they see the same stars (`xmp:Rating`) and tags
 (`dc:subject`, called keywords there), and what they set shows up in
 Lichtkasten, as do the names of people (`mwg-rs:Regions`, the format of the
-Metadata Working Group). Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
+Metadata Working Group; names Lichtkasten recognised by itself are marked
+`lichtkasten:recognised`). Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
 and `lichtkasten:edit` with the recipe as JSON); other programs leave them alone. When Lichtkasten changes a sidecar, it changes only what you
 changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
