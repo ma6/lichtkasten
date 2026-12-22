@@ -143,7 +143,7 @@ auftauchen.
 | Mit Unterordnern | Include subfolders | Schalter über dem Raster: zeigt auch die Fotos aller Unterordner, mit einer Überschrift je Ordner |
 | Ordnerdatei | folder file | versteckte Datei `.lichtkasten` mit Einstellungen des Ordners (Reihenfolge); nie Bilddaten |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts |
-| Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern |
+| Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern; „In die Ablage“ (Add to Tray, Taste A), „Ablage leeren“ (Clear Tray), „nicht gefunden“ (not found) |
 | Bearbeitung | edit | nicht destruktive Änderung, das Original bleibt unverändert |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original |

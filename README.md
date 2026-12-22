@@ -172,6 +172,16 @@ Lichtkasten never overwrites a file: if the name is taken, the photo stays
 where it is and you are told why. Sidecar files go along in both cases, and
 **Edit → Undo** (⌘Z) or **Undo** in the notice puts everything back.
 
+### Collect photos in the tray
+
+The tray is a bar at the bottom of the window for photos from any folder,
+for example the best ones of a trip spread over several folders. Press A to
+add the selected photos, choose **Add to Tray** in the right-click menu, or
+drag photos onto the bar. Click a photo in the tray to show it in its
+folder; the small ✕ takes it out, and **Clear Tray** empties it. The photos
+stay where they are: the tray only remembers where they are, also after you
+quit. A photo moved or deleted in the Finder shows as “not found”.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -297,7 +307,7 @@ them together with the photos in the Finder.
   You can delete that folder at any time; Lichtkasten builds it again when it
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
   Your photos are only read, never changed.
-- The lists of saved and recent folders are paths in
+- The lists of saved and recent folders and the photos in the tray are paths in
   `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
   Nothing about your photos is stored there.
 

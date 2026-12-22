@@ -14,6 +14,7 @@ mod xmp;
 mod services;
 mod thumbs;
 mod trash;
+mod tray;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -473,6 +474,8 @@ pub fn run() {
             thumbs::photo_info,
             set_photo_menu,
             trash::trash_photos,
+            tray::tray_items,
+            tray::set_tray,
             files::rename_photo,
             files::move_photos,
             files::choose_target_folder,

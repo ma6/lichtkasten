@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
@@ -330,6 +331,14 @@ Ziel ist das Element mit `data-drop-folder` unter dem Zeiger
 (`FolderTree`), markiert mit `.drop-target`. Das Namensfeld ist ein
 `<input>` in der Zelle (`renaming`), Return übernimmt, Esc bricht ab,
 Wegklicken übernimmt wie im Finder.
+
+**Ablage (#18):** `tray.rs` hält die Pfade unter `tray` in `state.json`
+(`tray_items`, `set_tray`, beide sagen je Pfad, ob die Datei noch da ist).
+`tray.svelte.ts` zeigt Änderungen sofort und speichert dann. `Tray.svelte`
+steht unten in `main`, sobald die Ablage etwas enthält; sie ist Ziel beim
+Ziehen aus dem Raster (`data-drop-tray`). Taste A in Raster und
+Einzelansicht legt die Auswahl hinein. Umbenennen und Verschieben in
+Lichtkasten ziehen die Pfade nach (`trayMoved`).
 
 **Tags (#16):** `TagField.svelte` in `PhotoInfo` bekommt ein `Tagging`
 (gemeinsame Tags, `partial`, Schreibrecht, Rückrufe) von `+page.svelte`:

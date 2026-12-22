@@ -289,5 +289,15 @@
       "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
       "other": "Das hat nicht geklappt. Versuch es noch einmal."
     }
+  },
+  "tray": {
+    "title": "Ablage",
+    "clear": "Ablage leeren",
+    "missing": "nicht gefunden",
+    "remove": "„{name}“ aus der Ablage nehmen",
+    "add": "In die Ablage",
+    "added": "{n} Fotos in die Ablage gelegt",
+    "added_one": "1 Foto in die Ablage gelegt",
+    "already": "Schon in der Ablage"
   }
 }

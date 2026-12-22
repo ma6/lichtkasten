@@ -289,5 +289,15 @@
       "notFound": "The photo is no longer there. Maybe it was moved or deleted in the Finder.",
       "other": "That didn’t work. Try again."
     }
+  },
+  "tray": {
+    "title": "Tray",
+    "clear": "Clear Tray",
+    "missing": "not found",
+    "remove": "Remove “{name}” from the tray",
+    "add": "Add to Tray",
+    "added": "Added {n} photos to the tray",
+    "added_one": "Added 1 photo to the tray",
+    "already": "Already in the tray"
   }
 }

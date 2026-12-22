@@ -46,9 +46,23 @@
     onmenu: (menu: ViewMenu) => void;
     /** The tags field in the details panel (#16). */
     tagging?: Tagging | null;
+    /** Key A: the photo shown into the tray (#18). */
+    ontray?: () => void;
   }
 
-  let { path, entries, name, showInfo, writable, onshow, onclose, onrate, onmenu, tagging = null }: Props = $props();
+  let {
+    path,
+    entries,
+    name,
+    showInfo,
+    writable,
+    onshow,
+    onclose,
+    onrate,
+    onmenu,
+    tagging = null,
+    ontray = () => {},
+  }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
   const WEB = /\.(jpe?g|png|gif|webp)$/i;
@@ -195,6 +209,11 @@
     if (/^[0-5]$/.test(event.key)) {
       event.preventDefault();
       onrate(Number(event.key));
+      return;
+    }
+    if (event.key === "a" || event.key === "A") {
+      event.preventDefault();
+      ontray();
       return;
     }
     const keys: Record<string, () => void> = {

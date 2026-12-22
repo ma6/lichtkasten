@@ -48,6 +48,8 @@
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
+  import Tray from "$lib/components/Tray.svelte";
+  import { addToTray, loadTray, tray, trayMoved } from "$lib/tray.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
@@ -355,6 +357,30 @@
     void refreshTree(dirs);
   }
 
+  // --- Tray (#18) -------------------------------------------------------
+
+  async function trayAndTell(names?: string[]) {
+    const list = names ?? moveTargets();
+    if (list.length === 0) return;
+    const added = await addToTray(list.map(pathOf));
+    announce(added === 0 ? t("tray.already") : t("tray.added", { count: added, n: formatNumber(added, i18n.locale) }));
+  }
+
+  /** A click on a photo in the tray: its folder, with it selected. */
+  function showFromTray(path: string) {
+    const dir = path.slice(0, path.lastIndexOf("/")) || "/";
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    const inOpen = folder.status === "done" && folder.entries.some((e) => pathOf(e.name) === path);
+    if (inOpen) {
+      if (viewing) closeView();
+      setSelection(only(folder.entries.find((e) => pathOf(e.name) === path)?.name ?? name));
+    } else if (isTauri()) {
+      void invoke("open_paths", { paths: [path] });
+    } else {
+      void openFolder(dir);
+    }
+  }
+
   // --- Rename and move (#27) ---------------------------------------------
 
   /** The photo whose name is being edited under its thumbnail. */
@@ -375,7 +401,11 @@
     const next = renamed(name, stem);
     if (next === baseName(name)) return;
     const result = await renamePhoto(name, next);
-    if (result.ok) announce(t("files.renamedTo", { name: next }));
+    if (result.ok) {
+      announce(t("files.renamedTo", { name: next }));
+      const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/") + 1) : "";
+      void trayMoved(pathOf(name), pathOf(dir + next));
+    }
     else showNotice(t(`files.error.${result.error}`));
   }
 
@@ -404,6 +434,7 @@
     }
     if (viewing && names.includes(folder.selected ?? "")) closeView();
     const result = await movePhotos(names, target);
+    for (const name of result.moved) void trayMoved(pathOf(name), `${target}/${baseName(name)}`);
     refreshStats(folder.path);
     refreshStats(target);
     const where = target.slice(target.lastIndexOf("/") + 1) || target;
@@ -523,6 +554,7 @@
     return [
       starsMenu(names),
       { text: t("menu.tags"), enabled: photos && folder.writable, action: focusTags },
+      { text: t("tray.add"), action: () => void trayAndTell(names) },
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
@@ -715,6 +747,7 @@
       listen(UPDATE_INSTALL, () => void installFromSettings()),
     ];
     void loadSidebar();
+    void loadTray();
     void takePending();
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
@@ -832,6 +865,7 @@
         onclose={closeView}
         onmenu={onViewMenu}
         {tagging}
+        ontray={() => void trayAndTell()}
       />
     {:else}
       <header class="folder-head">
@@ -927,6 +961,7 @@
             {renaming}
             onrenamed={(name, stem) => void onRenamed(name, stem)}
             ondropfolder={(names, target) => void moveAndTell(names, target)}
+            ontray={(names) => void trayAndTell(names)}
           />
           {#if settings.showInfo}
             <PhotoInfo
@@ -938,6 +973,9 @@
           {/if}
         </div>
       {/if}
+    {/if}
+    {#if tray.items.length > 0}
+      <Tray onshow={showFromTray} />
     {/if}
   </main>
 

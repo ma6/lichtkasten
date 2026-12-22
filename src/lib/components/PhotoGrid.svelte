@@ -55,6 +55,8 @@
     onrenamed?: (name: string, stem: string | null) => void;
     /** Photos dropped on a folder in the sidebar (#27). */
     ondropfolder?: (names: string[], folder: string) => void;
+    /** Key A or photos dropped on the tray (#18); without names the selection. */
+    ontray?: (names?: string[]) => void;
   }
 
   let {
@@ -74,6 +76,7 @@
     renaming = null,
     onrenamed = () => {},
     ondropfolder = () => {},
+    ontray = () => {},
   }: Props = $props();
 
   // --- Renaming (#27) -----------------------------------------------------
@@ -127,7 +130,7 @@
 
   function folderAt(x: number, y: number): HTMLElement | null {
     const element = document.elementFromPoint(x, y);
-    const row = element?.closest<HTMLElement>("[data-drop-folder]");
+    const row = element?.closest<HTMLElement>("[data-drop-folder], [data-drop-tray]");
     return row ?? null;
   }
 
@@ -161,6 +164,7 @@
       suppressClick = true;
       const folder = dropTarget?.dataset.dropFolder;
       if (drop && folder) ondropfolder(drag.names, folder);
+      else if (drop && dropTarget?.dataset.dropTray !== undefined) ontray(drag.names);
       if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
     }
     dropTarget?.classList.remove("drop-target");
@@ -360,6 +364,11 @@
     if ((event.key === "Enter" || event.key === " ") && selected !== null) {
       event.preventDefault();
       onopen(selected);
+      return;
+    }
+    if ((event.key === "a" || event.key === "A") && !event.shiftKey && selected !== null) {
+      event.preventDefault();
+      ontray();
       return;
     }
     const pageRows = Math.floor(viewport / layout.rowHeight);
