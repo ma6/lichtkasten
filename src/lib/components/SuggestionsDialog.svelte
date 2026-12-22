@@ -36,8 +36,11 @@
       if (yes) await onname(group.faces, name);
       else if (isTauri()) await invoke("reject_faces", { faces: group.faces, person: name });
       list = (list ?? []).filter((p) => p.id !== group.id);
-      // Answered all shown: there may be more.
-      if (list.length === 0) await load();
+      // Answered all shown: there may be more; if not, done.
+      if (list.length === 0) {
+        await load();
+        if (list.length === 0) onclose();
+      }
     } finally {
       busy = null;
     }
