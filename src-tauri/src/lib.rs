@@ -452,6 +452,7 @@ pub fn run() {
             open_recent_folder,
             open_privacy_settings,
             folder::scan_folder,
+            folder::cancel_scan,
             folder::list_subfolders,
             folder::folder_stats,
             folderfile::folder_settings,

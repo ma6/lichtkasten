@@ -104,7 +104,9 @@
       "takenDesc": "Aufnahmedatum (neueste zuerst)",
       "size": "Größe (kleinste zuerst)",
       "sizeDesc": "Größe (größte zuerst)"
-    }
+    },
+    "subfolders": "Mit Unterordnern",
+    "subfoldersHint": "Zeigt auch die Fotos aller Unterordner, nach Ordnern gruppiert"
   },
   "view": {
     "back": "Zurück",

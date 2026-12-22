@@ -33,26 +33,134 @@ export function gridLayout(width: number, cell: number, gap: number, count: numb
   return { cols, size, gap, rowHeight, rows, height: rows > 0 ? rows * rowHeight - gap : 0 };
 }
 
+/** A run of photos under one heading: a subfolder (#14), "" for the folder itself. */
+export interface Group {
+  dir: string;
+  count: number;
+}
+
+/** One row of the grid: a heading or up to `cols` photos (`start` to `end`, exclusive). */
+export interface Row {
+  heading: string | null;
+  start: number;
+  end: number;
+  top: number;
+  height: number;
+}
+
+export interface Sections extends GridLayout {
+  /** Every row, headings included, top to bottom. */
+  list: Row[];
+  /** Indices into `list` of the rows with photos. */
+  photoRows: number[];
+}
+
+/** Height of a folder heading, in CSS pixels. */
+export const HEADING_HEIGHT = 40;
+
+/**
+ * The grid with one heading per group, each group starting a new row (#14).
+ * With one group and `headings` off it is the plain grid of gridLayout.
+ */
+export function sectionLayout(width: number, cell: number, gap: number, groups: Group[], headings: boolean): Sections {
+  const base = gridLayout(width, cell, gap, 0);
+  const list: Row[] = [];
+  const photoRows: number[] = [];
+  let top = 0;
+  let index = 0;
+  for (const group of groups) {
+    if (headings) {
+      list.push({ heading: group.dir, start: index, end: index, top, height: HEADING_HEIGHT });
+      top += HEADING_HEIGHT;
+    }
+    for (let start = index; start < index + group.count; start += base.cols) {
+      photoRows.push(list.length);
+      list.push({ heading: null, start, end: Math.min(start + base.cols, index + group.count), top, height: base.size });
+      top += base.rowHeight;
+    }
+    index += group.count;
+  }
+  const last = list.at(-1);
+  const height = last ? last.top + last.height : 0;
+  return { ...base, rows: list.length, height, list, photoRows };
+}
+
+/** The first row whose bottom is below `y`. */
+function rowAt(list: Row[], y: number): number {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (list[mid].top + list[mid].height <= y) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
 /** Rows to render: on screen plus `buffer` above and below. `last` is exclusive. */
 export function visibleRows(
   scrollTop: number,
   viewport: number,
-  layout: GridLayout,
+  layout: Sections,
   buffer: number,
 ): { first: number; last: number } {
   const top = Math.max(0, scrollTop);
-  const first = Math.max(0, Math.floor(top / layout.rowHeight) - buffer);
-  const last = Math.min(layout.rows, Math.ceil((top + viewport) / layout.rowHeight) + buffer);
+  const first = Math.max(0, rowAt(layout.list, top) - buffer);
+  const last = Math.min(layout.list.length, rowAt(layout.list, top + viewport) + 1 + buffer);
   return { first, last: Math.max(first, last) };
 }
 
-/** The smallest scroll that shows the photo at `index` whole. */
-export function scrollTopFor(index: number, scrollTop: number, viewport: number, layout: GridLayout): number {
-  const top = Math.floor(index / layout.cols) * layout.rowHeight;
-  const bottom = top + layout.size;
+/** Which of the photo rows holds the photo at `index`. */
+export function photoRowOf(layout: Sections, index: number): number {
+  const rows = layout.photoRows;
+  let low = 0;
+  let high = rows.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (layout.list[rows[mid]].start <= index) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+/** The smallest scroll that shows the photo at `index` whole, with its heading if it is in the group's first row. */
+export function scrollTopFor(index: number, scrollTop: number, viewport: number, layout: Sections): number {
+  if (layout.photoRows.length === 0) return scrollTop;
+  const at = layout.photoRows[photoRowOf(layout, index)];
+  const row = layout.list[at];
+  const above = layout.list[at - 1];
+  const top = above?.heading !== null && above !== undefined ? above.top : row.top;
+  const bottom = row.top + row.height;
   if (top < scrollTop) return top;
   if (bottom > scrollTop + viewport) return Math.max(0, bottom - viewport);
   return scrollTop;
+}
+
+/** Keys that move the selection, as Apple Photos and Finder do; up and down keep the column across headings. */
+export function moveSelection(index: number, key: string, layout: Sections, count: number, pageRows: number): number | null {
+  if (count === 0) return null;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  const rowsBy: Record<string, number> = {
+    ArrowUp: -1,
+    ArrowDown: 1,
+    PageUp: -Math.max(1, pageRows),
+    PageDown: Math.max(1, pageRows),
+  };
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    if (index < 0) return 0;
+    return Math.min(count - 1, Math.max(0, index + (key === "ArrowLeft" ? -1 : 1)));
+  }
+  if (!(key in rowsBy)) return null;
+  if (index < 0) return 0;
+  const rows = layout.photoRows.map((i) => layout.list[i]);
+  const from = photoRowOf(layout, index);
+  const col = index - rows[from].start;
+  let to = from + rowsBy[key];
+  // Up from the first row or down from the last stays put, like Finder.
+  if ((key === "ArrowUp" || key === "ArrowDown") && (to < 0 || to >= rows.length)) return index;
+  to = Math.min(rows.length - 1, Math.max(0, to));
+  return rows[to].start + Math.min(col, rows[to].end - rows[to].start - 1);
 }
 
 /**
@@ -63,35 +171,6 @@ export function scrollTopFor(index: number, scrollTop: number, viewport: number,
 export function cachedSize(cell: number, devicePixelRatio: number): CachedSize {
   const shortEdge = (CACHED_SIZES[0] * 2) / 3;
   return cell * devicePixelRatio <= shortEdge ? CACHED_SIZES[0] : CACHED_SIZES[1];
-}
-
-/** Keys that move the selection, as Apple Photos and Finder do. */
-export function moveSelection(
-  index: number,
-  key: string,
-  cols: number,
-  count: number,
-  pageRows: number,
-): number | null {
-  if (count === 0) return null;
-  const step: Record<string, number> = {
-    ArrowLeft: -1,
-    ArrowRight: 1,
-    ArrowUp: -cols,
-    ArrowDown: cols,
-    PageUp: -cols * Math.max(1, pageRows),
-    PageDown: cols * Math.max(1, pageRows),
-  };
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  if (!(key in step)) return null;
-  if (index < 0) return 0;
-  const next = index + step[key];
-  // Up from the first row or down from the last stays put, like Finder.
-  if ((key === "ArrowUp" || key === "ArrowDown") && (next < 0 || next >= count)) {
-    return key === "ArrowDown" && Math.floor(index / cols) < Math.floor((count - 1) / cols) ? count - 1 : index;
-  }
-  return Math.min(count - 1, Math.max(0, next));
 }
 
 /** Clamps a stored or dragged cell size to the slider's range. */

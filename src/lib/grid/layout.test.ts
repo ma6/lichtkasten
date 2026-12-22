@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { clampCell, gridLayout, moveSelection, scrollTopFor, cachedSize, visibleRows } from "./layout";
+import { clampCell, gridLayout, moveSelection, scrollTopFor, cachedSize, sectionLayout, visibleRows, HEADING_HEIGHT } from "./layout";
+
+const plain = (width: number, cell: number, gap: number, count: number) =>
+  sectionLayout(width, cell, gap, [{ dir: "", count }], false);
 
 describe("gridLayout", () => {
   it("fits as many cells as possible and stretches them to the width", () => {
@@ -20,7 +23,7 @@ describe("gridLayout", () => {
 });
 
 describe("visibleRows", () => {
-  const layout = gridLayout(1000, 160, 4, 50_000); // rowHeight ≈ 167.3
+  const layout = plain(1000, 160, 4, 50_000); // rowHeight ≈ 167.3
 
   it("renders the rows on screen plus a buffer", () => {
     expect(visibleRows(0, 600, layout, 2)).toEqual({ first: 0, last: 6 });
@@ -37,7 +40,7 @@ describe("visibleRows", () => {
 });
 
 describe("scrollTopFor", () => {
-  const layout = gridLayout(1000, 160, 4, 100);
+  const layout = plain(1000, 160, 4, 100);
 
   it("scrolls only as far as needed", () => {
     expect(scrollTopFor(0, 0, 600, layout)).toBe(0);
@@ -58,7 +61,9 @@ describe("cachedSize", () => {
 });
 
 describe("moveSelection", () => {
-  const move = (index: number, key: string) => moveSelection(index, key, 4, 10, 2);
+  // 4 columns: width for 4 cells of 100 with gap 0.
+  const layout = plain(400, 100, 0, 10);
+  const move = (index: number, key: string) => moveSelection(index, key, layout, 10, 2);
 
   it("moves by one, by a row and by a page", () => {
     expect(move(5, "ArrowLeft")).toBe(4);
@@ -83,7 +88,33 @@ describe("moveSelection", () => {
   it("starts at the first photo and ignores other keys", () => {
     expect(move(-1, "ArrowRight")).toBe(0);
     expect(move(3, "a")).toBeNull();
-    expect(moveSelection(0, "ArrowRight", 4, 0, 2)).toBeNull();
+    expect(moveSelection(0, "ArrowRight", plain(400, 100, 0, 0), 0, 2)).toBeNull();
+  });
+});
+
+describe("sectionLayout", () => {
+  // 4 columns; folder itself 5 photos, "2023" 2 photos.
+  const layout = sectionLayout(400, 100, 0, [{ dir: "", count: 5 }, { dir: "2023", count: 2 }], true);
+
+  it("starts each folder on a new row under its heading", () => {
+    expect(layout.list.map((r) => r.heading ?? `${r.start}-${r.end}`)).toEqual(["", "0-4", "4-5", "2023", "5-7"]);
+    expect(layout.list[3].top).toBe(HEADING_HEIGHT + 200);
+    expect(layout.height).toBe(2 * HEADING_HEIGHT + 300);
+  });
+
+  it("keeps the column when moving up and down across a heading", () => {
+    expect(moveSelection(4, "ArrowDown", layout, 7, 2)).toBe(5);
+    expect(moveSelection(6, "ArrowUp", layout, 7, 2)).toBe(4);
+    expect(moveSelection(2, "ArrowDown", layout, 7, 2)).toBe(4);
+  });
+
+  it("scrolls a group's first row into view with its heading", () => {
+    expect(scrollTopFor(5, 1000, 200, layout)).toBe(HEADING_HEIGHT + 200);
+  });
+
+  it("finds the rows on screen by their height", () => {
+    expect(visibleRows(0, 50, layout, 0)).toEqual({ first: 0, last: 2 });
+    expect(visibleRows(HEADING_HEIGHT + 210, 10, layout, 0)).toEqual({ first: 3, last: 4 });
   });
 });
 

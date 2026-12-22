@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOf, parseSort, sortEntries } from "./sort";
+import { dateOf, groupByDir, parseSort, sortEntries } from "./sort";
 
 const e = (name: string, size = 1, taken: string | null = null, modified: number | null = null) => ({
   name,
@@ -60,5 +60,10 @@ describe("sort", () => {
     });
     expect(parseSort({ key: "colour" })).toEqual({ key: "name", desc: false });
     expect(parseSort(null)).toEqual({ key: "name", desc: false });
+  });
+
+  it("puts the folder itself first, then subfolders by name, keeping the order inside", () => {
+    const names = ["b/2.jpg", "z.jpg", "a/1.jpg", "b/1.jpg", "a.jpg", "a/b/3.jpg"].map((name) => e(name));
+    expect(groupByDir(names).map((x) => x.name)).toEqual(["z.jpg", "a.jpg", "a/1.jpg", "a/b/3.jpg", "b/2.jpg", "b/1.jpg"]);
   });
 });

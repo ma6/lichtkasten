@@ -176,6 +176,11 @@ type: it finds part of a file name, a tag, or a date such as `2019`,
 `2019-07` or `2019-07-14`. Several words must all match; case and accents
 don’t matter. Esc clears the search.
 
+Tick **Include subfolders** to see the photos of all folders inside the open
+one as well, grouped under a heading for each folder. Lichtkasten never
+follows aliases or links into other folders and skips packages such as a
+Photos library. The choice is remembered in `.lichtkasten` too.
+
 ### Look at one photo
 
 Double-click a photo, or press Return or Space, to see it large in the

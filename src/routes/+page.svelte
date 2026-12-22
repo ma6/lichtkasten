@@ -26,8 +26,10 @@
     retryPending,
     discardPending,
     onIndexUpdated,
+    setDeep,
     setQuery,
     setSort,
+    subfolderPrefix,
     visible,
     type IndexUpdate,
     type RateResult,
@@ -314,15 +316,22 @@
   let watchedPath = "";
   $effect(() => {
     const path = folder.status === "idle" ? null : folder.path;
+    const deep = folder.deep;
     if (!isTauri()) return;
-    void invoke<string | null>("watch_folder", { path }).then((real) => {
+    void invoke<string | null>("watch_folder", { path, deep }).then((real) => {
       if (path === (folder.status === "idle" ? null : folder.path)) watchedPath = real ?? "";
     });
   });
 
   /** The Finder or another app changed these folders (watch.rs). */
   function onFsChanged(dirs: string[]) {
-    if (dirs.includes(folder.path) || (watchedPath !== "" && dirs.includes(watchedPath))) void refreshFolder();
+    // With subfolders (#14) a change below the folder counts too.
+    const mine = (dir: string) =>
+      dir === folder.path ||
+      dir === watchedPath ||
+      (folder.deep &&
+        (subfolderPrefix(folder.path, dir) !== null || (watchedPath !== "" && subfolderPrefix(watchedPath, dir) !== null)));
+    if (dirs.some(mine)) void refreshFolder();
     void refreshTree(dirs);
   }
 
@@ -702,6 +711,15 @@
             oninput={(event) => setQuery(event.currentTarget.value)}
             onkeydown={onSearchKey}
           />
+          <label class="deep" title={t("grid.subfoldersHint")}>
+            <input
+              type="checkbox"
+              checked={folder.deep}
+              disabled={folder.status !== "done"}
+              onchange={(event) => void setDeep(event.currentTarget.checked)}
+            />
+            {t("grid.subfolders")}
+          </label>
           <select class="sort" value={sortChoice} aria-label={t("grid.sort")} title={t("grid.sort")} onchange={onSortChoice}>
             {#each SORT_CHOICES as choice (choice)}
               <option value={choice}>{sortLabel(choice)}</option>
@@ -758,6 +776,8 @@
             writable={folder.writable}
             onrate={(stars, names) => void rateAndTell(stars, names)}
             onmenu={onGridMenu}
+            headings={folder.deep}
+            rootLabel={folder.name}
           />
           {#if settings.showInfo}
             <PhotoInfo
@@ -967,6 +987,13 @@
     align-items: center;
     gap: var(--space-3);
     flex: none;
+  }
+
+  .deep {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
   }
 
   .search {

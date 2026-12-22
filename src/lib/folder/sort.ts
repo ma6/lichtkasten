@@ -68,3 +68,22 @@ export function sortEntries<T extends Sortable>(entries: readonly T[], order: So
         : (a, b) => (order.desc ? -byName(a, b) : byName(a, b));
   return [...entries].sort((a, b) => primary(a, b) || byName(a, b));
 }
+
+/** The folder of a name below the open folder: "" or `2023/Urlaub` (#14). */
+export function dirOf(name: string): string {
+  return name.slice(0, Math.max(0, name.lastIndexOf("/")));
+}
+
+/**
+ * With subfolders (#14): the folder itself first, then its subfolders by
+ * name, each keeping the order it had. Stable, so the sort order holds
+ * inside each folder.
+ */
+export function groupByDir<T extends { name: string }>(entries: readonly T[]): T[] {
+  const dirs = new Map<string, number>();
+  const sorted = [...new Set(entries.map((e) => dirOf(e.name)))].sort((a, b) =>
+    a === "" ? -1 : b === "" ? 1 : collator.compare(a, b),
+  );
+  sorted.forEach((dir, i) => dirs.set(dir, i));
+  return [...entries].sort((a, b) => (dirs.get(dirOf(a.name)) ?? 0) - (dirs.get(dirOf(b.name)) ?? 0));
+}

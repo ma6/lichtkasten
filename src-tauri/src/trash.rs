@@ -84,6 +84,9 @@ fn trash_with(
     if !photo.is_file() {
         return Err(TrashError::NotFound);
     }
+    // With subfolders (#14) a name can be `2023/IMG_1.jpg`.
+    let (dir, name) = folder::split_name(dir, name);
+    let (dir, name) = (dir.as_path(), name.as_str());
     if !folder::is_writable(dir) {
         return Err(TrashError::ReadOnly);
     }
@@ -269,6 +272,18 @@ mod tests {
         assert_eq!(restore(&step).unwrap(), [photos.join("a.jpg")]);
         assert_eq!(fs::read(photos.join("a.jpg")).unwrap(), b"a.jpg");
         assert!(photos.join("a.jpg.xmp").exists());
+    }
+
+    #[test]
+    fn takes_the_sidecar_along_in_a_subfolder() {
+        let (root, _photos, trash) = setup();
+        let sub = root.path().join("photos/2023");
+        fs::create_dir_all(&sub).unwrap();
+        fs::write(sub.join("c.jpg"), b"c").unwrap();
+        fs::write(sub.join("c.jpg.xmp"), b"x").unwrap();
+        let step = trash_with(&root.path().join("photos"), "2023/c.jpg", fake_trash(&trash)).unwrap();
+        assert_eq!(step.moves.len(), 2);
+        assert!(!sub.join("c.jpg.xmp").exists());
     }
 
     #[test]

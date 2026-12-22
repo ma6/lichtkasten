@@ -399,9 +399,11 @@ pub fn read_known(app: &AppHandle) {
 pub fn sidecars_changed<'a>(app: &AppHandle, folder: &Path, names: impl Iterator<Item = &'a str>) {
     let Some(index) = app.try_state::<Arc<Index>>() else { return };
     for name in names {
-        let fields = crate::sidecar::fields_of(folder, name);
-        let mtime = std::fs::metadata(crate::sidecar::own_path(folder, name)).ok().map(|m| mtime_of(&m));
-        index.put_sidecar(folder, name, &fields.tags, &fields.albums, mtime);
+        // With subfolders (#14) a name can be `2023/IMG_1.jpg`.
+        let (dir, file) = crate::folder::split_name(folder, name);
+        let fields = crate::sidecar::fields_of(&dir, &file);
+        let mtime = std::fs::metadata(crate::sidecar::own_path(&dir, &file)).ok().map(|m| mtime_of(&m));
+        index.put_sidecar(&dir, &file, &fields.tags, &fields.albums, mtime);
     }
     let _ = app.emit_to("main", ALBUMS_EVENT, ());
 }

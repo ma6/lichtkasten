@@ -104,7 +104,9 @@
       "takenDesc": "Date taken (newest first)",
       "size": "Size (smallest first)",
       "sizeDesc": "Size (largest first)"
-    }
+    },
+    "subfolders": "Include subfolders",
+    "subfoldersHint": "Also shows the photos of all subfolders, grouped by folder"
   },
   "view": {
     "back": "Back",

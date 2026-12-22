@@ -12,7 +12,16 @@
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import { t } from "$lib/i18n/index.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
-  import { cachedSize, gridLayout, moveSelection, scrollTopFor, visibleRows } from "$lib/grid/layout";
+  import {
+    cachedSize,
+    moveSelection,
+    photoRowOf,
+    scrollTopFor,
+    sectionLayout,
+    visibleRows,
+    type Group,
+    type Row,
+  } from "$lib/grid/layout";
   import { EMPTY, click, forMenu, moveTo, type Selection } from "$lib/grid/selection";
   import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
 
@@ -36,9 +45,27 @@
     onrate: (stars: number, names?: string[]) => void;
     /** Right-click or ⇧F10 (#38); the page builds the menu. */
     onmenu: (menu: GridMenu) => void;
+    /** Subfolders are shown (#14): a heading above each folder's photos. */
+    headings?: boolean;
+    /** The heading of the folder itself. */
+    rootLabel?: string;
   }
 
-  let { path, entries, selection, cell, label, onselect, onopen, pending, writable, onrate, onmenu }: Props = $props();
+  let {
+    path,
+    entries,
+    selection,
+    cell,
+    label,
+    onselect,
+    onopen,
+    pending,
+    writable,
+    onrate,
+    onmenu,
+    headings = false,
+    rootLabel = "",
+  }: Props = $props();
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
@@ -58,7 +85,21 @@
   let viewport = $state(0);
   let scrollTop = $state(0);
 
-  const layout = $derived(gridLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, entries.length));
+  /** The folder a name is in, relative to `path`: "" or `2023/Urlaub`. */
+  const dirOf = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf("/")));
+  /** Runs of photos in the same folder, in grid order (#14). */
+  const groups = $derived.by(() => {
+    if (!headings) return [{ dir: "", count: entries.length }];
+    const list: Group[] = [];
+    for (const entry of entries) {
+      const dir = dirOf(entry.name);
+      const last = list.at(-1);
+      if (last && last.dir === dir) last.count++;
+      else list.push({ dir, count: 1 });
+    }
+    return list;
+  });
+  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, headings));
   const range = $derived(visibleRows(scrollTop - PADDING, viewport, layout, BUFFER));
   // Nothing before the grid knows its size: with a width of 0 it would
   // ask for hundreds of thumbnails for cells one pixel wide.
@@ -96,8 +137,16 @@
     else retried.add(name);
   }
 
+  /** The rows to render with their geometry. */
+  const shownRows = $derived(rows.map((row): { row: number; r: Row } => ({ row, r: layout.list[row] })).filter((x) => x.r));
+
   function cellsOf(row: number): Entry[] {
-    return entries.slice(row * layout.cols, (row + 1) * layout.cols);
+    const r = layout.list[row];
+    return r ? entries.slice(r.start, r.end) : [];
+  }
+
+  function headingText(dir: string): string {
+    return dir === "" ? rootLabel : dir.split("/").join(" › ");
   }
 
   // Another folder: start at the top with a clean slate.
@@ -122,8 +171,9 @@
       if (!scroller) return;
       const top = scroller.scrollTop;
       // In the first row, show the padding above it too.
-      const target = index < current.cols ? 0 : scrollTopFor(index, top - PADDING, height, current) + PADDING;
-      if (index < current.cols ? top > PADDING : Math.abs(target - top) > 1) scroller.scrollTop = target;
+      const first = photoRowOf(current, index) === 0;
+      const target = first ? 0 : scrollTopFor(index, top - PADDING, height, current) + PADDING;
+      if (first ? top > PADDING : Math.abs(target - top) > 1) scroller.scrollTop = target;
     });
   });
 
@@ -206,7 +256,7 @@
       return;
     }
     const pageRows = Math.floor(viewport / layout.rowHeight);
-    const next = moveSelection(selectedIndex, event.key, layout.cols, entries.length, pageRows);
+    const next = moveSelection(selectedIndex, event.key, layout, entries.length, pageRows);
     if (next === null) return;
     event.preventDefault();
     onselect(moveTo(selection, names, next, event.shiftKey));
@@ -232,18 +282,23 @@
   {onkeydown}
 >
   <div class="canvas" style:height="{layout.height + 2 * PADDING}px">
-    {#each rows as row (row)}
+    {#each shownRows as { row, r } (row)}
+      {#if r.heading !== null}
+        <div class="heading" role="row" aria-rowindex={row + 1} style:transform="translateY({PADDING + r.top}px)">
+          <div role="rowheader"><h2 class="selectable">{headingText(r.heading)}</h2></div>
+        </div>
+      {:else}
       <div
         class="row"
         role="row"
         aria-rowindex={row + 1}
-        style:transform="translateY({PADDING + row * layout.rowHeight}px)"
+        style:transform="translateY({PADDING + r.top}px)"
         style:grid-template-columns="repeat({layout.cols}, {layout.size}px)"
         style:height="{layout.size}px"
       >
         {#each cellsOf(row) as entry, col (entry.name)}
           <div
-            id="photo-{row * layout.cols + col}"
+            id="photo-{r.start + col}"
             class={["cell", { selected: selection.chosen.has(entry.name), current: entry.name === selected }]}
             role="gridcell"
             aria-selected={selection.chosen.has(entry.name)}
@@ -281,6 +336,7 @@
           </div>
         {/each}
       </div>
+      {/if}
     {/each}
   </div>
 </div>
@@ -307,6 +363,31 @@
     display: grid;
     gap: var(--space-1);
     will-change: transform;
+  }
+
+  .heading {
+    position: absolute;
+    top: 0;
+    left: var(--space-6);
+    right: var(--space-6);
+    display: flex;
+    align-items: flex-end;
+    height: 40px;
+    padding-bottom: var(--space-2);
+    will-change: transform;
+  }
+
+  .heading [role="rowheader"] {
+    min-width: 0;
+  }
+
+  .heading h2 {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .cell {

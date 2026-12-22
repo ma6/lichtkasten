@@ -312,6 +312,22 @@ macOS sie sonst selbst umschaltet; der Klick geht als `menu://sort` mit
 `name`, `taken`, `size`, `asc` oder `desc` ans Fenster. ⌘F schickt
 `menu://find`.
 
+**Unterordner (#14):** `scan_folder` mit `deep` läuft über `scan_with` durch
+alle Unterordner (`is_listed_folder`: keine Links, keine versteckten Ordner,
+keine Pakete) und nennt deren Fotos mit dem Pfad darunter
+(`2023/Urlaub/IMG_1.jpg`). So bleibt `folder.path + "/" + name` der volle
+Pfad, und alle Befehle mit `(folder, names)` funktionieren weiter;
+`split_name` teilt, wo ein Befehl den echten Ordner braucht (Papierkorb mit
+Begleitdateien, Index). Jeder Scan hat eine Nummer (`SCAN`); ein neuer Scan
+oder `cancel_scan` (beim Schließen) hält den alten an. Im Frontend sortiert
+`groupByDir` nach der Sortierung stabil nach Ordnern (der Ordner selbst
+zuerst), und `sectionLayout` in `grid/layout.ts` legt eine Überschrift
+(`HEADING_HEIGHT`) vor jede Gruppe; jede Gruppe beginnt eine neue Zeile.
+`visibleRows`, `scrollTopFor` und `moveSelection` rechnen mit den Zeilen
+(Binärsuche nach `top`), ↑/↓ behalten die Spalte über Überschriften hinweg.
+Der Schalter steht als `subfolders` in `.lichtkasten`; `watch_folder` mit
+`deep` beobachtet dann rekursiv.
+
 **Index:** `index.rs` hält in `~/Library/Caches/<identifier>/index.sqlite`
 (rusqlite mit gebündeltem SQLite, WAL), was aus Dateien und Begleitdateien
 gelesen wurde: je Foto Größe, mtime, Aufnahmedatum, Tags, Alben und die

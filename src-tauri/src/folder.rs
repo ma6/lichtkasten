@@ -121,20 +121,37 @@ pub enum ScanEvent {
     Failed { reason: FailReason },
 }
 
-/// Reads `path` and streams what it finds. Runs on the blocking pool.
+/// Counts scans; a scan stops as soon as a newer one starts or the folder
+/// is closed (cancel_scan), so a deep tree is not walked for nothing.
+static SCAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Reads `path` and streams what it finds, with `deep` also its subfolders
+/// (#14). Runs on the blocking pool.
 #[tauri::command]
-pub async fn scan_folder(app: tauri::AppHandle, path: String, on_event: Channel<ScanEvent>) {
+pub async fn scan_folder(app: tauri::AppHandle, path: String, deep: Option<bool>, on_event: Channel<ScanEvent>) {
+    use std::sync::atomic::Ordering;
     use tauri::Manager;
     crate::thumbs::scan_started();
+    let id = SCAN.fetch_add(1, Ordering::Relaxed) + 1;
     crate::blocking(move || {
         let dir = Path::new(&path);
         let index = app.try_state::<std::sync::Arc<crate::index::Index>>();
         // Capture dates the index already knows go out with the entries.
-        let known = index.as_ref().map(|i| i.headers(dir)).unwrap_or_default();
-        scan(dir, |mut event| {
+        let mut known: std::collections::HashMap<PathBuf, std::collections::HashMap<String, crate::index::Header>> =
+            std::collections::HashMap::new();
+        let mut subdirs: Vec<PathBuf> = Vec::new();
+        let go_on = || SCAN.load(Ordering::Relaxed) == id;
+        scan_with(dir, deep.unwrap_or(false), &go_on, |mut event| {
             if let ScanEvent::Batch { entries } = &mut event {
                 for entry in entries {
-                    if let Some(header) = known.get(&entry.name)
+                    let (sub, name) = split_name(dir, &entry.name);
+                    let headers = known.entry(sub.clone()).or_insert_with(|| {
+                        if sub != dir {
+                            subdirs.push(sub.clone());
+                        }
+                        index.as_ref().map(|i| i.headers(&sub)).unwrap_or_default()
+                    });
+                    if let Some(header) = headers.get(&name)
                         && header.size == entry.size
                         && Some(header.mtime) == entry.modified
                     {
@@ -147,9 +164,27 @@ pub async fn scan_folder(app: tauri::AppHandle, path: String, on_event: Channel<
         });
         if let Some(index) = index {
             index.read_first(dir.to_path_buf());
+            for sub in subdirs {
+                index.read_later(sub);
+            }
         }
     })
     .await
+}
+
+/// Stops the scan that is running, if any (the folder was closed).
+#[tauri::command]
+pub fn cancel_scan() {
+    SCAN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A name as the scan reports it, `IMG_1.jpg` or with subfolders
+/// `2023/Urlaub/IMG_1.jpg`, as the folder it is in and its file name.
+pub fn split_name(dir: &Path, name: &str) -> (PathBuf, String) {
+    match name.rsplit_once('/') {
+        Some((sub, file)) => (dir.join(sub), file.to_owned()),
+        None => (dir.to_path_buf(), name.to_owned()),
+    }
 }
 
 fn reason_of(error: &std::io::Error) -> FailReason {
@@ -163,7 +198,15 @@ fn reason_of(error: &std::io::Error) -> FailReason {
 }
 
 /// The scan itself, independent of Tauri so tests can collect the events.
-pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
+#[cfg(test)]
+pub fn scan(path: &Path, emit: impl FnMut(ScanEvent)) {
+    scan_with(path, false, &|| true, emit)
+}
+
+/// The scan; with `deep` it walks the subfolders too (never through links,
+/// hidden folders or packages) and names their photos by their path below
+/// `path`: `2023/IMG_1.jpg`. Stops quietly when `go_on` says no.
+pub fn scan_with(path: &Path, deep: bool, go_on: &dyn Fn() -> bool, mut emit: impl FnMut(ScanEvent)) {
     match std::fs::metadata(path) {
         Ok(meta) if !meta.is_dir() => return emit(ScanEvent::Failed { reason: FailReason::NotAFolder }),
         Ok(_) => {}
@@ -174,6 +217,58 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         Err(e) => return emit(ScanEvent::Failed { reason: reason_of(&e) }),
     };
 
+    emit(ScanEvent::Started {
+        path: path.to_string_lossy().into_owned(),
+        name: path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string_lossy().into_owned()),
+        writable: is_writable(path),
+    });
+
+    let mut counts = Counts::default();
+    let mut batch = Vec::with_capacity(BATCH_SIZE);
+    let mut pending: Vec<(PathBuf, String)> = Vec::new();
+    let top = scan_dir(path, read, "", deep, &mut counts, &mut batch, &mut pending, &mut emit);
+    counts.folders = top;
+    while let Some((dir, prefix)) = pending.pop() {
+        if !go_on() {
+            return;
+        }
+        // A subfolder that cannot be read is left out.
+        if let Ok(read) = std::fs::read_dir(&dir) {
+            scan_dir(&dir, read, &prefix, deep, &mut counts, &mut batch, &mut pending, &mut emit);
+        }
+    }
+    if !go_on() {
+        return;
+    }
+    if !batch.is_empty() {
+        emit(ScanEvent::Batch { entries: batch });
+    }
+    emit(ScanEvent::Finished { images: counts.images, videos: counts.videos, folders: counts.folders });
+}
+
+#[derive(Default)]
+struct Counts {
+    images: usize,
+    videos: usize,
+    folders: usize,
+}
+
+/// Lists one folder into `batch`; subfolders go to `pending` when `deep`.
+/// Returns how many subfolders it has.
+#[allow(clippy::too_many_arguments)]
+fn scan_dir(
+    path: &Path,
+    read: std::fs::ReadDir,
+    prefix: &str,
+    deep: bool,
+    counts: &mut Counts,
+    batch: &mut Vec<Entry>,
+    pending: &mut Vec<(PathBuf, String)>,
+    emit: &mut impl FnMut(ScanEvent),
+) -> usize {
     // All names first: whether a sidecar exists is then a lookup, not a stat.
     let mut names = Vec::new();
     for entry in read.flatten() {
@@ -185,17 +280,7 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
     }
     let lower: HashSet<String> = names.iter().map(|(n, _)| n.to_lowercase()).collect();
 
-    emit(ScanEvent::Started {
-        path: path.to_string_lossy().into_owned(),
-        name: path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.to_string_lossy().into_owned()),
-        writable: is_writable(path),
-    });
-
-    let (mut images, mut videos, mut folders) = (0, 0, 0);
-    let mut batch = Vec::with_capacity(BATCH_SIZE);
+    let mut folders = 0;
     for (name, entry) in names {
         if name.starts_with('.') {
             continue;
@@ -204,6 +289,9 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
         if file_type.is_dir() {
             if is_listed_folder(&name, file_type) {
                 folders += 1;
+                if deep {
+                    pending.push((entry.path(), format!("{prefix}{name}/")));
+                }
             }
             continue;
         }
@@ -222,19 +310,20 @@ pub fn scan(path: &Path, mut emit: impl FnMut(ScanEvent)) {
             }
         };
         if kind.is_video() {
-            videos += 1;
+            counts.videos += 1;
         } else {
-            images += 1;
+            counts.images += 1;
         }
-        batch.push(entry_for(path, name, kind, &meta, &lower));
+        let mut found = entry_for(path, name, kind, &meta, &lower);
+        if !prefix.is_empty() {
+            found.name = format!("{prefix}{}", found.name);
+        }
+        batch.push(found);
         if batch.len() == BATCH_SIZE {
-            emit(ScanEvent::Batch { entries: std::mem::replace(&mut batch, Vec::with_capacity(BATCH_SIZE)) });
+            emit(ScanEvent::Batch { entries: std::mem::replace(batch, Vec::with_capacity(BATCH_SIZE)) });
         }
     }
-    if !batch.is_empty() {
-        emit(ScanEvent::Batch { entries: batch });
-    }
-    emit(ScanEvent::Finished { images, videos, folders });
+    folders
 }
 
 /// What to show for paths handed in from outside (Finder, dock, drop,
@@ -464,6 +553,42 @@ mod tests {
         assert_eq!(names, ["a.jpg", "b.HEIC", "c.cr3", "d.mp4"]);
         assert!(matches!(events.first(), Some(ScanEvent::Started { writable: true, .. })));
         assert_eq!(events.last(), Some(&ScanEvent::Finished { images: 3, videos: 1, folders: 1 }));
+    }
+
+    #[test]
+    fn walks_subfolders_but_not_links_hidden_folders_or_packages() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for sub in ["2023/Urlaub", ".versteckt", "Fotos.photoslibrary"] {
+            std::fs::create_dir_all(root.join(sub)).unwrap();
+        }
+        for file in ["a.jpg", "2023/b.jpg", "2023/Urlaub/c.mov", ".versteckt/d.jpg", "Fotos.photoslibrary/e.jpg"] {
+            std::fs::write(root.join(file), b"x").unwrap();
+        }
+        std::os::unix::fs::symlink(root, root.join("2023/schleife")).unwrap();
+        let mut events = Vec::new();
+        scan_with(root, true, &|| true, |e| events.push(e));
+        let mut names: Vec<String> = entries(&events).into_iter().map(|e| e.name).collect();
+        names.sort();
+        assert_eq!(names, ["2023/Urlaub/c.mov", "2023/b.jpg", "a.jpg"]);
+        assert!(matches!(events.last(), Some(ScanEvent::Finished { images: 2, videos: 1, folders: 1 })));
+    }
+
+    #[test]
+    fn stops_when_told_to() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        std::fs::write(dir.path().join("sub/a.jpg"), b"x").unwrap();
+        let mut events = Vec::new();
+        scan_with(dir.path(), true, &|| false, |e| events.push(e));
+        assert!(matches!(events.as_slice(), [ScanEvent::Started { .. }]), "no Finished after a cancel");
+    }
+
+    #[test]
+    fn splits_names_with_subfolders() {
+        let dir = Path::new("/Fotos");
+        assert_eq!(split_name(dir, "a.jpg"), (PathBuf::from("/Fotos"), "a.jpg".to_owned()));
+        assert_eq!(split_name(dir, "2023/Urlaub/a.jpg"), (PathBuf::from("/Fotos/2023/Urlaub"), "a.jpg".to_owned()));
     }
 
     #[test]

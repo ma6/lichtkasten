@@ -32,6 +32,8 @@ struct Inner {
     watched: Vec<(PathBuf, RecursiveMode)>,
     /// The folder the main window shows.
     open: Option<PathBuf>,
+    /// It is shown with its subfolders (#14): watch them too.
+    open_deep: bool,
 }
 
 impl Watch {
@@ -58,7 +60,7 @@ impl Watch {
                 let _ = app.emit_to("main", CHANGED_EVENT, dirs);
             }))
             .expect("watch thread");
-        Watch { inner: Mutex::new(Inner { watcher, watched: Vec::new(), open: None }) }
+        Watch { inner: Mutex::new(Inner { watcher, watched: Vec::new(), open: None, open_deep: false }) }
     }
 }
 
@@ -123,14 +125,16 @@ impl Bundler {
 }
 
 /// What should be watched: saved folders with their subfolders, the open
-/// folder alone if it is not inside one of them.
-pub fn wanted(saved: &[String], open: Option<&Path>) -> Vec<(PathBuf, RecursiveMode)> {
+/// folder alone (with `deep` its subfolders too) if it is not inside one of
+/// them.
+pub fn wanted(saved: &[String], open: Option<&Path>, deep: bool) -> Vec<(PathBuf, RecursiveMode)> {
     let mut list: Vec<(PathBuf, RecursiveMode)> =
         saved.iter().map(|p| (PathBuf::from(p), RecursiveMode::Recursive)).collect();
     if let Some(open) = open
         && !saved.iter().any(|p| open.starts_with(p))
     {
-        list.push((open.to_path_buf(), RecursiveMode::NonRecursive));
+        let mode = if deep { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+        list.push((open.to_path_buf(), mode));
     }
     list
 }
@@ -142,7 +146,7 @@ pub fn refresh(app: &AppHandle) {
     let Some(watch) = app.try_state::<Watch>() else { return };
     let saved = crate::saved::load(app);
     let mut inner = watch.inner.lock().expect("watch lock");
-    let wanted = wanted(&saved, inner.open.as_deref());
+    let wanted = wanted(&saved, inner.open.as_deref(), inner.open_deep);
     let current = std::mem::take(&mut inner.watched);
     let Some(watcher) = inner.watcher.as_mut() else { return };
     for (path, mode) in &current {
@@ -163,10 +167,12 @@ pub fn refresh(app: &AppHandle) {
 /// The main window shows this folder now (or none). Returns its real path
 /// (links resolved, /tmp as /private/tmp), as FSEvents will name it.
 #[tauri::command]
-pub fn watch_folder(app: AppHandle, path: Option<String>) -> Option<String> {
+pub fn watch_folder(app: AppHandle, path: Option<String>, deep: Option<bool>) -> Option<String> {
     let real = path.as_ref().map(|p| std::fs::canonicalize(p).unwrap_or_else(|_| PathBuf::from(p)));
     if let Some(watch) = app.try_state::<Watch>() {
-        watch.inner.lock().expect("watch lock").open = real.clone();
+        let mut inner = watch.inner.lock().expect("watch lock");
+        inner.open = real.clone();
+        inner.open_deep = deep.unwrap_or(false);
     }
     refresh(&app);
     real.map(|p| p.to_string_lossy().into_owned())
@@ -214,12 +220,13 @@ mod tests {
     fn watches_saved_folders_deep_and_the_open_one_alone() {
         let saved = vec!["/Fotos".to_string()];
         assert_eq!(
-            wanted(&saved, Some(Path::new("/Karte/DCIM"))),
+            wanted(&saved, Some(Path::new("/Karte/DCIM")), false),
             vec![
                 (PathBuf::from("/Fotos"), RecursiveMode::Recursive),
                 (PathBuf::from("/Karte/DCIM"), RecursiveMode::NonRecursive)
             ]
         );
-        assert_eq!(wanted(&saved, Some(Path::new("/Fotos/2023"))).len(), 1, "inside a saved one");
+        assert_eq!(wanted(&saved, Some(Path::new("/Fotos/2023")), false).len(), 1, "inside a saved one");
+        assert_eq!(wanted(&[], Some(Path::new("/Karte")), true), vec![(PathBuf::from("/Karte"), RecursiveMode::Recursive)]);
     }
 }

@@ -4,7 +4,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 import { filterEntries } from "./filter";
-import { DEFAULT_SORT, isDefaultSort, parseSort, sortEntries, type SortOrder } from "./sort";
+import { DEFAULT_SORT, groupByDir, isDefaultSort, parseSort, sortEntries, type SortOrder } from "./sort";
 
 export type Kind = "image" | "raw" | "video";
 
@@ -46,10 +46,19 @@ export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entr
   return changed ? next : null;
 }
 
-/** `index://updated`: applied when it is about the open folder. */
+/** `2023/Urlaub/` for `/Fotos/2023/Urlaub` below `/Fotos`; "" for the folder itself; null if not below it. */
+export function subfolderPrefix(root: string, dir: string): string | null {
+  if (dir === root) return "";
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return dir.startsWith(base) ? `${dir.slice(base.length)}/` : null;
+}
+
+/** `index://updated`: applied when it is about the open folder, or with subfolders (#14) one below it. */
 export function onIndexUpdated(update: IndexUpdate): void {
-  if (folder.path !== update.folder) return;
-  const next = applyTaken(folder.entries, update);
+  const prefix = subfolderPrefix(folder.path, update.folder);
+  if (prefix === null || (prefix !== "" && !folder.deep)) return;
+  const entries = prefix === "" ? update.entries : update.entries.map((e) => ({ ...e, name: prefix + e.name }));
+  const next = applyTaken(folder.entries, { folder: folder.path, entries });
   if (next) folder.entries = next;
 }
 
@@ -112,10 +121,15 @@ export const folder = $state({
   sort: DEFAULT_SORT as SortOrder,
   /** What the search field holds (#17). */
   query: "",
+  /** Photos of the subfolders are shown too (#14), from `.lichtkasten`. */
+  deep: false,
 });
 
 /** The photos as the grid shows them: sorted and narrowed by the search. */
-const shown = $derived(filterEntries(sortEntries(folder.entries, folder.sort), folder.query));
+const shown = $derived.by(() => {
+  const sorted = sortEntries(folder.entries, folder.sort);
+  return filterEntries(folder.deep ? groupByDir(sorted) : sorted, folder.query);
+});
 
 /** The photos in grid order, after sorting (#13) and searching (#17). */
 export function visible(): Entry[] {
@@ -129,18 +143,37 @@ function visibleNames(): string[] {
 /** Sort orders of read-only folders, kept for the session. */
 const sessionSorts = new Map<string, SortOrder>();
 
-async function loadSort(path: string, mine: number) {
-  const kept = sessionSorts.get(path);
-  if (kept) {
-    folder.sort = kept;
-    return;
-  }
+/** Whether subfolders are shown, for read-only folders, kept for the session. */
+const sessionDeep = new Map<string, boolean>();
+
+/** Sort order and subfolders from the folder file, before the scan. */
+async function loadFolderSettings(path: string, mine: number) {
+  let settings: Record<string, unknown> = {};
   try {
-    const settings = await invoke<Record<string, unknown>>("folder_settings", { folder: path });
-    if (mine === generation) folder.sort = parseSort(settings.sort);
+    settings = await invoke<Record<string, unknown>>("folder_settings", { folder: path });
   } catch {
-    // No folder file to read: the default stays.
+    // No folder file to read: the defaults stay.
   }
+  if (mine !== generation) return;
+  folder.sort = sessionSorts.get(path) ?? parseSort(settings.sort);
+  folder.deep = sessionDeep.get(path) ?? settings.subfolders === true;
+}
+
+/** Shows the photos of the subfolders too, or no longer (#14); read again at once. */
+export async function setDeep(deep: boolean): Promise<void> {
+  if (deep === folder.deep || folder.status === "idle") return;
+  const path = folder.path;
+  folder.deep = deep;
+  sessionDeep.set(path, deep);
+  if (isTauri() && folder.writable) {
+    try {
+      await invoke("set_folder_setting", { folder: path, key: "subfolders", value: deep ? true : null });
+      sessionDeep.delete(path);
+    } catch {
+      // Kept for the session.
+    }
+  }
+  if (folder.path === path) await openFolder(path, { keepSelection: true });
 }
 
 /** Sorts the grid; remembered in the folder file, or for the session if it is read-only. */
@@ -181,8 +214,10 @@ export function setSelection(next: Selection): void {
 /** Counts calls, so events of a scan that was overtaken are dropped. */
 let generation = 0;
 
-export function openFolder(path: string): Promise<void> {
+export async function openFolder(path: string, options: { keepSelection?: boolean } = {}): Promise<void> {
   const mine = ++generation;
+  const again = options.keepSelection && folder.path === path;
+  const keep = again ? { selected: folder.selected, query: folder.query } : null;
   Object.assign(folder, {
     status: "loading",
     path,
@@ -197,11 +232,13 @@ export function openFolder(path: string): Promise<void> {
     chosen: new Set<string>(),
     anchor: null,
     pending: new Set<string>(),
-    sort: sessionSorts.get(path) ?? DEFAULT_SORT,
-    query: "",
+    sort: again ? folder.sort : (sessionSorts.get(path) ?? DEFAULT_SORT),
+    query: keep?.query ?? "",
+    deep: again ? folder.deep : (sessionDeep.get(path) ?? false),
   });
-  if (!isTauri()) return Promise.resolve();
-  void loadSort(path, mine);
+  if (!isTauri()) return;
+  if (!again) await loadFolderSettings(path, mine);
+  if (mine !== generation) return;
 
   // Batches are collected outside the state and sorted once at the end, so
   // 100 batches do not cause 100 re-sorts of a growing list.
@@ -230,6 +267,9 @@ export function openFolder(path: string): Promise<void> {
         folder.videos = message.data.videos;
         folder.folders = message.data.folders;
         folder.status = "done";
+        if (keep?.selected && collected.some((e) => e.name === keep.selected)) {
+          setSelection({ selected: keep.selected, chosen: new Set([keep.selected]), anchor: keep.selected });
+        }
         break;
       case "failed":
         folder.reason = message.data.reason;
@@ -237,7 +277,7 @@ export function openFolder(path: string): Promise<void> {
         break;
     }
   };
-  return invoke("scan_folder", { path, onEvent: channel });
+  return invoke("scan_folder", { path, deep: folder.deep, onEvent: channel });
 }
 
 /**
@@ -315,13 +355,14 @@ function rescan(): Promise<void> {
         resolve();
       }
     };
-    invoke("scan_folder", { path, onEvent: channel }).catch(() => resolve());
+    invoke("scan_folder", { path, deep: folder.deep, onEvent: channel }).catch(() => resolve());
   });
 }
 
 /** Back to the start screen. */
 export function closeFolder(): void {
   generation++;
+  if (isTauri()) void invoke("cancel_scan");
   Object.assign(folder, { status: "idle", path: "", name: "", entries: [], reason: null });
 }
 
@@ -394,10 +435,13 @@ export async function undoTrash(): Promise<TrashResult> {
   } catch (error) {
     return { ok: false, error: trashError(error) };
   }
-  const names = restored.entries.map((e) => e.name);
-  if (restored.folder === folder.path && folder.status === "done" && names.length > 0) {
+  // With subfolders (#14) a photo can come back into one of them.
+  const prefix = restored.folder === folder.path ? "" : subfolderPrefix(folder.path, restored.folder);
+  const back = restored.entries.map((e) => ({ ...e, name: (prefix ?? "") + e.name }));
+  const names = back.map((e) => e.name);
+  if (prefix !== null && (prefix === "" || folder.deep) && folder.status === "done" && names.length > 0) {
     let entries = folder.entries;
-    for (const entry of restored.entries) {
+    for (const entry of back) {
       if (!entries.some((e) => e.name === entry.name)) count(entry.kind, 1);
       entries = insertEntry(entries, entry);
     }

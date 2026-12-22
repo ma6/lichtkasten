@@ -138,6 +138,7 @@ auftauchen.
 | Reihenfolge, Sortieren nach | Order (Auswahl), Sort By (Menü) | Name, Aufnahmedatum oder Größe, auf- oder absteigend; im Aufklappmenü als „Aufnahmedatum (neueste zuerst)“ usw. |
 | Aufnahmedatum | date taken | wann das Foto aufgenommen wurde, laut Kamera; fehlt es, zählt die letzte Änderung der Datei |
 | Suchen, Suche löschen | Find (Menü), Search (Feld), Clear Search | Menü „Bearbeiten“, ⌘F; sucht im Namen, in Tags und im Datum (2019, 2019-07, 2019-07-14) |
+| Mit Unterordnern | Include subfolders | Schalter über dem Raster: zeigt auch die Fotos aller Unterordner, mit einer Überschrift je Ordner |
 | Ordnerdatei | folder file | versteckte Datei `.lichtkasten` mit Einstellungen des Ordners (Reihenfolge); nie Bilddaten |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts |
 | Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern |
