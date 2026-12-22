@@ -119,6 +119,9 @@
     if (info?.latitude != null && info.longitude != null) {
       rows.push({ label: t("info.place"), value: formatCoordinates(info.latitude, info.longitude, locale) });
     }
+    if (entry.people && entry.people.length > 0) {
+      rows.push({ label: t("info.people"), value: new Intl.ListFormat(locale, { type: "conjunction" }).format(entry.people) });
+    }
     return rows;
   });
 

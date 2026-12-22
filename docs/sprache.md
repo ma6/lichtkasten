@@ -163,6 +163,7 @@ auftauchen.
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
 | Zeitleiste | Timeline | alle Fotos der gemerkten Ordner nach Monaten, im Abschnitt „Übersicht“ (Overview) der Seitenleiste; „Ohne Datum“ (No Date), „Im Ordner zeigen“ (Show in Folder) |
 | Karte | Map | Fotos mit Ort auf der Karte; „Karte laden“ (Load Map) als Zustimmung, „Im Raster zeigen“ (Show in Grid); Einstellungen › „Datenschutz“ (Privacy) |
+| Personen | People | Gesichter in den gemerkten Ordnern; „Gesichter erkennen“ (Recognise Faces), „Unbenannte Person“ (Unnamed Person), „Namen geben …“ (Add Name…), „Nicht diese Person“ (Not This Person); nie „Gesichtserkennung wie Apple Fotos“ versprechen |
 | Aufräumen | Tidy Up | Ansicht „Aufräumen …“ im Menü Darstellung: „Ähnliche Aufnahmen“ (Similar Shots), „Unscharf oder misslungen“ (Blurry or Failed), „Behalten“/„Löschen“ (Keep/Delete), „Vorschlag“ (Suggestion), Gründe „am schärfsten“, „am besten belichtet“, „Gesichter am besten getroffen“, „hat die meisten Sterne“, „insgesamt am gelungensten“; Mängel „unscharf“, „viel zu dunkel“, „viel zu hell“ |
 | Diashow | slideshow | Bilder nacheinander im Vollbild, ⌥⌘P; „Anhalten“, „Weiter abspielen“, „Beenden“ (Pause, Resume, End), „Dauer je Foto“ (Time per photo) |
 | Begleitdatei | sidecar file | `bild.jpg.xmp` neben dem Bild mit Sternen, Tags, Bearbeitungen und Alben |

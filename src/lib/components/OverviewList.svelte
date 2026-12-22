@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Overview = "timeline" | "map";
+  export type Overview = "timeline" | "map" | "people";
 </script>
 
 <script lang="ts">
@@ -18,6 +18,7 @@
   const ITEMS: { id: Overview; label: () => string }[] = [
     { id: "timeline", label: () => t("timeline.title") },
     { id: "map", label: () => t("map.title") },
+    { id: "people", label: () => t("people.title") },
   ];
 </script>
 
@@ -39,6 +40,11 @@
           <svg class="symbol" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 14.5s4.5-4.2 4.5-8a4.5 4.5 0 0 0-9 0c0 3.8 4.5 8 4.5 8z" />
             <circle cx="8" cy="6.5" r="1.6" />
+          </svg>
+        {:else if item.id === "people"}
+          <svg class="symbol" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="5.5" r="2.8" />
+            <path d="M2.5 14c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6" />
           </svg>
         {/if}
         <span class="name">{item.label()}</span>

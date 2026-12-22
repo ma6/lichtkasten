@@ -467,6 +467,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://timeline", ());
             } else if id == menu::MAP_ID {
                 let _ = app.emit_to("main", "menu://map", ());
+            } else if id == menu::PEOPLE_ID {
+                let _ = app.emit_to("main", "menu://people", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {

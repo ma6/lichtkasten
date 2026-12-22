@@ -26,6 +26,8 @@ export interface Entry {
   albums: string[];
   /** The hash of its edit recipe (#20), null if unedited; part of the image URLs. */
   edit: string | null;
+  /** Names of the people in it, from the sidecar (#28). */
+  people?: string[];
 }
 
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
@@ -148,7 +150,15 @@ export const folder = $state({
  * the timeline of the saved folders, the photos of a place on the map, the
  * photos of a person. `paths` for a place or a person.
  */
-export type Collection = { kind: "timeline" | "place" | "person"; name: string; paths?: string[] };
+export type Collection = {
+  kind: "timeline" | "place" | "person";
+  name: string;
+  paths?: string[];
+  /** A person's faces, for "Not This Person" (#28). */
+  faces?: { path: string; idx: number | null; x: number; y: number; w: number; h: number }[];
+  /** The person's name; none for a group without one. */
+  person?: string | null;
+};
 
 /** An album or a collection is shown: photos from many folders under "/". */
 export function isVirtual(): boolean {

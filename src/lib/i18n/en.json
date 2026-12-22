@@ -144,7 +144,8 @@
     "aiEdited": "Edited with AI",
     "aiTool": "with {tool}",
     "aiHint": "According to the file. Without this note, an image may still have been made with AI.",
-    "nothingSelected": "Select a photo to see its details."
+    "nothingSelected": "Select a photo to see its details.",
+    "people": "People"
   },
   "stars": {
     "group": "Stars",
@@ -552,6 +553,10 @@
     "map": {
       "label": "Load map",
       "hint": "The map loads tiles from OpenFreeMap. The service sees your IP address and the part of the map, no photos."
+    },
+    "faces": {
+      "label": "Recognise faces",
+      "hint": "Lichtkasten looks for faces in your saved folders, only on your Mac. Turning it off deletes the faces found; names in sidecar files stay."
     }
   },
   "collage": {
@@ -599,5 +604,32 @@
       "unreadable": "Lichtkasten couldn’t read a photo of the collage.",
       "other": "The collage couldn’t be saved. Try again."
     }
+  },
+  "people": {
+    "title": "People",
+    "intro": "Lichtkasten can find faces in your saved folders and group the same people. This happens only on your Mac; nothing is sent.",
+    "honest": "macOS gives apps no face recognition like Apple Photos has. Lichtkasten compares how alike faces look: that is often right, but not always. Name people and correct with “Not This Person”.",
+    "enable": "Recognise Faces",
+    "searching": "Looking for faces: {done} of {total}",
+    "noSaved": "Save folders with “Save Folder” in the File menu, so Lichtkasten looks for faces there.",
+    "none": "No people found yet. Lichtkasten keeps looking in the background.",
+    "unnamed": "Unnamed Person",
+    "photos": "{n} photos",
+    "photos_one": "1 photo",
+    "name": "Add Name…",
+    "rename": "Rename…",
+    "nameLabel": "Name of this person",
+    "show": "Show Photos",
+    "notThis": "Not This Person",
+    "named": "“{name}” saved in {n} photos",
+    "named_one": "“{name}” saved in 1 photo",
+    "nameFailed": "{n} photos couldn’t be changed, for example in read-only folders.",
+    "nameFailed_one": "One photo couldn’t be changed, for example in a read-only folder.",
+    "merged": "Merged as “{name}”",
+    "mergeHint": "Drag a person onto another to merge them.",
+    "removed": "{n} photos taken out of the person",
+    "removed_one": "1 photo taken out of the person",
+    "note": "Person: photos from your saved folders",
+    "label": "People in your photos"
   }
 }

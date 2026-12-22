@@ -69,6 +69,7 @@
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
+  import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
@@ -538,22 +539,58 @@
 
   // --- Overviews (#31) -----------------------------------------------------
 
-  /** The map instead of the content (#29); opening anything else closes it. */
-  let showingMap = $state(false);
+  /** The map (#29) or the people (#28) instead of the content; opening anything else closes them. */
+  let showing = $state<"map" | "people" | null>(null);
   $effect(() => {
-    if (folder.status === "loading") untrack(() => (showingMap = false));
+    if (folder.status === "loading") untrack(() => (showing = null));
   });
 
   /** The overview shown, if any. */
   const overview = $derived<Overview | null>(
-    showingMap ? "map" : folder.collection?.kind === "timeline" ? "timeline" : null,
+    showing ?? (folder.collection?.kind === "timeline" ? "timeline" : null),
   );
 
   function openOverview(which: Overview) {
     if (viewing) closeView();
     if (editing || cleaning) return;
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
-    else showingMap = true;
+    else showing = which;
+  }
+
+  // --- People (#28) -----------------------------------------------------------
+
+  function openPerson(person: Person) {
+    void openCollection({
+      kind: "person",
+      name: person.name ?? t("people.unnamed"),
+      paths: person.paths,
+      faces: person.faces,
+      person: person.name,
+    });
+  }
+
+  async function nameFaces(faces: FaceRef[], name: string) {
+    if (!isTauri()) return;
+    const results = await invoke<{ path: string; error: string | null }[]>("name_faces", { faces, name });
+    const failed = results.filter((r) => r.error !== null).length;
+    const done = new Set(results.filter((r) => r.error === null).map((r) => r.path)).size;
+    if (failed > 0) showNotice(t("people.nameFailed", { count: failed, n: formatNumber(failed, i18n.locale) }));
+    else announce(t("people.named", { name, count: done, n: formatNumber(done, i18n.locale) }));
+  }
+
+  /** "Not This Person" for photos of the person shown. */
+  async function notThisPerson(names: string[]) {
+    const collection = folder.collection;
+    if (!collection || collection.kind !== "person" || !isTauri()) return;
+    const paths = new Set(names.map(pathOf));
+    for (const face of (collection.faces ?? []).filter((f) => paths.has(f.path))) {
+      await invoke("reject_face", { face, person: collection.person ?? null });
+    }
+    collection.paths = (collection.paths ?? []).filter((p) => !paths.has(p));
+    collection.faces = (collection.faces ?? []).filter((f) => !paths.has(f.path));
+    folder.entries = folder.entries.filter((e) => !paths.has(pathOf(e.name)));
+    setSelection({ selected: null, chosen: new Set(), anchor: null });
+    announce(t("people.removed", { count: paths.size, n: formatNumber(paths.size, i18n.locale) }));
   }
 
   /** Photos from the map as a collection; with `path`, that one large. */
@@ -1040,6 +1077,7 @@
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
+      ...(folder.collection?.kind === "person" ? [{ text: t("people.notThis"), action: () => void notThisPerson(names) }] : []),
       ...(names.length >= COLLAGE_MIN && names.length <= COLLAGE_MAX
         ? [{ text: t("collage.menu"), enabled: collageOf(names).length >= COLLAGE_MIN, action: () => startCollage(collageOf(names)) }]
         : []),
@@ -1236,6 +1274,7 @@
       listen("menu://find", onFind),
       listen("menu://timeline", () => openOverview("timeline")),
       listen("menu://map", () => openOverview("map")),
+      listen("menu://people", () => openOverview("people")),
       listen("index://albums", () => {
         void loadAlbums();
         if (folder.album) void refreshFolder();
@@ -1334,8 +1373,10 @@
       <p class="drop-notice" role="status">{dropNotice}</p>
     {/if}
 
-    {#if showingMap}
+    {#if showing === "map"}
       <MapView hasSaved={tree.saved.length > 0} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+    {:else if showing === "people"}
+      <PeopleView hasSaved={tree.saved.length > 0} onopen={openPerson} onname={nameFaces} />
     {:else if folder.status === "idle"}
       <div class="start">
         <h1>{t("home.title")}</h1>
@@ -1444,7 +1485,9 @@
               ? t("timeline.note")
               : folder.collection?.kind === "place"
                 ? t("map.placeNote")
-                : folder.path}
+                : folder.collection?.kind === "person"
+                  ? t("people.note")
+                  : folder.path}
         </p>
         <div class="toolbar">
           {#if folder.status === "loading"}

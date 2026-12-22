@@ -540,7 +540,13 @@ Face, MWG-Mitte, `AppliedToDimensions` aus den Pixeln des Fotos) in die
 Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
 sich die Ablehnung. Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=0.6 cargo test --release face_sheets -- --ignored --nocapture`
-schreibt einen Kontaktbogen der Gruppen (nur lesend).
+schreibt einen Kontaktbogen der Gruppen (nur lesend). Frontend:
+`PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
+Zusammenlegen per Ziehen; ohne Namen fragt das Ziel nach einem), eine
+Person öffnet sich als Sammlung `person` mit ihren Gesichtern, für „Nicht
+diese Person“ im Kontextmenü. Einstellungen › Datenschutz schaltet `faces`
+und ruft `faces_enable`. `Entry.people` kommt aus dem Sidecar; die Suche
+(`filter.ts`) und die Infoleiste zeigen die Namen.
 
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft

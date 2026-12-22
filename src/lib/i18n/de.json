@@ -144,7 +144,8 @@
     "aiEdited": "Mit KI bearbeitet",
     "aiTool": "mit {tool}",
     "aiHint": "Laut Angaben in der Datei. Fehlt die Angabe, kann ein Bild trotzdem mit KI erstellt sein.",
-    "nothingSelected": "Wähle ein Foto aus, um seine Informationen zu sehen."
+    "nothingSelected": "Wähle ein Foto aus, um seine Informationen zu sehen.",
+    "people": "Personen"
   },
   "stars": {
     "group": "Sterne",
@@ -552,6 +553,10 @@
     "map": {
       "label": "Karte laden",
       "hint": "Die Karte lädt Kacheln von OpenFreeMap. Der Dienst sieht deine IP-Adresse und den Kartenausschnitt, keine Fotos."
+    },
+    "faces": {
+      "label": "Gesichter erkennen",
+      "hint": "Lichtkasten sucht Gesichter in deinen gemerkten Ordnern, nur auf deinem Mac. Ausschalten löscht die gefundenen Gesichter; Namen in den Begleitdateien bleiben."
     }
   },
   "collage": {
@@ -599,5 +604,32 @@
       "unreadable": "Lichtkasten konnte ein Foto der Collage nicht lesen.",
       "other": "Die Collage konnte nicht gesichert werden. Versuch es noch einmal."
     }
+  },
+  "people": {
+    "title": "Personen",
+    "intro": "Lichtkasten kann Gesichter in deinen gemerkten Ordnern finden und gleiche Personen zusammenfassen. Das passiert nur auf deinem Mac; nichts wird gesendet.",
+    "honest": "macOS bietet Apps keine Gesichtserkennung wie in Apple Fotos. Lichtkasten vergleicht, wie ähnlich Gesichter aussehen: Das trifft oft, aber nicht immer. Gib Personen Namen und korrigier mit „Nicht diese Person“.",
+    "enable": "Gesichter erkennen",
+    "searching": "Gesichter werden gesucht: {done} von {total}",
+    "noSaved": "Merk dir Ordner mit „Ordner merken“ im Menü Datei, damit Lichtkasten dort Gesichter sucht.",
+    "none": "Noch keine Personen gefunden. Lichtkasten sucht im Hintergrund weiter.",
+    "unnamed": "Unbenannte Person",
+    "photos": "{n} Fotos",
+    "photos_one": "1 Foto",
+    "name": "Namen geben …",
+    "rename": "Umbenennen …",
+    "nameLabel": "Name für diese Person",
+    "show": "Fotos zeigen",
+    "notThis": "Nicht diese Person",
+    "named": "„{name}“ in {n} Fotos gespeichert",
+    "named_one": "„{name}“ in 1 Foto gespeichert",
+    "nameFailed": "{n} Fotos ließen sich nicht ändern, zum Beispiel in schreibgeschützten Ordnern.",
+    "nameFailed_one": "Ein Foto ließ sich nicht ändern, zum Beispiel in einem schreibgeschützten Ordner.",
+    "merged": "Zusammengelegt als „{name}“",
+    "mergeHint": "Zieh eine Person auf eine andere, um beide zusammenzulegen.",
+    "removed": "{n} Fotos aus der Person genommen",
+    "removed_one": "1 Foto aus der Person genommen",
+    "note": "Person: Fotos aus deinen gemerkten Ordnern",
+    "label": "Personen in deinen Fotos"
   }
 }

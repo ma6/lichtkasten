@@ -226,6 +226,25 @@ you choose **Load Map** the first time; turn it off again under
 **Settings → Privacy**. If the map can’t be reached, the strip with your
 photos still works.
 
+### People
+
+**People** at the top of the sidebar (or **View → People**) groups the
+faces in your saved folders. It is off until you choose **Recognise
+Faces**; then Lichtkasten looks at the photos in the background, only on
+your Mac. A click on a face shows that person’s photos. Choose **Add
+Name…** to name a person; drag a person onto another to merge them. In a
+person’s photos, **Not This Person** in the right-click menu takes a photo
+out. The names show in the details beside a photo, and the search field
+finds photos by them.
+
+Honestly: macOS gives apps no face recognition like Apple Photos has.
+Lichtkasten compares how alike faces look, which is often right but not
+always; names and **Not This Person** correct it. Names are written into
+the sidecar files in the standard way (`mwg-rs:Regions`), so Lightroom,
+digiKam and other programs see them, and names they set show up in
+Lichtkasten. Turn face recognition off under **Settings → Privacy**; that
+deletes the faces found, but keeps the names.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -431,7 +450,8 @@ Urlaub/
 The file is XMP, the format Lightroom, darktable, digiKam and many other
 programs use, so they see the same stars (`xmp:Rating`) and tags
 (`dc:subject`, called keywords there), and what they set shows up in
-Lichtkasten. Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
+Lichtkasten, as do the names of people (`mwg-rs:Regions`, the format of the
+Metadata Working Group). Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
 and `lichtkasten:edit` with the recipe as JSON); other programs leave them alone. When Lichtkasten changes a sidecar, it changes only what you
 changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
@@ -452,6 +472,10 @@ them together with the photos in the Finder.
   **Load Map** once. The service sees your IP address and the part of the
   map you look at; no photos and none of their coordinates are sent. Turn
   it off under **Settings → Privacy**.
+- Face recognition is off until you turn it on. It runs only on your Mac
+  with Apple’s Vision framework; the faces found (where they are and a
+  fingerprint of each, to compare them) stay in the cache below, the names
+  you give in the sidecar files. Turning it off deletes the faces found.
 - Thumbnails and a search index (capture dates, places, tags and albums of
   the folders you open or save, and what **Tidy Up** measured: sharpness,
   brightness and a fingerprint of each photo for finding similar ones,

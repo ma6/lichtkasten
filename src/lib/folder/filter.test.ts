@@ -27,6 +27,12 @@ describe("filter", () => {
     expect(names("KOLN")).toEqual(["Brücke.heic"]);
   });
 
+  it("finds people by name", () => {
+    const people = [{ ...e("a.jpg"), people: ["Anna Müller", "Ben"] }, e("b.jpg")];
+    expect(filterEntries(people, "muller").map((x) => x.name)).toEqual(["a.jpg"]);
+    expect(filterEntries(people, "ben").map((x) => x.name)).toEqual(["a.jpg"]);
+  });
+
   it("finds dates by year, month or day", () => {
     expect(names("2019")).toEqual(["Strand.jpg", "IMG_2019.jpg", "Brücke.heic"]);
     expect(names("2019-07")).toEqual(["Strand.jpg"]);

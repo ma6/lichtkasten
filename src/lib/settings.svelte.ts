@@ -46,6 +46,8 @@ export interface Settings {
   slideInterval: number;
   /** The map may load tiles from OpenFreeMap (#29); asked the first time. */
   mapAllowed: boolean;
+  /** Faces are looked for in the saved folders (#28); off until switched on. */
+  faces: boolean;
 }
 
 const oneOf =
@@ -78,6 +80,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   },
   slideInterval: oneOf(SLIDE_INTERVALS),
   mapAllowed: isBoolean,
+  faces: isBoolean,
 };
 
 /** Former settings, deleted from the store at launch. */
@@ -108,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   exportChoice: { longEdge: 2048, format: "jpeg", quality: 85, stripLocation: false, target: null },
   slideInterval: 5,
   mapAllowed: false,
+  faces: false,
 };
 
 export const settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));
