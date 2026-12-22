@@ -28,9 +28,12 @@ fn path() -> PathBuf {
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/models/sface.onnx"))
 }
 
+/// Read into memory first: a mapped file would change under the running
+/// app when the bundle is replaced.
 fn load(path: &Path) -> TractResult<Model> {
+    let bytes = std::fs::read(path)?;
     tract_onnx::onnx()
-        .model_for_path(path)?
+        .model_for_read(&mut std::io::Cursor::new(bytes))?
         .with_input_fact(0, f32::fact([1, 3, SIDE, SIDE]).into())?
         .into_optimized()?
         .into_runnable()
@@ -59,7 +62,13 @@ pub fn ready() -> bool {
 /// The print of an aligned face (see align::aligned), as a unit vector.
 pub fn print(face: &[f32]) -> Option<Vec<f32>> {
     let input: Tensor = tract_ndarray::Array4::from_shape_vec((1, 3, SIDE, SIDE), face.to_vec()).ok()?.into();
-    let out = model()?.run(tvec!(input.into())).ok()?;
+    let out = match model()?.run(tvec!(input.into())) {
+        Ok(out) => out,
+        Err(error) => {
+            eprintln!("Gesichtsmodell: {error}");
+            return None;
+        }
+    };
     let values: Vec<f32> = out.first()?.as_slice::<f32>().ok()?.to_vec();
     Some(crate::cleanup::measure::unit(values))
 }

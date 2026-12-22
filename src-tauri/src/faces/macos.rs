@@ -21,10 +21,12 @@ use crate::thumbs::macos as io;
 /// The size photos are looked at: a face of 4 % is still 50 px.
 const SIZE: u32 = 1280;
 
-/// The faces of a photo; None if it cannot be read.
+/// The faces of a photo (none if it cannot be read); None if the face
+/// model failed, so the photo is looked at again later instead of counting
+/// as one without faces.
 pub fn faces_in(path: &Path) -> Option<Vec<FoundFace>> {
-    let image = io::photo(path, SIZE).ok()?;
-    Some(faces_of(&image))
+    let Ok(image) = io::photo(path, SIZE) else { return Some(Vec::new()) };
+    faces_of(&image)
 }
 
 /// The image as RGBA bytes, rows from the top.
@@ -84,15 +86,15 @@ unsafe fn five(face: &VNFaceObservation, width: f64, height: f64) -> Option<[(f6
     }
 }
 
-pub fn faces_of(image: &CGImage) -> Vec<FoundFace> {
+pub fn faces_of(image: &CGImage) -> Option<Vec<FoundFace>> {
     let mut out = Vec::new();
-    each_face(image, |face, _| out.push(face));
-    out
+    each_face(image, |face, _| out.push(face)).then_some(out)
 }
 
-/// Every face of an image with its aligned pixels (for the calibration sheets).
-fn each_face(image: &CGImage, mut found_one: impl FnMut(FoundFace, &[f32])) {
-    let Some((pixels, pw, ph)) = rgba(image) else { return };
+/// Every face of an image with its aligned pixels (for the calibration
+/// sheets). False if the face model failed on one.
+fn each_face(image: &CGImage, mut found_one: impl FnMut(FoundFace, &[f32])) -> bool {
+    let Some((pixels, pw, ph)) = rgba(image) else { return true };
     let (width, height) = (pw as f64, ph as f64);
     // SAFETY: plain Vision requests on images we hold; results are read
     // after performRequests returned, on this thread.
@@ -102,12 +104,12 @@ fn each_face(image: &CGImage, mut found_one: impl FnMut(FoundFace, &[f32])) {
         let landmarks = VNDetectFaceLandmarksRequest::new();
         let requests: Vec<Retained<VNRequest>> = vec![Retained::into_super(Retained::into_super(landmarks.clone()))];
         if handler.performRequests_error(&NSArray::from_retained_slice(&requests)).is_err() {
-            return;
+            return true;
         }
-        let Some(found) = landmarks.results() else { return };
+        let Some(found) = landmarks.results() else { return true };
         let found: Vec<Retained<VNFaceObservation>> = found.iter().collect();
         if found.is_empty() {
-            return;
+            return true;
         }
         // How well each is caught, for the same faces.
         let quality = VNDetectFaceCaptureQualityRequest::new();
@@ -133,10 +135,11 @@ fn each_face(image: &CGImage, mut found_one: impl FnMut(FoundFace, &[f32])) {
             // Too far turned for eyes, nose and mouth: no print.
             let Some(five) = five(face, width, height) else { continue };
             let Some(aligned) = align::aligned(&pixels, pw, ph, &five) else { continue };
-            let Some(print) = model::print(&aligned) else { continue };
+            let Some(print) = model::print(&aligned) else { return false };
             found_one(FoundFace { x, y, w, h, quality, print }, &aligned);
         }
     }
+    true
 }
 
 /// Calibration: `LK_FACES=<dir> LK_FACES_OUT=<dir> [LK_FACES_MAX=600] [LK_FACES_T=0.5]

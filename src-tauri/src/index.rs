@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -605,7 +605,15 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
         // Names stay in the sidecars.
         db.execute_batch("DELETE FROM faces; DELETE FROM face_scans; DELETE FROM face_rejects;")?;
     }
-    db.execute_batch("PRAGMA user_version = 5;")
+    if version == 5 {
+        // Version 6: photos that came out without faces are looked at once
+        // more; a model failure could leave whole years empty (#50).
+        db.execute_batch(
+            "DELETE FROM face_scans WHERE NOT EXISTS
+             (SELECT 1 FROM faces f WHERE f.folder = face_scans.folder AND f.name = face_scans.name);",
+        )?;
+    }
+    db.execute_batch("PRAGMA user_version = 6;")
 }
 
 fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -748,7 +756,7 @@ mod tests {
         let count = |t: &str| db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!((count("photos"), count("faces"), count("face_scans"), count("face_rejects")), (1, 0, 0, 0));
         let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 6);
     }
 
     #[test]

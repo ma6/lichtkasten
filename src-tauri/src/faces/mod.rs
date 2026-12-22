@@ -234,7 +234,9 @@ fn look(app: &AppHandle, faces: &Faces) {
                 found_any = false;
             }
         }
-        let found = detect(&path).unwrap_or_default();
+        // Not readable or the model failed: left for the next pass, not
+        // stored as a photo without faces (#50).
+        let Some(found) = detect(&path) else { continue };
         found_any |= !found.is_empty();
         // Switched off meanwhile: nothing more goes into the cache.
         if faces.enabled.load(Ordering::Relaxed) {

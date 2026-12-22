@@ -560,7 +560,11 @@ RGBA-Puffer, RGB 0–255 als NCHW. `faces/model.rs` rechnet daraus mit
 sonst `src-tauri/resources/models`); fehlt das Modell, sucht der Worker
 nicht. Tabelle `faces` (Bereich von oben links, Güte, Merkmale),
 `face_rejects` für „Nicht diese Person“ (nur Cache). Etwa 65 ms je Foto.
-Schema 5 leert den Gesichter-Cache einmal (alte Merkmale passen nicht).
+Schema 5 leert den Gesichter-Cache einmal (alte Merkmale passen nicht),
+Schema 6 sieht Fotos ohne Gesicht noch einmal an. Scheitert das Modell an
+einem Foto, gilt es nicht als „ohne Gesichter“, sondern kommt beim nächsten
+Durchgang wieder dran; das Modell wird ganz in den Speicher gelesen, nicht
+gemappt.
 Vorher (#28) waren es Apples allgemeine Bildmerkmale, die Personen kaum
 trennten.
 `people::people`: Namen aus den Sidecars (`mwg-rs:Regions`, Index-Spalte
