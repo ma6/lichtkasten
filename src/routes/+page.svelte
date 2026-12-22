@@ -1409,14 +1409,14 @@
           },
         ]}
       />
-      {#if exporting}
-        <ExportDialog
-          count={exporting.length}
-          initial={settings.exportChoice}
-          onexport={(choice) => void runExport(choice)}
-          oncancel={() => (exporting = null)}
-        />
-      {/if}
+    {/if}
+    {#if exporting}
+      <ExportDialog
+        count={exporting.length}
+        initial={settings.exportChoice}
+        onexport={(choice) => void runExport(choice)}
+        oncancel={() => (exporting = null)}
+      />
     {/if}
   </main>
 
