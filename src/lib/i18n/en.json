@@ -64,6 +64,28 @@
       }
     }
   },
+  "menu": {
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select All",
+    "open": "Open",
+    "stars": "Stars",
+    "noStars": "No Stars",
+    "openDefault": "Open with Default App",
+    "copyPath": "Copy Path",
+    "copyPaths": "Copy Paths",
+    "showInfo": "Show Info",
+    "hideInfo": "Hide Info",
+    "trash": "Move to Trash",
+    "larger": "Larger",
+    "smaller": "Smaller",
+    "defaultSize": "Default Size",
+    "back": "Back to Overview",
+    "expand": "Expand Subfolders",
+    "collapse": "Collapse Subfolders",
+    "gone": "“{name}” is no longer there. It may have been moved or deleted in the Finder."
+  },
   "tree": {
     "label": "Folder tree",
     "items": "{n} photos and videos",

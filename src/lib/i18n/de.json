@@ -64,6 +64,28 @@
       }
     }
   },
+  "menu": {
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einsetzen",
+    "selectAll": "Alles auswählen",
+    "open": "Öffnen",
+    "stars": "Sterne",
+    "noStars": "Keine Sterne",
+    "openDefault": "Mit Standardprogramm öffnen",
+    "copyPath": "Pfad kopieren",
+    "copyPaths": "Pfade kopieren",
+    "showInfo": "Informationen einblenden",
+    "hideInfo": "Informationen ausblenden",
+    "trash": "In den Papierkorb legen",
+    "larger": "Größer",
+    "smaller": "Kleiner",
+    "defaultSize": "Standardgröße",
+    "back": "Zurück zur Übersicht",
+    "expand": "Unterordner aufklappen",
+    "collapse": "Unterordner zuklappen",
+    "gone": "„{name}“ ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht."
+  },
   "tree": {
     "label": "Ordnerbaum",
     "items": "{n} Bilder und Videos",

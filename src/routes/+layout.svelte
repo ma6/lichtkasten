@@ -11,6 +11,7 @@
   import { applyColourScheme } from "$lib/theme";
   import { detectPlatform } from "$lib/platform";
   import { announcer } from "$lib/announcer.svelte";
+  import { anchorOf, isTextField, textFieldMenu } from "$lib/contextmenu";
 
   let { children }: { children: Snippet } = $props();
 
@@ -21,6 +22,14 @@
     if (isTauri()) void invoke<string>("system_locale").then(setSystemLocaleTag);
     void loadSettings();
   });
+
+  // No webview menu anywhere (#38): what has a menu opens its own and calls
+  // preventDefault first; text fields get Cut, Copy and Paste.
+  function oncontextmenu(event: MouseEvent) {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    if (isTextField(event.target)) void textFieldMenu(anchorOf(event));
+  }
 
   // Colour scheme and language; other windows follow via onKeyChange.
   $effect(() => applyColourScheme(settings.colourScheme));
@@ -44,6 +53,8 @@
     void invoke("set_menu_language", { lang: locale });
   });
 </script>
+
+<svelte:window {oncontextmenu} />
 
 <div class="visually-hidden" role="status" aria-live="polite">{announcer.message}</div>
 
