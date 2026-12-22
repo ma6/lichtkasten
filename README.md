@@ -181,9 +181,40 @@ fold out aperture, exposure time, ISO and focal length. All of this comes
 from the EXIF data, the details a camera writes into each photo;
 Lichtkasten only reads it.
 
+### Give stars
+
+Press 1 to 5 to give the selected photos that many stars, and 0 to take
+them away. In the grid, point at a photo and click one of the five stars
+that appear; clicking the star that is already set takes it away. In the
+single view the stars are in the bar at the top. **Edit → Undo** (⌘Z)
+takes back the last change, as it does for the Trash.
+
 If you may not write to a folder (a locked memory card, a read-only network
 share), you can still look at the photos in it. Lichtkasten tells you that
-it cannot save stars or tags there.
+it cannot save stars or tags there. If saving fails for another reason (the
+card was pulled out), the photo keeps a warning sign and the notice offers
+**Try Again** and **Discard**.
+
+### Sidecar files
+
+Lichtkasten never writes into your photos. Stars go into a small sidecar
+file next to the photo, named after it with `.xmp` added:
+
+```
+Urlaub/
+  IMG_0042.jpg
+  IMG_0042.jpg.xmp
+```
+
+The file is XMP, the format Lightroom, darktable, digiKam and many other
+programs use, so they see the same stars (`xmp:Rating`), and stars they set
+show up in Lichtkasten. When Lichtkasten changes a sidecar, it changes only
+the stars and leaves everything else in it untouched. If another program
+left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
+the stars, it copies its content into `IMG_0042.jpg.xmp` and leaves the
+other file alone. A photo without stars gets no sidecar. Sidecars travel
+with their photo when you move it to the Trash, and you can copy or move
+them together with the photos in the Finder.
 
 ## Privacy
 

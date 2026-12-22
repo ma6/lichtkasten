@@ -255,6 +255,19 @@ Ortszeit der Kamera (`2023-08-12T14:32:10`) und wird nie umgerechnet
 `showInfo`. Das Menü bekommt seinen Zustand über `set_photo_menu` als
 `MenuState` (Papierkorb an/aus, „Informationen einblenden/ausblenden“).
 
+**Sterne:** `xmp.rs` liest und ändert `xmp:Rating` (Attribut oder Element)
+mit quick-xml, ohne Dateizugriff. Geändert werden nur die Bytes des Werts,
+alles andere bleibt Byte für Byte, auch xpacket und Kommentare; fehlt das
+Feld, kommt es an die erste `rdf:Description` direkt unter `rdf:RDF`.
+`sidecar.rs` schreibt `name.xmp` atomar (`.name.lk-<pid>.tmp`, dann
+umbenennen), nur wenn sich die Bytes ändern, nie für 0 Sterne ohne
+vorhandene Datei. Gibt es nur ein fremdes `stem.xmp`, ist dessen Inhalt der
+Ausgangspunkt. `-1` (Lightroom: abgelehnt) zählt als 0 und bleibt stehen.
+`scan_folder` liest die Sterne nur, wo ein Sidecar liegt. Im Frontend teilen
+sich Sterne und Papierkorb eine Rückgängig-Liste (`folder.svelte.ts`, 50
+Schritte); Fehlgeschlagenes steht in `folder.pending`, bis „Erneut
+versuchen“ oder „Verwerfen“ (liest den Wert neu aus der Datei).
+
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
 Wechseldatenträger, Netzlaufwerke); die Texte stehen in `Info.plist`

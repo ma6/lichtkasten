@@ -125,7 +125,8 @@ auftauchen.
 | Aufgenommen, Kamera, Objektiv, Maße, Ort | Taken, Camera, Lens, Dimensions, Location | Angaben in der Leiste; Fachangaben (Blende, Belichtungszeit, ISO, Brennweite) unter „Details“ |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
-| Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“ |
+| Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“; Tasten 0–5, „3 Sterne“, „1 Stern“, „keine Sterne“ |
+| nicht gespeichert | not saved | Sterne, die sich nicht schreiben ließen; Hinweis mit „Erneut versuchen“ (Try Again) und „Verwerfen“ (Discard) |
 | Tag | tag | Stichwort an einem Bild |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts |
 | Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern |
