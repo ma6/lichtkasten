@@ -198,6 +198,8 @@ Reihenfolge innerhalb einer Stufe wie aufgeführt.
 
 ### prio-b
 
+Gemeinsamer Plan: [ordnen-bearbeiten.md](ordnen-bearbeiten.md).
+
 - #13 Sortieren nach Name, Aufnahmedatum oder Größe
 - #14 Unterordner im Raster einbeziehen
 - #15 Videos in der Einzelansicht abspielen
