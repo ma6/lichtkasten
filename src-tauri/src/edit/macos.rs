@@ -14,7 +14,7 @@ use objc2_core_image::{
     kCIFormatRGBA8, kCIImageAutoAdjustEnhance, kCIImageAutoAdjustRedEye, kCIInputImageKey, CIContext, CIFilter,
     CIImage, CIVector,
 };
-use objc2_foundation::{NSDictionary, NSNumber, NSObjectNSKeyValueCoding, NSString};
+use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObjectNSKeyValueCoding, NSString};
 
 use super::{cover_scale, Recipe, Use};
 use crate::thumbs::backend::ThumbError;
@@ -60,7 +60,7 @@ static PREVIEW: Mutex<Option<Base>> = Mutex::new(None);
 
 pub fn preview(path: &Path, recipe: &Recipe, max_px: u32) -> Result<Vec<u8>, ThumbError> {
     let need = decode_size(recipe, max_px);
-    let mut kept = PREVIEW.lock().expect("preview lock");
+    let mut kept = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
     let fits = kept.as_ref().is_some_and(|b| b.path == path && b.size >= need);
     if !fits {
         let image = io::decode(&*io::open(path)?, Some(need), true).ok_or(ThumbError::Unreadable)?;
@@ -73,7 +73,7 @@ pub fn preview(path: &Path, recipe: &Recipe, max_px: u32) -> Result<Vec<u8>, Thu
 }
 
 pub fn forget_preview() {
-    *PREVIEW.lock().expect("preview lock") = None;
+    *PREVIEW.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// The recipe applied to an upright photo, at most `max_px` on its long
@@ -244,7 +244,11 @@ unsafe fn auto_adjusted(image: &CIImage, enhance: bool, red_eye: bool) -> Retain
         let options = NSDictionary::from_slices(&keys, &values);
         let options: &NSDictionary<NSString, AnyObject> = &*((&*options as *const NSDictionary<NSString, NSNumber>).cast());
         let mut out = image.retain();
-        for filter in image.autoAdjustmentFiltersWithOptions(Some(options)) {
+        // Without anything to suggest (no face for red eyes) Core Image
+        // answers nil, which the generated binding does not allow for.
+        let filters: Option<Retained<NSArray<CIFilter>>> =
+            objc2::msg_send![image, autoAdjustmentFiltersWithOptions: options];
+        for filter in filters.into_iter().flatten() {
             filter.setValue_forKey(Some(&out), kCIInputImageKey);
             if let Some(next) = filter.outputImage() {
                 out = next;
