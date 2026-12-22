@@ -245,8 +245,9 @@ Faces**; then Lichtkasten looks at the photos in the background, only on
 your Mac. A click on a face shows that person’s photos. Choose **Add
 Name…** to name a person; drag a person onto another to merge them. In a
 person’s photos, **Not This Person** in the right-click menu takes a photo
-out. The names show in the details beside a photo, and the search field
-finds photos by them.
+out. The details beside a photo name everyone in it, the names you set and
+the people Lichtkasten recognised; click a name to see that person’s
+photos. The search field finds photos by the names you set.
 
 A face changes over the years, so one person often shows up as several
 groups. ⌘-click to pick several people, then choose **Merge … People** in

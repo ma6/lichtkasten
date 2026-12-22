@@ -20,6 +20,9 @@
   import type { Entry } from "$lib/folder/folder.svelte";
   import TagField from "$lib/components/TagField.svelte";
   import MiniMap from "$lib/components/MiniMap.svelte";
+  import type { Person } from "$lib/components/PeopleView.svelte";
+  import { namesInPhoto, type NameInPhoto } from "$lib/people";
+  import { peopleIn, watchPeople } from "$lib/people.svelte";
 
   /** Tags of the photo or the selected photos (#16), and what to do with them. */
   export interface Tagging {
@@ -61,9 +64,13 @@
     tagging?: Tagging | null;
     /** A click on the small map (#48): the big map at this place. */
     onshowplace?: (lat: number, lon: number) => void;
+    /** A click on a name (#53): that person's photos. */
+    onshowperson?: (person: Person) => void;
   }
 
-  let { path, entry, note, tagging = null, onshowplace }: Props = $props();
+  let { path, entry, note, tagging = null, onshowplace, onshowperson }: Props = $props();
+
+  $effect(() => watchPeople());
 
   /** Holding an arrow key in the grid: ask Rust only once it rests. */
   const ASK_DELAY_MS = 120;
@@ -93,7 +100,7 @@
     return `${i.make} ${i.model}`;
   }
 
-  type Row = { label: string; value: string; note?: string };
+  type Row = { label: string; value: string; note?: string; names?: NameInPhoto[] };
 
   const main = $derived.by((): Row[] => {
     const locale = i18n.locale;
@@ -122,8 +129,10 @@
     if (info?.latitude != null && info.longitude != null) {
       rows.push({ label: t("info.place"), value: formatCoordinates(info.latitude, info.longitude, locale) });
     }
-    if (entry.people && entry.people.length > 0) {
-      rows.push({ label: t("info.people"), value: new Intl.ListFormat(locale, { type: "conjunction" }).format(entry.people) });
+    const names = namesInPhoto(entry.people ?? [], peopleIn(path));
+    if (names.length > 0) {
+      const value = new Intl.ListFormat(locale, { type: "conjunction" }).format(names.map((n) => n.name));
+      rows.push({ label: t("info.people"), value, names });
     }
     return rows;
   });
@@ -146,6 +155,14 @@
     }
     return rows;
   });
+
+  /** The names with "," and "and" between them, each name with its person. */
+  function listParts(names: NameInPhoto[]): { text: string; person: Person | null }[] {
+    let k = 0;
+    return new Intl.ListFormat(i18n.locale, { type: "conjunction" })
+      .formatToParts(names.map((n) => n.name))
+      .map((p) => (p.type === "element" ? { text: p.value, person: names[k++].person } : { text: p.value, person: null }));
+  }
 
   /** A file's modification time as a wall-clock ISO string in this time zone. */
   function localIso(ms: number): string {
@@ -179,7 +196,20 @@
         <div class="row">
           <dt>{row.label}</dt>
           <dd class="selectable">
-            {row.value}
+            {#if row.names}
+              {#each listParts(row.names) as part, i (i)}
+                {#if part.person && onshowperson}
+                  <button
+                    class="person-link"
+                    type="button"
+                    aria-label={t("info.showPerson", { name: part.text })}
+                    onclick={() => part.person && onshowperson?.(part.person)}>{part.text}</button
+                  >
+                {:else}{part.text}{/if}
+              {/each}
+            {:else}
+              {row.value}
+            {/if}
             {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
           </dd>
         </div>
@@ -227,6 +257,19 @@
     display: grid;
     align-content: start;
     gap: var(--space-3);
+  }
+
+  .person-link {
+    padding: 0;
+    font: inherit;
+    color: var(--accent-ink);
+    background: none;
+    border: 0;
+    cursor: default;
+  }
+
+  .person-link:hover {
+    text-decoration: underline;
   }
 
   .name {

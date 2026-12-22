@@ -572,6 +572,12 @@
 
   // --- People (#28) -----------------------------------------------------------
 
+  /** From the details (#53): out of the single view, to the person's photos. */
+  function showPerson(person: Person) {
+    if (viewing) closeView();
+    openPerson(person);
+  }
+
   function openPerson(person: Person) {
     void openCollection({
       kind: "person",
@@ -1541,6 +1547,7 @@
         ontray={() => void trayAndTell()}
         onedit={() => void startEdit()}
         onshowplace={showPlace}
+        onshowperson={showPerson}
       />
     {:else}
       <header class="folder-head">
@@ -1676,6 +1683,7 @@
               {tagging}
               note={folder.chosen.size > 1 ? chosenText() : undefined}
               onshowplace={showPlace}
+              onshowperson={showPerson}
             />
           {/if}
         </div>

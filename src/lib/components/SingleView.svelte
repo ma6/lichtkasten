@@ -5,6 +5,7 @@
   // they are, the other formats at screen size and, once zoomed in past
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
   // plain control bar; Space plays and pauses them.
+  import type { Person } from "$lib/components/PeopleView.svelte";
   import { untrack } from "svelte";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -53,6 +54,8 @@
     onedit?: () => void;
     /** The small map in the details (#48): the big map at this place. */
     onshowplace?: (lat: number, lon: number) => void;
+    /** A click on a name in the details (#53). */
+    onshowperson?: (person: Person) => void;
   }
 
   let {
@@ -69,6 +72,7 @@
     ontray = () => {},
     onedit = () => {},
     onshowplace,
+    onshowperson,
   }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
@@ -499,7 +503,7 @@
     {/if}
   </div>
   {#if showInfo && entry}
-    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} {onshowplace} />
+    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} {onshowplace} {onshowperson} />
   {/if}
   </div>
 </section>

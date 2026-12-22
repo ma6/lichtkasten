@@ -591,7 +591,11 @@ unbenannte Gruppe vergleicht sich mit den Teilen aller benannten Personen
 der Fotoordner (`people::named_parts`): näher als `SAME_PERSON` steht der
 Name schon im Feld (wie in der Übersicht), näher als `SUGGEST` wird er als
 „Ist das …?“ angeboten (`PhotoGroup.suggestion`).
-`NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
+Die Infos (#53) nennen benannte und erkannte Personen eines Fotos:
+`src/lib/people.svelte.ts` liest `people_list` einmal (bei laufender Suche
+nach `faces://changed` höchstens alle 2 s neu), `peopleByPath` und
+`namesInPhoto` in `src/lib/people.ts` verbinden das mit den Namen aus dem
+Sidecar. `NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
 (`changesOf` in `src/lib/people.ts`). Ausblenden (#52): `faces/hidden.rs`
 hält unter `hiddenPeople` in `state.json` Namen und Mitten (`looks`)
 unbenannter Gruppen, nicht im Cache, damit es dessen Löschen übersteht;
