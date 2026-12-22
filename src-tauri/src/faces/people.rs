@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use super::store::StoredFace;
-use super::{groups, unit_sum, GROUP_MIN, MIN_QUALITY, SAME_PERSON};
+use super::{distance, groups, unit_sum, GROUP_MIN, MIN_QUALITY, SAME_PERSON};
 use crate::sidecar::{overlap, SAME_FACE};
 use crate::xmp::Region;
 
@@ -36,6 +36,8 @@ pub struct Person {
     pub faces: Vec<FaceRef>,
     /// Each photo once, in the order found.
     pub paths: Vec<String>,
+    /// For a named person: how many unnamed groups may be them too (#49).
+    pub suggested: usize,
 }
 
 fn face_ref(f: &StoredFace) -> FaceRef {
@@ -52,12 +54,60 @@ fn person(id: String, name: Option<String>, mut faces: Vec<(FaceRef, f32)>) -> P
     let cover = faces[0].0.clone();
     let mut seen = HashSet::new();
     let paths = faces.iter().filter(|(f, _)| seen.insert(f.path.clone())).map(|(f, _)| f.path.clone()).collect();
-    Person { id, name, cover, faces: faces.into_iter().map(|(f, _)| f).collect(), paths }
+    Person { id, name, cover, faces: faces.into_iter().map(|(f, _)| f).collect(), paths, suggested: 0 }
+}
+
+/// An unnamed group is suggested for a person (#49) when its middle is
+/// this close to one of the person's parts: looser than SAME_PERSON, as
+/// you confirm each one.
+pub const SUGGEST: f32 = 0.8;
+/// At most this many suggestions at a time.
+pub const SUGGEST_MAX: usize = 12;
+
+/// The middles of a person's parts (#49): their named faces in groups of
+/// alike ones, as a face changes over the years. Parts of two faces or
+/// more; only single faces if there is nothing else.
+fn parts(prints: &[&[f32]]) -> Vec<Vec<f32>> {
+    let qualities = vec![1.0; prints.len()];
+    let found = groups(prints, &qualities, SAME_PERSON);
+    let middle = |g: &Vec<usize>| unit_sum(&g.iter().map(|&i| prints[i]).collect::<Vec<_>>());
+    let big: Vec<Vec<f32>> = found.iter().filter(|g| g.len() >= 2).map(middle).collect();
+    if big.is_empty() { found.iter().map(middle).collect() } else { big }
+}
+
+/// The distance to the nearest of `parts`.
+fn nearest(parts: &[Vec<f32>], print: &[f32]) -> f32 {
+    parts.iter().map(|m| distance(m, print)).fold(f32::MAX, f32::min)
+}
+
+/// What `people` works out: the people and, by name, the unnamed groups
+/// that may be that person too (indexes into `people`, nearest first).
+struct Analysis {
+    people: Vec<Person>,
+    suggested: HashMap<String, Vec<usize>>,
 }
 
 /// The people in the photos: named ones first (most photos first), then
 /// groups of alike faces without a name.
 pub fn people(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &HashSet<(PathBuf, i64, String)>) -> Vec<Person> {
+    analyse(faces, regions, rejects).people
+}
+
+/// Unnamed groups that may be `name` too (#49), nearest first; none a face
+/// of which you said is not them. A group near two people is suggested for
+/// the nearer one.
+pub fn suggestions(
+    faces: &[StoredFace],
+    regions: &[(PathBuf, Vec<Region>)],
+    rejects: &HashSet<(PathBuf, i64, String)>,
+    name: &str,
+) -> Vec<Person> {
+    let found = analyse(faces, regions, rejects);
+    let list = found.suggested.get(name).cloned().unwrap_or_default();
+    list.into_iter().take(SUGGEST_MAX).map(|i| found.people[i].clone()).collect()
+}
+
+fn analyse(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &HashSet<(PathBuf, i64, String)>) -> Analysis {
     let mut by_path: HashMap<&PathBuf, Vec<usize>> = HashMap::new();
     for (i, f) in faces.iter().enumerate() {
         by_path.entry(&f.path).or_default().push(i);
@@ -89,25 +139,26 @@ pub fn people(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects:
         }
     }
 
-    // 2. Faces like a named person's join them, unless told otherwise.
-    let mut middles: Vec<(String, Vec<f32>)> = Vec::new();
+    // 2. Faces like a part of a named person join them, unless told
+    // otherwise: the nearest part, not one middle over all the years (#49).
+    let mut by_name: Vec<(String, Vec<Vec<f32>>)> = Vec::new();
     for name in named.keys() {
         let prints: Vec<&[f32]> =
             (0..faces.len()).filter(|&i| label[i].as_deref() == Some(name)).map(|i| faces[i].print.as_slice()).collect();
         if !prints.is_empty() {
-            middles.push((name.clone(), unit_sum(&prints)));
+            by_name.push((name.clone(), parts(&prints)));
         }
     }
-    middles.sort_by(|a, b| a.0.cmp(&b.0));
+    by_name.sort_by(|a, b| a.0.cmp(&b.0));
     let mut pool = Vec::new();
     for (i, f) in faces.iter().enumerate() {
         if label[i].is_some() || f.quality < MIN_QUALITY {
             continue;
         }
-        let near = middles
+        let near = by_name
             .iter()
             .filter(|(name, _)| !rejected(f, name))
-            .map(|(name, m)| (name, super::distance(m, &f.print)))
+            .map(|(name, parts)| (name, nearest(parts, &f.print)))
             .min_by(|a, b| a.1.total_cmp(&b.1));
         match near {
             Some((name, d)) if d < SAME_PERSON => {
@@ -123,15 +174,40 @@ pub fn people(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects:
     let qualities: Vec<f32> = pool.iter().map(|&i| faces[i].quality).collect();
     let mut out: Vec<Person> = named.into_iter().map(|(name, list)| person(format!("n:{name}"), Some(name), list)).collect();
     out.sort_by(|a, b| b.paths.len().cmp(&a.paths.len()).then_with(|| a.name.cmp(&b.name)));
+    let mut near: Vec<(f32, String, usize)> = Vec::new();
     for group in groups(&prints, &qualities, SAME_PERSON) {
         if group.len() < GROUP_MIN {
             continue;
         }
         let list: Vec<(FaceRef, f32)> = group.iter().map(|&g| (face_ref(&faces[pool[g]]), faces[pool[g]].quality)).collect();
         let first = &faces[pool[group[0]]];
-        out.push(person(format!("g:{}#{}", first.path.to_string_lossy(), first.idx), None, list));
+        let id = format!("g:{}#{}", first.path.to_string_lossy(), first.idx);
+        let middle = unit_sum(&group.iter().map(|&g| prints[g]).collect::<Vec<_>>());
+        out.push(person(id, None, list));
+        // Who this group may be, unless you said no for one of its faces.
+        let said_no = |name: &str| group.iter().any(|&g| rejected(&faces[pool[g]], name));
+        let best = by_name
+            .iter()
+            .filter(|(name, _)| !said_no(name))
+            .map(|(name, parts)| (name, nearest(parts, &middle)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((name, d)) = best
+            && d < SUGGEST
+        {
+            near.push((d, name.clone(), out.len() - 1));
+        }
     }
-    out
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut suggested: HashMap<String, Vec<usize>> = HashMap::new();
+    for (_, name, i) in near {
+        suggested.entry(name).or_default().push(i);
+    }
+    for p in &mut out {
+        if let Some(name) = &p.name {
+            p.suggested = suggested.get(name).map_or(0, Vec::len);
+        }
+    }
+    Analysis { people: out, suggested }
 }
 
 #[cfg(test)]
@@ -186,6 +262,62 @@ mod tests {
         let rejects = HashSet::from([(PathBuf::from("/b.jpg"), 0, "Anna".to_owned())]);
         let people = people(&faces, &regions, &rejects);
         assert_eq!(people[0].paths, ["/a.jpg"]);
+    }
+
+    /// A unit print at `angle` degrees in the x-y plane.
+    fn at(angle: f32) -> [f32; 3] {
+        let r = angle.to_radians();
+        [r.cos(), r.sin(), 0.0]
+    }
+
+    #[test]
+    fn a_person_over_the_years_draws_faces_near_each_part() {
+        // Anna as a child (0°) and grown up (90°): far apart, so one middle
+        // (45°) would be near neither. 1 unit = about 57°; SAME_PERSON 0.6
+        // is about 35°.
+        let faces = vec![
+            face("/kind1.jpg", 0, 0.1, at(0.0), 0.9),
+            face("/kind2.jpg", 0, 0.1, at(4.0), 0.9),
+            face("/gross1.jpg", 0, 0.1, at(90.0), 0.9),
+            face("/gross2.jpg", 0, 0.1, at(86.0), 0.9),
+            face("/neu-kind.jpg", 0, 0.5, at(10.0), 0.8),
+            face("/neu-gross.jpg", 0, 0.5, at(80.0), 0.8),
+            face("/fremd.jpg", 0, 0.5, at(45.0), 0.8),
+        ];
+        let regions: Vec<(PathBuf, Vec<Region>)> = ["/kind1.jpg", "/kind2.jpg", "/gross1.jpg", "/gross2.jpg"]
+            .iter()
+            .map(|p| (PathBuf::from(p), vec![named("Anna", 0.1)]))
+            .collect();
+        let people = people(&faces, &regions, &HashSet::new());
+        let mut anna = people[0].paths.clone();
+        anna.sort();
+        assert_eq!(anna, ["/gross1.jpg", "/gross2.jpg", "/kind1.jpg", "/kind2.jpg", "/neu-gross.jpg", "/neu-kind.jpg"]);
+    }
+
+    #[test]
+    fn suggests_groups_near_a_part_nearest_first_and_not_after_no() {
+        let mut faces = vec![face("/a1.jpg", 0, 0.1, at(0.0), 0.9), face("/a2.jpg", 0, 0.1, at(2.0), 0.9)];
+        // Three groups of three: at -42° and 38° (near, not near enough to
+        // join; SUGGEST 0.8 is about 47°), at 120° (far).
+        for (k, angle) in [(0, -43.0), (1, 37.0), (2, 120.0)] {
+            for j in 0..3 {
+                faces.push(face(&format!("/g{k}-{j}.jpg"), 0, 0.5, at(angle + j as f32), 0.8));
+            }
+        }
+        let regions = vec![
+            (PathBuf::from("/a1.jpg"), vec![named("Anna", 0.1)]),
+            (PathBuf::from("/a2.jpg"), vec![named("Anna", 0.1)]),
+        ];
+        let found = suggestions(&faces, &regions, &HashSet::new(), "Anna");
+        let firsts: Vec<&str> = found.iter().map(|p| p.paths[0].as_str()).collect();
+        assert_eq!(firsts.len(), 2, "{firsts:?}");
+        assert!(firsts[0].starts_with("/g1-") && firsts[1].starts_with("/g0-"), "nearest first: {firsts:?}");
+        assert!(suggestions(&faces, &regions, &HashSet::new(), "Ben").is_empty());
+        assert_eq!(people(&faces, &regions, &HashSet::new())[0].suggested, 2, "the count beside Anna");
+
+        let no = HashSet::from([(PathBuf::from("/g1-0.jpg"), 0, "Anna".to_owned())]);
+        let after = suggestions(&faces, &regions, &no, "Anna");
+        assert!(after.iter().all(|p| !p.paths[0].starts_with("/g1-")), "said no");
     }
 
     /// How long the people take for many faces:

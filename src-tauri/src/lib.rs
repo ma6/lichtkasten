@@ -568,6 +568,8 @@ pub fn run() {
             faces::people_list,
             faces::name_faces,
             faces::reject_face,
+            faces::reject_faces,
+            faces::person_suggestions,
             albums::change_album,
             albums::rename_album,
             albums::dissolve_album,

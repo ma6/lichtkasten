@@ -281,6 +281,36 @@ pub async fn people_list(app: AppHandle, index: State<'_, Arc<Index>>) -> Result
     .await)
 }
 
+/// Unnamed groups that may be `name` too (#49), nearest first.
+#[tauri::command]
+pub async fn person_suggestions(app: AppHandle, index: State<'_, Arc<Index>>, name: String) -> Result<Vec<people::Person>, ()> {
+    let index = Arc::clone(&index);
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
+    Ok(crate::blocking(move || {
+        let faces = store::faces_under(&index, &roots);
+        let regions = index.regions_under(&roots);
+        people::suggestions(&faces, &regions, &store::rejects(&index), &name)
+    })
+    .await)
+}
+
+/// "No" to a suggested group (#49): its faces are not suggested for this
+/// person again. They carry no name, so no sidecar changes.
+#[tauri::command]
+pub async fn reject_faces(app: AppHandle, index: State<'_, Arc<Index>>, faces: Vec<FaceArea>, person: String) -> Result<(), ()> {
+    let index = Arc::clone(&index);
+    crate::blocking(move || {
+        for face in &faces {
+            if let Some(idx) = face.idx {
+                store::reject(&index, Path::new(&face.path), idx, &person);
+            }
+        }
+        let _ = app.emit_to("main", CHANGED_EVENT, ());
+    })
+    .await;
+    Ok(())
+}
+
 /// A face to name, as people_list gave it.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

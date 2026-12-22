@@ -556,14 +556,19 @@ Etwa 55 ms je Foto. macOS bietet Apps keine echte Gesichtserkennung; die
 allgemeinen Merkmale gruppieren ordentlich, nicht perfekt.
 `people::people`: Namen aus den Sidecars (`mwg-rs:Regions`, Index-Spalte
 `regions`, Schema 4) sind die Wahrheit und werden Gesichtern mit Überlappung
-≥ `SAME_FACE` zugeordnet; Gesichter, die der Mitte einer benannten Person
-näher als `SAME_PERSON` (0,6, an Kontaktbögen echter Fotos gewählt) sind,
-kommen dazu; der Rest wird mit `groups` gruppiert, ab `GROUP_MIN` (3)
+≥ `SAME_FACE` zugeordnet; Gesichter, die einem **Teil** einer benannten
+Person näher als `SAME_PERSON` (0,6, an Kontaktbögen echter Fotos gewählt)
+sind, kommen dazu (#49: `parts` zerlegt die benannten Gesichter selbst mit
+`groups`, damit Kind und Erwachsener je eine eigene Mitte haben, statt eines
+Durchschnitts über alle Jahre); der Rest wird mit `groups` gruppiert, ab `GROUP_MIN` (3)
 Gesichtern eine „Unbenannte Person“. 9.000 Gesichter brauchen im Release-Build
 etwa 0,4 s (`people_timing`). `name_faces` schreibt Namen als Region (Typ
 Face, MWG-Mitte, `AppliedToDimensions` aus den Pixeln des Fotos) in die
 Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
-sich die Ablehnung. Kalibrieren:
+sich die Ablehnung. Unbenannte Gruppen, deren Mitte einem Teil näher als
+`SUGGEST` (0,8) liegt, sind Vorschläge für die nächste Person
+(`Person.suggested`, `person_suggestions`, höchstens `SUGGEST_MAX`); „Nein“
+ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=0.6 cargo test --release face_sheets -- --ignored --nocapture`
 schreibt einen Kontaktbogen der Gruppen (nur lesend). Frontend:
 `PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
