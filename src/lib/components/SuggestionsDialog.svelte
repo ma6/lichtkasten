@@ -59,7 +59,7 @@
   {:else if list.length === 0}
     <p class="text-secondary">{t("people.suggestNone", { name })}</p>
   {:else}
-    <p class="text-secondary">{t("people.suggestHint")}</p>
+    <p class="text-secondary">{t("people.suggestHint", { name })}</p>
     <ul>
       {#each list as group (group.id)}
         <li>

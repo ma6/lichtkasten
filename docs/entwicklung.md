@@ -575,14 +575,14 @@ etwa 0,4 s (`people_timing`). `name_faces` schreibt Namen als Region (Typ
 Face, MWG-Mitte, `AppliedToDimensions` aus den Pixeln des Fotos) in die
 Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
 sich die Ablehnung. Unbenannte Gruppen, deren Mitte einem Teil näher als
-`SUGGEST` (1,25) liegt, sind Vorschläge für die nächste Person
+`SUGGEST` (1,15) liegt, sind Vorschläge für die nächste Person
 (`Person.suggested`, `person_suggestions`, höchstens `SUGGEST_MAX`); „Nein“
 ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=1.05 cargo test --release face_sheets -- --ignored --nocapture`
 schreibt einen Kontaktbogen der Gruppen und `aligned.ppm` mit den ersten
 ausgerichteten Gesichtern (nur lesend). `SAME_PERSON` 1,05: Von 1,0 bis 1,1
 waren die Gruppen gleich und sauber, ab 1,2 mischten sich Fremde;
-`SUGGEST` 1,25. Frontend:
+`SUGGEST` 1,15. Frontend:
 `PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
 Zusammenlegen per Ziehen oder ⌘-Klick-Auswahl und „Zusammenlegen …“;
 ohne Namen fragt das Ziel nach einem; das Namensfeld schlägt vorhandene

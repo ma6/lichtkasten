@@ -59,9 +59,10 @@ fn person(id: String, name: Option<String>, mut faces: Vec<(FaceRef, f32)>) -> P
 
 /// An unnamed group is suggested for a person (#49) when its middle is
 /// this close to one of the person's parts: looser than SAME_PERSON, as
-/// you confirm each one, but below 1.2 + a margin, where strangers began
-/// to mix in on the contact sheets (#50).
-pub const SUGGEST: f32 = 1.25;
+/// you confirm each one. 1.25 offered mostly strangers in real use; 1.15
+/// stays below 1.2, where strangers began to mix in on the contact
+/// sheets (#50).
+pub const SUGGEST: f32 = 1.15;
 /// At most this many suggestions at a time.
 pub const SUGGEST_MAX: usize = 12;
 

@@ -10,6 +10,12 @@
   margin: 0;
 }
 
+/* The reset above takes away the margin that centres a modal dialog:
+   every dialog (export, collage, suggestions) sits in the middle. */
+dialog:modal {
+  margin: auto;
+}
+
 html {
   font-size: var(--root-font-size);
   -webkit-text-size-adjust: 100%;
