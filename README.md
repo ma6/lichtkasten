@@ -264,6 +264,11 @@ saves, **Cancel** leaves everything as it was.
   aspect ratio (freeform, original, square, 4:3, 3:2, 16:9, landscape or
   portrait). **Straighten** tilts the photo up to 45° and zooms in just
   enough that no empty corner shows.
+- **Light and colour:** **Auto Enhance** lets macOS improve brightness,
+  contrast and colour in one click. The sliders **Brightness**,
+  **Highlights** (the bright parts), **Shadows** (the dark parts),
+  **Contrast**, **Saturation** (how strong the colours are) and **Warmth**
+  (yellower or bluer) fine-tune it; double-click a slider to reset it.
 - **Revert to Original** takes every change back.
 
 In the edit view ⌘Z and ⇧⌘Z undo and redo each step. Afterwards ⌘Z takes

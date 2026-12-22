@@ -365,6 +365,17 @@
     "undone": "Step undone",
     "undoneEdit": "Edit undone",
     "readOnly": "Lichtkasten can’t save anything in this folder. Copy the photo to a folder you can write to.",
-    "failed": "The edit couldn’t be saved. Check that the folder is still there and try again."
+    "failed": "The edit couldn’t be saved. Check that the folder is still there and try again.",
+    "light": "Light and colour",
+    "auto": "Auto Enhance",
+    "autoOn": "Auto enhanced",
+    "autoOff": "Auto enhance turned off",
+    "exposure": "Brightness",
+    "highlights": "Highlights",
+    "shadows": "Shadows",
+    "contrast": "Contrast",
+    "saturation": "Saturation",
+    "warmth": "Warmth",
+    "sliderHint": "Double-click to reset"
   }
 }

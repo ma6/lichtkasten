@@ -235,6 +235,20 @@
     recipe = { ...recipe, [key]: value };
   }
 
+  type SliderKey = "exposure" | "highlights" | "shadows" | "contrast" | "saturation" | "warmth" | "sepia" | "sharpen";
+
+  /** −100 to +100 as people read a slider; 0 without sign. */
+  function signed(value: number): string {
+    const n = Math.round(value * 100);
+    const text = formatNumber(Math.abs(n), i18n.locale);
+    return n > 0 ? `+${text}` : n < 0 ? `\u2212${text}` : text;
+  }
+
+  function toggleAuto() {
+    commit({ ...recipe, auto: !recipe.auto });
+    announce(recipe.auto ? t("edit.autoOn") : t("edit.autoOff"));
+  }
+
   function degrees(value: number): string {
     return `${formatNumber(Math.round(value * 10) / 10, i18n.locale)}\u202f°`;
   }
@@ -244,6 +258,23 @@
     root?.focus({ preventScroll: true });
   });
 </script>
+
+{#snippet slider(key: SliderKey, label: string, min = -1)}
+  <label class="slider">
+    <span class="label">{label}<output>{signed(recipe[key])}</output></span>
+    <input
+      type="range"
+      {min}
+      max="1"
+      step="0.01"
+      value={recipe[key]}
+      title={t("edit.sliderHint")}
+      oninput={(e) => slide(key, Number(e.currentTarget.value))}
+      onchange={() => commit()}
+      ondblclick={() => commit({ ...recipe, [key]: 0 })}
+    />
+  </label>
+{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="edit" aria-label={t("edit.title", { name: entry.name })} tabindex="-1" bind:this={root} {onkeydown}>
@@ -359,6 +390,19 @@
             ondblclick={() => commit({ ...recipe, straighten: 0 })}
           />
         </label>
+      </section>
+
+      <section class="group">
+        <h3>{t("edit.light")}</h3>
+        <button class={["button", "wide", { pressed: recipe.auto }]} type="button" aria-pressed={recipe.auto} onclick={toggleAuto}>
+          {t("edit.auto")}
+        </button>
+        {@render slider("exposure", t("edit.exposure"))}
+        {@render slider("highlights", t("edit.highlights"))}
+        {@render slider("shadows", t("edit.shadows"))}
+        {@render slider("contrast", t("edit.contrast"))}
+        {@render slider("saturation", t("edit.saturation"))}
+        {@render slider("warmth", t("edit.warmth"))}
       </section>
 
       <button class="button wide reset" type="button" disabled={isOriginal(recipe)} onclick={reset}>

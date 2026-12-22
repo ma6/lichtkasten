@@ -152,6 +152,8 @@ auftauchen.
 | Seitenverhältnis | aspect ratio | Frei, Original, Quadrat, 4:3, 3:2, 16:9; Ausrichtung Quer oder Hoch (Freeform, Original, Square …; Landscape, Portrait) |
 | Gerade richten | Straighten | schiefes Foto bis 45° drehen; zoomt so weit, dass keine leeren Ecken bleiben |
 | Auf Original zurücksetzen | Revert to Original | nimmt alle Bearbeitungen eines Fotos zurück; ⌘Z holt sie wieder |
+| Automatisch verbessern | Auto Enhance | ein Klick für Helligkeit, Kontrast und Farbe (Core Image) |
+| Helligkeit, Lichter, Schatten, Kontrast, Sättigung, Wärme | Brightness, Highlights, Shadows, Contrast, Saturation, Warmth | Regler unter „Licht und Farbe“ (Light and colour), −100 bis +100, Doppelklick setzt zurück |
 | bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original |

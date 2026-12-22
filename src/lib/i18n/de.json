@@ -365,6 +365,17 @@
     "undone": "Schritt widerrufen",
     "undoneEdit": "Bearbeitung widerrufen",
     "readOnly": "In diesem Ordner kann Lichtkasten nichts sichern. Kopier das Foto in einen Ordner, in dem du schreiben darfst.",
-    "failed": "Die Bearbeitung konnte nicht gesichert werden. Prüf, ob der Ordner noch da ist, und versuch es noch einmal."
+    "failed": "Die Bearbeitung konnte nicht gesichert werden. Prüf, ob der Ordner noch da ist, und versuch es noch einmal.",
+    "light": "Licht und Farbe",
+    "auto": "Automatisch verbessern",
+    "autoOn": "Automatisch verbessert",
+    "autoOff": "Automatische Verbesserung aus",
+    "exposure": "Helligkeit",
+    "highlights": "Lichter",
+    "shadows": "Schatten",
+    "contrast": "Kontrast",
+    "saturation": "Sättigung",
+    "warmth": "Wärme",
+    "sliderHint": "Doppelklick setzt zurück"
   }
 }
