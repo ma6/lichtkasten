@@ -20,6 +20,7 @@
     refreshFolder,
     selection,
     setSelection,
+    trashNames,
     trashSelected,
     undoLast,
     rate,
@@ -56,6 +57,8 @@
   import EditView from "$lib/components/EditView.svelte";
   import ExportDialog from "$lib/components/ExportDialog.svelte";
   import Slideshow, { type Slide } from "$lib/components/Slideshow.svelte";
+  import CleanupView from "$lib/components/CleanupView.svelte";
+  import { cleanupRequest } from "$lib/cleanup.svelte";
   import { Channel } from "@tauri-apps/api/core";
   import type { ExportChoice } from "$lib/settings.svelte";
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
@@ -102,6 +105,8 @@
   let editView = $state<ReturnType<typeof EditView>>();
   /** The photos the export dialog (#25) is open for, as full paths. */
   let exporting = $state<string[] | null>(null);
+  /** "Tidy Up" (#42, #43): the photos it works on, fixed while it is open. */
+  let cleaning = $state<Entry[] | null>(null);
   /** The slideshow (#26) and where it starts. */
   let slideshow = $state<{ slides: Slide[]; start: number } | null>(null);
   let searchField = $state<HTMLInputElement>();
@@ -377,6 +382,7 @@
       copyEnabled: editing === null && copyTarget() !== null,
       exportEnabled: editing === null && exportTargets().length > 0,
       slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
+      cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -748,6 +754,45 @@
     if (slides.length > 0) slideshow = { slides, start: 0 };
   }
 
+  // --- Tidy Up (#42, #43) ----------------------------------------------------
+
+  /** The photos "Tidy Up" looks at: those the grid shows (filtered), no videos. */
+  function cleanupTargets(): Entry[] {
+    return folder.status === "done" ? visible().filter((e) => e.kind !== "video") : [];
+  }
+
+  function startCleanup() {
+    if (editing || cleaning) return;
+    const targets = cleanupTargets();
+    if (targets.length < 2) return;
+    viewing = false;
+    cleaningFor = folder.path;
+    cleaning = targets;
+  }
+
+  /** The folder "Tidy Up" was opened for; another folder closes it. */
+  let cleaningFor = "";
+  $effect(() => {
+    const path = folder.path;
+    untrack(() => {
+      if (cleaning && path !== cleaningFor) cleaning = null;
+    });
+  });
+
+  async function cleanupTrash(names: string[]) {
+    const result = await trashNames(names);
+    if (result) afterTrash(result, "done");
+    if (result?.ok) cleaning = null;
+  }
+
+  // From the folder tree: once the folder is open.
+  $effect(() => {
+    const path = cleanupRequest.path;
+    if (path === null || folder.path !== path || folder.status !== "done") return;
+    cleanupRequest.path = null;
+    untrack(startCleanup);
+  });
+
   // --- Export (#25) -----------------------------------------------------------
 
   /** ⇧⌘E, the context menu, the tray: opens the dialog for these photos. */
@@ -1105,6 +1150,7 @@
       listen("menu://save-copy", () => void saveCopyAndTell()),
       listen("menu://export", () => startExport()),
       listen("menu://slideshow", startSlideshow),
+      listen("menu://cleanup", startCleanup),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
@@ -1247,6 +1293,15 @@
           {/if}
         </div>
       </div>
+    {:else if cleaning && folder.status === "done"}
+      <CleanupView
+        title={folder.name}
+        entries={cleaning}
+        {pathOf}
+        writable={folder.writable}
+        ondone={() => (cleaning = null)}
+        ontrash={cleanupTrash}
+      />
     {:else if editing && folder.entries.some((e) => e.name === editing?.name)}
       <EditView
         bind:this={editView}

@@ -59,6 +59,8 @@ pub const SAVE_COPY_ID: &str = "save-copy";
 pub const EXPORT_ID: &str = "export";
 /// View › Slideshow (#26); the frontend shows it.
 pub const SLIDESHOW_ID: &str = "slideshow";
+/// View › Tidy Up… (#42, #43); the frontend shows it.
+pub const CLEANUP_ID: &str = "cleanup";
 
 /// What the grid is sorted by, as the frontend reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -117,6 +119,8 @@ pub struct MenuState {
     pub export_enabled: bool,
     /// There are photos to show in a slideshow.
     pub slideshow_enabled: bool,
+    /// A folder with photos is open and Tidy Up works on this system.
+    pub cleanup_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -185,6 +189,7 @@ pub struct Labels {
     pub descending: &'static str,
     pub find: &'static str,
     pub slideshow: &'static str,
+    pub cleanup: &'static str,
     pub image: &'static str,
     pub edit_photo: &'static str,
     pub rotate_right: &'static str,
@@ -240,6 +245,7 @@ pub fn labels(lang: Lang) -> Labels {
             descending: "Absteigend",
             find: "Suchen",
             slideshow: "Diashow",
+            cleanup: "Aufräumen\u{202f}…",
             image: "Bild",
             edit_photo: "Foto bearbeiten",
             rotate_right: "Nach rechts drehen",
@@ -292,6 +298,7 @@ pub fn labels(lang: Lang) -> Labels {
             descending: "Descending",
             find: "Find",
             slideshow: "Slideshow",
+            cleanup: "Tidy Up…",
             image: "Image",
             edit_photo: "Edit Photo",
             rotate_right: "Rotate Clockwise",
@@ -415,6 +422,7 @@ pub fn build<R: Runtime>(
             &PredefinedMenuItem::separator(app)?,
             // ⌥⌘P as in Apple Photos.
             &MenuItem::with_id(app, SLIDESHOW_ID, l.slideshow, state.slideshow_enabled, Some("CmdOrCtrl+Alt+P"))?,
+            &MenuItem::with_id(app, CLEANUP_ID, l.cleanup, state.cleanup_enabled, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             // ⌘I as in Apple Photos.
             &MenuItem::with_id(app, INFO_ID, info_label(&l, state.info_shown), true, Some("CmdOrCtrl+I"))?,
@@ -556,11 +564,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.cleanup] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.cleanup] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

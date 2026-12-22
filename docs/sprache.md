@@ -160,6 +160,7 @@ auftauchen.
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern … | Save as Copy… | bearbeitetes Bild als neue Datei, ⇧⌘S; Sichern-Dialog mit Vorschlag „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“ neben dem Original, sonst mit Zahl; ersetzt nie eine Datei |
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
+| Aufräumen | Tidy Up | Ansicht „Aufräumen …“ im Menü Darstellung: „Ähnliche Aufnahmen“ (Similar Shots), „Unscharf oder misslungen“ (Blurry or Failed), „Behalten“/„Löschen“ (Keep/Delete), „Vorschlag“ (Suggestion), Gründe „am schärfsten“, „am besten belichtet“, „Gesichter am besten getroffen“, „hat die meisten Sterne“, „insgesamt am gelungensten“; Mängel „unscharf“, „viel zu dunkel“, „viel zu hell“ |
 | Diashow | slideshow | Bilder nacheinander im Vollbild, ⌥⌘P; „Anhalten“, „Weiter abspielen“, „Beenden“ (Pause, Resume, End), „Dauer je Foto“ (Time per photo) |
 | Begleitdatei | sidecar file | `bild.jpg.xmp` neben dem Bild mit Sternen, Tags, Bearbeitungen und Alben |
 | schreibgeschützt | read-only | Ordner, in den Lichtkasten nicht schreiben darf; ansehen geht, ordnen nicht |

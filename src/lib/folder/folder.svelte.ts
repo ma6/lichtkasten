@@ -411,10 +411,15 @@ export type TrashResult = { ok: true; names: string[] } | { ok: false; error: Tr
 
 /** Moves the selected photos to the Trash (#36, #37); then the next one is selected. */
 export async function trashSelected(): Promise<TrashResult | null> {
+  const names = chosenInOrder(selection(), visibleNames());
+  if (names.length === 0 && folder.selected !== null) names.push(folder.selected);
+  return trashNames(names);
+}
+
+/** Moves these photos of the open folder to the Trash, as one step for ⌘Z (also "Tidy Up", #42, #43). */
+export async function trashNames(names: string[]): Promise<TrashResult | null> {
   const path = folder.path;
   const before = visibleNames();
-  const names = chosenInOrder(selection(), before);
-  if (names.length === 0 && folder.selected !== null) names.push(folder.selected);
   if (names.length === 0 || folder.status !== "done") return null;
   let moved: string[];
   try {

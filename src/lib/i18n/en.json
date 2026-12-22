@@ -471,5 +471,48 @@
     "started": "Slideshow of {n} pictures. Space pauses, Esc ends.",
     "trayAction": "Slideshow",
     "menu": "Slideshow"
+  },
+  "cleanup": {
+    "menu": "Tidy Up…",
+    "title": "Tidy Up",
+    "checking": "Checking photos: {done} of {total}",
+    "cancel": "Cancel",
+    "done": "Done",
+    "similar": "Similar Shots",
+    "similarHint": "One photo of each group is suggested to keep. Click a photo to switch between keep and delete; double-click or press Space to see it large.",
+    "groupCount": "{n} photos",
+    "failed": "Blurry or Failed",
+    "failedHint": "Click a photo to switch between keep and delete.",
+    "keep": "Keep",
+    "remove": "Delete",
+    "suggested": "Suggestion",
+    "reasons": {
+      "mostStars": "most stars",
+      "sharpest": "sharpest",
+      "bestExposure": "best exposed",
+      "bestFaces": "faces caught best",
+      "bestOverall": "best overall"
+    },
+    "flaws": {
+      "blurry": "blurry",
+      "tooDark": "far too dark",
+      "tooBright": "far too bright"
+    },
+    "protected": {
+      "stars": "has stars",
+      "tags": "has tags",
+      "albums": "in an album",
+      "edit": "edited"
+    },
+    "noSimilar": "No similar shots found.",
+    "noFailed": "All photos look fine.",
+    "nothingYet": "Nothing found yet.",
+    "trash": "Move {n} Photos to Trash",
+    "trash_one": "Move 1 Photo to Trash",
+    "readOnly": "Lichtkasten can’t move anything to the Trash in this folder.",
+    "unsupported": "Tidy Up is only available on the Mac so far.",
+    "close": "Close",
+    "previous": "Previous Photo",
+    "next": "Next Photo"
   }
 }

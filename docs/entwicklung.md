@@ -114,6 +114,7 @@ src-tauri/               Rust-Kern
   src/edit/              Bearbeiten: Rezept (mod.rs), Rendern mit Core Image (macos.rs), Vorschau, Drehen, neue Dateien (export.rs)
   src/video.rs           Videos über lk-video mit HTTP-Range
   src/awake.rs           Bildschirm wach halten während der Diashow
+  src/cleanup/           Aufräumen: Messen (measure.rs, rein), Vision (macos.rs), Gruppen, Vorschlag, Befehle (mod.rs)
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -338,6 +339,27 @@ mit `e=`, Videos über lk-video und laufen bis `ended`. Überblendet wird mit
 CSS (`--duration-slide`, bei reduzierter Bewegung 0). `awake.rs` hält
 währenddessen eine `NSProcessInfo`-Aktivität (`IdleDisplaySleepDisabled`).
 Die Farben `--slideshow` und `--slideshow-text` sind in beiden Schemata dunkel.
+
+**Aufräumen (#42, #43):** `cleanup/macos.rs` decodiert jedes Foto mit
+`thumbs::macos::photo` auf 512 px, zeichnet es in Graustufen (transparente
+Teile weiß) und lässt Vision laufen: `VNGenerateImageFeaturePrintRequest`
+(Merkmalsvektor, auf Länge 1 gebracht, damit alle Revisionen vergleichbar
+sind), `VNDetectFaceCaptureQualityRequest` und ab macOS 15
+`VNCalculateImageAestheticsScoresRequest` (Klasse wird zur Laufzeit
+geprüft; `isUtility` nimmt Dokumente und Bildschirmfotos aus). Die reinen
+Teile stehen in `measure.rs`: Schärfe = Varianz des Laplace-Filters in der
+schärfsten von 4 × 4 Kacheln, Belichtung = Mittelwert und Anteil fast
+schwarzer/weißer Pixel, Gruppen nach Zeit (≤ 60 s zum vorigen) und
+Abstand der Merkmale (< 0,65, bei ≤ 10 s < 0,74), Vorschlag aus Sternen,
+dann Schärfe, Belichtung, Gesichtern und Ästhetik. Die Schwellen sind an
+echten Handyfotos kalibriert (`LK_MEASURE=<ordner> cargo test print_measures
+-- --ignored --nocapture` zeigt die Werte eines Ordners). Ergebnisse liegen
+in der Tabelle `analysis` des Index (Schema 2), gültig für Größe,
+Änderungszeit und `cleanup::VERSION`. `analyze_photos` misst mit bis zu
+vier Threads und meldet Fortschritt über einen Channel, `cleanup_plan`
+rechnet Gruppen und Misslungene aus dem Cache. `CleanupView.svelte` wählt
+vor (nie Fotos mit Sternen, Tags, Album oder Bearbeitung) und legt erst auf
+Knopfdruck über `trashNames` in den Papierkorb, als ein Schritt für ⌘Z.
 
 **Sortieren und Suchen (#13, #17):** `folder.entries` bleibt nach Namen
 sortiert; was das Raster zeigt, ist `visible()` in `folder.svelte.ts`, ein

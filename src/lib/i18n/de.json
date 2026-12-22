@@ -471,5 +471,48 @@
     "started": "Diashow mit {n} Bildern. Leertaste hält an, Esc beendet.",
     "trayAction": "Diashow",
     "menu": "Diashow"
+  },
+  "cleanup": {
+    "menu": "Aufräumen …",
+    "title": "Aufräumen",
+    "checking": "Fotos werden geprüft: {done} von {total}",
+    "cancel": "Abbrechen",
+    "done": "Fertig",
+    "similar": "Ähnliche Aufnahmen",
+    "similarHint": "Von jeder Gruppe ist ein Foto zum Behalten vorgeschlagen. Ein Klick auf ein Foto wechselt zwischen Behalten und Löschen; Doppelklick oder Leertaste zeigt es groß.",
+    "groupCount": "{n} Fotos",
+    "failed": "Unscharf oder misslungen",
+    "failedHint": "Ein Klick auf ein Foto wechselt zwischen Behalten und Löschen.",
+    "keep": "Behalten",
+    "remove": "Löschen",
+    "suggested": "Vorschlag",
+    "reasons": {
+      "mostStars": "hat die meisten Sterne",
+      "sharpest": "am schärfsten",
+      "bestExposure": "am besten belichtet",
+      "bestFaces": "Gesichter am besten getroffen",
+      "bestOverall": "insgesamt am gelungensten"
+    },
+    "flaws": {
+      "blurry": "unscharf",
+      "tooDark": "viel zu dunkel",
+      "tooBright": "viel zu hell"
+    },
+    "protected": {
+      "stars": "hat Sterne",
+      "tags": "hat Tags",
+      "albums": "in einem Album",
+      "edit": "bearbeitet"
+    },
+    "noSimilar": "Keine ähnlichen Aufnahmen gefunden.",
+    "noFailed": "Alle Fotos sehen gut aus.",
+    "nothingYet": "Noch nichts gefunden.",
+    "trash": "{n} Fotos in den Papierkorb",
+    "trash_one": "1 Foto in den Papierkorb",
+    "readOnly": "In diesem Ordner kann Lichtkasten nichts in den Papierkorb legen.",
+    "unsupported": "Aufräumen gibt es bisher nur auf dem Mac.",
+    "close": "Schließen",
+    "previous": "Vorheriges Foto",
+    "next": "Nächstes Foto"
   }
 }

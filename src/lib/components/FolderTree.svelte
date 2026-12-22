@@ -12,6 +12,7 @@
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
+  import { cleanupRequest } from "$lib/cleanup.svelte";
   import {
     collapse,
     expand,
@@ -137,6 +138,14 @@
       node.expanded
         ? { text: t("menu.collapse"), action: () => collapse(node.path) }
         : { text: t("menu.expand"), enabled: node.available && node.expandable !== false, action: () => void expand(node.path) },
+      {
+        text: t("cleanup.menu"),
+        enabled: node.available,
+        action: () => {
+          cleanupRequest.path = node.path;
+          if (folder.path !== node.path) void openFolder(node.path);
+        },
+      },
       SEPARATOR,
       {
         text: saved ? t("sidebar.unsave") : t("sidebar.save"),

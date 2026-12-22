@@ -319,6 +319,26 @@ controls, where you can also choose 3, 5 or 10 seconds per photo. Videos
 play to their end. Edits show, and your Mac neither dims the screen nor
 starts the screen saver while the slideshow runs.
 
+### Tidy up
+
+**View → Tidy Up…** (or **Tidy Up…** when you right-click a folder in the
+sidebar) helps you clear out a folder. Lichtkasten checks the photos the
+grid shows and lists two things:
+
+- **Similar Shots:** several photos of the same subject taken shortly after
+  each other. One of each group is suggested to keep, with the reason
+  (sharpest, best exposed, faces caught best, most stars …); the others are
+  marked to delete.
+- **Blurry or Failed:** photos that are blurry or far too dark or bright.
+  Documents and screenshots are left out.
+
+Click a photo to switch between keep and delete; double-click or press
+Space to see it large. Photos with stars, tags, an album or an edit are
+never marked on their own. Nothing is deleted until you click **Move …
+Photos to Trash**, and ⌘Z brings them all back. The first check of a large
+folder takes a moment; the results are kept in the cache, so the next time
+is quick.
+
 ### Give stars
 
 Press 1 to 5 to give the selected photos that many stars, and 0 to take
@@ -388,7 +408,9 @@ them together with the photos in the Finder.
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
 - Thumbnails and a search index (capture dates, tags and albums of the
-  folders you open or save) are kept in
+  folders you open or save, and what **Tidy Up** measured: sharpness,
+  brightness and a fingerprint of each photo for finding similar ones,
+  worked out on your Mac with Apple’s Vision framework) are kept in
   `~/Library/Caches/com.martin-gude.lichtkasten`, never next to your photos.
   You can delete that folder at any time; Lichtkasten builds it again when it
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
