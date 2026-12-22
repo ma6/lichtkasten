@@ -63,7 +63,12 @@ function expandableOf(path: string, shape: TreeShape): boolean | null {
 /** The trees as one flat list in display order, for rendering and keys. */
 export function visibleNodes(shape: TreeShape): TreeNode[] {
   const nodes: TreeNode[] = [];
+  // A recent folder can also sit inside another one that is expanded: it
+  // is listed once, at its first place, so paths stay unique (#40).
+  const seen = new Set<string>();
   const visit = (path: string, name: string, level: number) => {
+    if (seen.has(path)) return;
+    seen.add(path);
     const expanded = shape.expanded.has(path);
     nodes.push({ path, name, available: true, level, expanded, expandable: expandableOf(path, shape) });
     const children = shape.children.get(path);
@@ -73,7 +78,7 @@ export function visibleNodes(shape: TreeShape): TreeNode[] {
   };
   for (const root of shape.roots) {
     if (root.available) visit(root.path, root.label, 1);
-    else nodes.push({ path: root.path, name: root.label, available: false, level: 1, expanded: false, expandable: false });
+    else if (!seen.has(root.path) && seen.add(root.path)) nodes.push({ path: root.path, name: root.label, available: false, level: 1, expanded: false, expandable: false });
   }
   return nodes;
 }

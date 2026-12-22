@@ -49,6 +49,13 @@ describe("folder tree", () => {
     ]);
   });
 
+  it("lists a folder once when it is also inside another expanded root", () => {
+    const s = shape();
+    s.roots = [...s.roots, { path: "/Fotos/2023", label: "2023", available: true }];
+    const paths = visibleNodes(s).map((n) => n.path);
+    expect(paths).toEqual(["/Fotos", "/Fotos/2023", "/Fotos/2023/Urlaub", "/Fotos/2024", "/Fotos/Leer"]);
+  });
+
   it("knows which folders can be expanded, and when it does not know yet", () => {
     const byName = Object.fromEntries(visibleNodes(shape()).map((n) => [n.name, n.expandable]));
     expect(byName).toEqual({ Fotos: true, "2023": true, Urlaub: null, "2024": true, Leer: false });
