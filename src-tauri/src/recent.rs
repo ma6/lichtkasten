@@ -5,11 +5,13 @@
 use std::path::Path;
 
 use serde::Serialize;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Emitter, Runtime};
 use tauri_plugin_store::StoreExt;
 
 const STORE: &str = "state.json";
 const KEY: &str = "recentFolders";
+/// Tells the main window that the list changed.
+pub const CHANGED_EVENT: &str = "recent://changed";
 /// Entries kept, newest first.
 pub const MAX: usize = 10;
 
@@ -101,12 +103,14 @@ pub fn remove_recent_folder(app: AppHandle, path: String) {
     let list: Vec<String> = load(&app).into_iter().filter(|p| *p != path).collect();
     save(&app, &list);
     crate::refresh_menu(&app);
+    let _ = app.emit_to("main", CHANGED_EVENT, ());
 }
 
 #[tauri::command]
 pub fn clear_recent_folders(app: AppHandle) {
     save(&app, &[]);
     crate::refresh_menu(&app);
+    let _ = app.emit_to("main", CHANGED_EVENT, ());
 }
 
 #[cfg(test)]

@@ -384,7 +384,7 @@ pub fn run() {
             } else if id == menu::CLEAR_RECENT_ID {
                 recent::save(app, &[]);
                 refresh_menu(app);
-                let _ = app.emit_to("main", "recent://changed", ());
+                let _ = app.emit_to("main", recent::CHANGED_EVENT, ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
             } else if id == menu::SAVE_FOLDER_ID {

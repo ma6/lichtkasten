@@ -1,27 +1,55 @@
 <script lang="ts">
-  // The folder tree (ARIA tree pattern with a roving tabindex). The
+  // One folder tree of the sidebar (ARIA tree pattern with a roving
+  // tabindex): the saved folders or the recent ones as roots (#10). The
   // selection follows the focus, as in the Finder sidebar; reading the
   // newly selected folder waits for a short pause, so holding ↓ does not
-  // read every folder on the way.
+  // read every folder on the way. Right-click or ⇧F10 opens a context
+  // menu; saved roots can be dragged into another order.
   import { tick } from "svelte";
+  import { invoke, isTauri } from "@tauri-apps/api/core";
+  import { Menu } from "@tauri-apps/api/menu";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
+  import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
-  import { collapse, expand, keyAction, requestStats, tree, visibleNodes, type TreeNode } from "$lib/folder/tree.svelte";
+  import {
+    collapse,
+    expand,
+    isSaved,
+    keyAction,
+    requestStats,
+    tree,
+    visibleNodes,
+    type TreeNode,
+    type TreeRoot,
+  } from "$lib/folder/tree.svelte";
+
+  interface Props {
+    roots: TreeRoot[];
+    label: string;
+    /** Saved roots can be moved; recent ones removed from the list. */
+    kind: "saved" | "recent";
+  }
+
+  let { roots, label: treeLabel, kind }: Props = $props();
 
   const SELECT_DELAY_MS = 150;
+  /** Pixels the pointer must travel before a press becomes a drag. */
+  const DRAG_THRESHOLD = 4;
 
   let list = $state<HTMLUListElement>();
   let focused = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const nodes = $derived(visibleNodes(tree));
+  const nodes = $derived(visibleNodes({ ...tree, roots }));
   // The selected folder is the one the content shows.
   const selected = $derived(folder.path);
-  // Tab lands on the selection; keys move from wherever the focus is.
-  const tabStop = $derived(nodes.some((n) => n.path === focused) ? focused : selected);
+  // Tab lands on the selection, else on the first folder.
+  const tabStop = $derived(
+    nodes.some((n) => n.path === focused) ? focused : nodes.some((n) => n.path === selected) ? selected : nodes[0]?.path,
+  );
 
-  $effect(() => requestStats(nodes.map((n) => n.path)));
+  $effect(() => requestStats(nodes.filter((n) => n.available).map((n) => n.path)));
 
   function count(node: TreeNode): number | null {
     const stat = tree.stats.get(node.path);
@@ -34,6 +62,7 @@
   }
 
   function label(node: TreeNode): string {
+    if (!node.available) return `${node.name}, ${t("recent.unavailable")}`;
     if (noAccess(node)) return `${node.name}, ${t("tree.noAccess")}`;
     const n = count(node);
     if (n === null) return node.name;
@@ -59,6 +88,11 @@
   }
 
   function onKeydown(event: KeyboardEvent, node: TreeNode) {
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      void openMenu(node);
+      return;
+    }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       select(node.path);
@@ -74,23 +108,153 @@
       void focusRow(action.path);
     }
   }
+
+  // --- Context menu ---------------------------------------------------
+
+  const rootPaths = $derived(roots.map((r) => r.path));
+
+  async function move(path: string, delta: number) {
+    const order = [...rootPaths];
+    const from = order.indexOf(path);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    order.splice(to, 0, ...order.splice(from, 1));
+    await invoke("reorder_saved", { paths: order });
+    announce(t("sidebar.moved", { name: roots[from].label, n: to + 1, total: order.length }));
+    void focusRow(path);
+  }
+
+  async function openMenu(node: TreeNode, event?: MouseEvent) {
+    event?.preventDefault();
+    if (!isTauri()) return;
+    const saved = isSaved(node.path);
+    const isRoot = node.level === 1;
+    const index = rootPaths.indexOf(node.path);
+    const items = [
+      {
+        id: "save",
+        text: saved ? t("sidebar.unsave") : t("sidebar.save"),
+        action: () => void invoke(saved ? "unsave_folder" : "save_folder", { path: node.path }),
+      },
+      {
+        id: "reveal",
+        text: t("sidebar.reveal"),
+        enabled: node.available,
+        action: () => void invoke("reveal_folder", { path: node.path }),
+      },
+    ];
+    if (kind === "saved" && isRoot) {
+      items.push(
+        { id: "up", text: t("sidebar.moveUp"), enabled: index > 0, action: () => void move(node.path, -1) },
+        {
+          id: "down",
+          text: t("sidebar.moveDown"),
+          enabled: index < rootPaths.length - 1,
+          action: () => void move(node.path, 1),
+        },
+      );
+    }
+    if (kind === "recent" && isRoot) {
+      items.push({
+        id: "forget",
+        text: t("sidebar.removeRecent"),
+        action: () => void invoke("remove_recent_folder", { path: node.path }),
+      });
+    }
+    const menu = await Menu.new({ items });
+    await menu.popup();
+  }
+
+  // --- Dragging saved folders into another order ----------------------
+
+  let drag = $state<{ path: string; startY: number; active: boolean; target: number } | null>(null);
+  let suppressClick = false;
+
+  function rootRows(): HTMLElement[] {
+    return [...(list?.querySelectorAll<HTMLElement>("[data-root]") ?? [])];
+  }
+
+  function onpointerdown(event: PointerEvent, node: TreeNode) {
+    if (kind !== "saved" || node.level !== 1 || event.button !== 0) return;
+    drag = { path: node.path, startY: event.clientY, active: false, target: rootPaths.indexOf(node.path) };
+    // On the window, not by pointer capture: capture would take the click
+    // away from the disclosure triangle.
+    window.addEventListener("pointermove", onpointermove);
+    window.addEventListener("pointerup", onpointerup, { once: true });
+  }
+
+  function onpointermove(event: PointerEvent) {
+    if (!drag) return;
+    if (!drag.active && Math.abs(event.clientY - drag.startY) < DRAG_THRESHOLD) return;
+    drag.active = true;
+    // The gap the pointer is in: before the first root whose middle is below it.
+    const rows = rootRows();
+    const index = rows.findIndex((row) => {
+      const box = row.getBoundingClientRect();
+      return event.clientY < box.top + box.height / 2;
+    });
+    drag.target = index < 0 ? rows.length : index;
+  }
+
+  function onpointerup() {
+    window.removeEventListener("pointermove", onpointermove);
+    if (!drag) return;
+    const { path, active, target } = drag;
+    drag = null;
+    if (!active) return;
+    suppressClick = true;
+    const order = rootPaths.filter((p) => p !== path);
+    const from = rootPaths.indexOf(path);
+    order.splice(target > from ? target - 1 : target, 0, path);
+    if (order.join("\n") !== rootPaths.join("\n")) void invoke("reorder_saved", { paths: order });
+  }
+
+  /** Where the drop line goes: above this root, or below the last one. */
+  function dropLine(node: TreeNode): "before" | "after" | null {
+    if (!drag?.active || node.level !== 1) return null;
+    const index = rootPaths.indexOf(node.path);
+    if (drag.target === index) return "before";
+    if (drag.target === rootPaths.length && index === rootPaths.length - 1) return "after";
+    return null;
+  }
+
+  function onclick(node: TreeNode) {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    select(node.path);
+  }
 </script>
 
-<ul class="tree" role="tree" aria-label={t("tree.label")} bind:this={list}>
+<ul class="tree" role="tree" aria-label={treeLabel} bind:this={list}>
   {#each nodes as node (node.path)}
     <li
       role="treeitem"
-      class={["row", { selected: node.path === selected }]}
+      class={[
+        "row",
+        {
+          selected: node.path === selected,
+          unavailable: !node.available,
+          dragging: drag?.active && drag.path === node.path,
+          "drop-before": dropLine(node) === "before",
+          "drop-after": dropLine(node) === "after",
+        },
+      ]}
       aria-level={node.level}
       aria-expanded={node.expandable ? node.expanded : undefined}
       aria-selected={node.path === selected}
       aria-label={label(node)}
       tabindex={node.path === tabStop ? 0 : -1}
+      title={node.level === 1 ? node.path : undefined}
       data-path={node.path}
+      data-root={node.level === 1 ? "" : undefined}
       style:--level={node.level - 1}
-      onclick={() => select(node.path)}
+      onclick={() => onclick(node)}
       onkeydown={(e) => onKeydown(e, node)}
       onfocus={() => (focused = node.path)}
+      oncontextmenu={(e) => void openMenu(node, e)}
+      onpointerdown={(e) => onpointerdown(e, node)}
     >
       <!-- Mouse only; the keyboard uses → and ←. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -105,7 +269,9 @@
         {#if node.expandable}›{/if}
       </span>
       <span class="name">{node.name}</span>
-      {#if noAccess(node)}
+      {#if !node.available}
+        <span class="meta">{t("recent.unavailable")}</span>
+      {:else if noAccess(node)}
         <span class="meta">{t("tree.noAccess")}</span>
       {:else if count(node) !== null}
         <span class="meta">{formatNumber(count(node) ?? 0, i18n.locale)}</span>
@@ -141,6 +307,23 @@
 
   .row.selected {
     background: var(--selection);
+  }
+
+  .row.unavailable .name {
+    color: var(--text-secondary);
+  }
+
+  .row.dragging {
+    opacity: 0.5;
+  }
+
+  /* Where a dragged saved folder will land. */
+  .row.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+
+  .row.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
 
   .disclosure {

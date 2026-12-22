@@ -3,7 +3,15 @@
     "name": "Lichtkasten"
   },
   "sidebar": {
-    "label": "Sidebar"
+    "label": "Sidebar",
+    "saved": "Saved Folders",
+    "save": "Save Folder",
+    "unsave": "Remove from Saved",
+    "reveal": "Show in Finder",
+    "moveUp": "Move Up",
+    "moveDown": "Move Down",
+    "removeRecent": "Remove from List",
+    "moved": "“{name}” is now number {n} of {total}."
   },
   "home": {
     "title": "Welcome",

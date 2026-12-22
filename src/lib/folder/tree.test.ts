@@ -27,7 +27,7 @@ function shape(): TreeShape {
     ["/Fotos/2023", [{ name: "Urlaub", path: "/Fotos/2023/Urlaub" }]],
   ]);
   return {
-    root: "/Fotos",
+    roots: [{ path: "/Fotos", label: "Fotos", available: true }],
     expanded: new Set(["/Fotos", "/Fotos/2023"]),
     children,
     stats: new Map([
@@ -77,5 +77,25 @@ describe("folder tree", () => {
     expect(keyAction(nodes, "/Fotos/2023", "ArrowLeft")).toEqual({ kind: "collapse", path: "/Fotos/2023" });
     expect(keyAction(nodes, "/Fotos/2023/Urlaub", "ArrowLeft")).toEqual({ kind: "focus", path: "/Fotos/2023" });
     expect(keyAction(nodes, "/Fotos", "ArrowLeft")).toBeNull();
+  });
+
+  it("lists several roots, and a missing one without children", () => {
+    const s = {
+      ...shape(),
+      roots: [
+        { path: "/Fotos", label: "Fotos", available: true },
+        { path: "/Volumes/Karte", label: "Karte", available: false },
+        { path: "/Archiv", label: "Archiv — Alt", available: true },
+      ],
+    };
+    const nodes = visibleNodes(s);
+    expect(nodes.filter((n) => n.level === 1).map((n) => [n.name, n.available, n.expandable])).toEqual([
+      ["Fotos", true, true],
+      ["Karte", false, false],
+      ["Archiv — Alt", true, null],
+    ]);
+    // The keys go from the last folder of one tree to the next root.
+    expect(keyAction(nodes, "/Fotos/Leer", "ArrowDown")).toEqual({ kind: "focus", path: "/Volumes/Karte" });
+    expect(keyAction(nodes, "/Archiv", "ArrowLeft")).toBeNull();
   });
 });

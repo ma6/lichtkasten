@@ -21,10 +21,9 @@
     setSelection,
     trashSelected,
     undoTrash,
-    type RecentFolder,
     type TrashResult,
   } from "$lib/folder/folder.svelte";
-  import { openRoot, refreshStats, resetTree, tree } from "$lib/folder/tree.svelte";
+  import { isSaved, loadSidebar, openRoot, refreshStats, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
@@ -32,7 +31,6 @@
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, only } from "$lib/grid/selection";
 
-  let recent = $state<RecentFolder[]>([]);
   /** Something is being dragged over the window. */
   let dropping = $state(false);
   /** Shown for a few seconds when a drop held nothing to open. */
@@ -67,16 +65,13 @@
     void invoke("choose_folder");
   }
 
-  async function loadRecent() {
-    recent = await invoke<RecentFolder[]>("recent_folders");
-  }
 
   /** Picks up a folder Rust has opened (menu, dialog, later drag and drop). */
   async function takePending() {
     const pending = await invoke<{ path: string; select: string | null; view: boolean } | null>("take_pending_open");
     if (pending === null) return;
     viewing = false;
-    void loadRecent();
+    void loadSidebar();
     await openRoot(pending.path, pending.select);
     if (pending.view && folder.selected !== null) viewing = true;
   }
@@ -89,13 +84,17 @@
   async function removeFromRecent() {
     await invoke("remove_recent_folder", { path: folder.path });
     closeFolder();
-    resetTree();
-    await loadRecent();
   }
 
   async function clearRecent() {
     await invoke("clear_recent_folders");
-    await loadRecent();
+  }
+
+  /** File › Save Folder: the folder the content shows. */
+  function toggleSaved() {
+    if (folder.status === "idle") return;
+    const path = folder.path;
+    void invoke(isSaved(path) ? "unsave_folder" : "save_folder", { path });
   }
 
   async function onDrop(paths: string[]) {
@@ -187,6 +186,8 @@
     const state = {
       trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
       infoShown: settings.showInfo,
+      folderOpen: folder.status !== "idle",
+      folderSaved: folder.status !== "idle" && isSaved(folder.path),
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -268,7 +269,9 @@
       listen("menu://open-settings", openSettings),
       listen("menu://open-about", openAbout),
       listen("folder://pending", () => void takePending()),
-      listen("recent://changed", () => void loadRecent()),
+      listen("recent://changed", () => void loadSidebar()),
+      listen("saved://changed", () => void loadSidebar()),
+      listen("menu://save-folder", toggleSaved),
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
@@ -286,7 +289,7 @@
       listen(UPDATE_FOUND, () => void updater.check(true)),
       listen(UPDATE_INSTALL, () => void installFromSettings()),
     ];
-    void loadRecent();
+    void loadSidebar();
     void takePending();
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
@@ -303,8 +306,17 @@
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")}>
     <div class="titlebar" data-tauri-drag-region></div>
-    {#if tree.root && folder.status !== "idle"}
-      <FolderTree />
+    {#if tree.saved.length > 0}
+      <section class="sidebar-section" aria-labelledby="saved-title">
+        <h2 id="saved-title">{t("sidebar.saved")}</h2>
+        <FolderTree roots={tree.saved} label={t("sidebar.saved")} kind="saved" />
+      </section>
+    {/if}
+    {#if tree.recent.length > 0}
+      <section class="sidebar-section" aria-labelledby="recent-side-title">
+        <h2 id="recent-side-title">{t("recent.title")}</h2>
+        <FolderTree roots={tree.recent} label={t("recent.title")} kind="recent" />
+      </section>
     {/if}
     <div class="sidebar-end">
       <UpdateNotice />
@@ -326,11 +338,28 @@
           <button class="button button--primary" type="button" onclick={chooseFolder}>{t("home.openFolder")}</button>
           <button class="button" type="button" onclick={openSettings}>{t("home.openSettings")}</button>
         </div>
-        {#if recent.length > 0}
+        {#if tree.saved.length > 0}
+          <section class="recent" aria-labelledby="saved-start-title">
+            <h2 id="saved-start-title">{t("sidebar.saved")}</h2>
+            <ul>
+              {#each tree.saved as item (item.path)}
+                <li>
+                  <button class="link" type="button" title={item.path} onclick={() => openRecent(item.path)}>
+                    {item.label}
+                  </button>
+                  {#if !item.available}
+                    <span class="text-secondary">({t("recent.unavailable")})</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+        {#if tree.recent.length > 0}
           <section class="recent" aria-labelledby="recent-title">
             <h2 id="recent-title">{t("recent.title")}</h2>
             <ul>
-              {#each recent as item (item.path)}
+              {#each tree.recent as item (item.path)}
                 <li>
                   <button class="link" type="button" title={item.path} onclick={() => openRecent(item.path)}>
                     {item.label}
@@ -360,7 +389,7 @@
             </button>
           {/if}
           <button class="button" type="button" onclick={chooseFolder}>{t("folder.openOther")}</button>
-          {#if folder.reason === "notFound" && folder.path === tree.root}
+          {#if folder.reason === "notFound" && tree.recent.some((r) => r.path === folder.path)}
             <button class="button" type="button" onclick={removeFromRecent}>{t("folder.removeRecent")}</button>
           {/if}
         </div>
@@ -507,6 +536,18 @@
     border-radius: var(--radius);
     background: var(--surface-sunken);
     color: var(--status-info);
+  }
+
+  .sidebar-section {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .sidebar-section h2 {
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-secondary);
   }
 
   .sidebar-end {

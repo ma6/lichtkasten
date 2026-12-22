@@ -1,11 +1,12 @@
-// The folder tree in the sidebar: the opened folder as root, its subfolders
-// read only when expanded (folder.rs: list_subfolders), counts loaded in the
-// background for visible folders (folder_stats). Selecting a folder shows
-// its photos; the root stays. Nothing here writes to disk.
+// The folder trees in the sidebar (#9, #10): saved folders and recently
+// opened ones as roots, their subfolders read only when expanded (folder.rs:
+// list_subfolders), counts loaded in the background for visible folders
+// (folder_stats). Selecting a folder shows its photos. Nothing here writes
+// to disk; the lists themselves live in Rust (recent.rs, saved.rs).
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
-import { folderName, openFolder, setSelection, sortByName, type FailReason } from "./folder.svelte";
+import { openFolder, setSelection, sortByName, type FailReason, type RecentFolder } from "./folder.svelte";
 import { only } from "$lib/grid/selection";
 
 export interface Subfolder {
@@ -23,9 +24,20 @@ export interface FolderStat {
 
 export type Children = Subfolder[] | "loading" | FailReason;
 
+/** A saved or recent folder at the top of a tree. */
+export interface TreeRoot {
+  path: string;
+  /** The folder's name, with its parent's when two share it (recent.rs labels). */
+  label: string;
+  /** False while its disk is not plugged in: shown, never deleted. */
+  available: boolean;
+}
+
 export interface TreeNode {
   path: string;
   name: string;
+  /** False for a root whose folder is not there right now. */
+  available: boolean;
   /** 1 for the root, as aria-level. */
   level: number;
   expanded: boolean;
@@ -34,7 +46,7 @@ export interface TreeNode {
 }
 
 export interface TreeShape {
-  root: string;
+  roots: readonly TreeRoot[];
   expanded: ReadonlySet<string>;
   children: ReadonlyMap<string, Children>;
   stats: ReadonlyMap<string, FolderStat>;
@@ -48,19 +60,21 @@ function expandableOf(path: string, shape: TreeShape): boolean | null {
   return stat ? stat.hasSubfolders : null;
 }
 
-/** The tree as a flat list in display order, for rendering and keys. */
+/** The trees as one flat list in display order, for rendering and keys. */
 export function visibleNodes(shape: TreeShape): TreeNode[] {
-  if (!shape.root) return [];
   const nodes: TreeNode[] = [];
   const visit = (path: string, name: string, level: number) => {
     const expanded = shape.expanded.has(path);
-    nodes.push({ path, name, level, expanded, expandable: expandableOf(path, shape) });
+    nodes.push({ path, name, available: true, level, expanded, expandable: expandableOf(path, shape) });
     const children = shape.children.get(path);
     if (expanded && Array.isArray(children)) {
       for (const child of children) visit(child.path, child.name, level + 1);
     }
   };
-  visit(shape.root, folderName(shape.root), 1);
+  for (const root of shape.roots) {
+    if (root.available) visit(root.path, root.label, 1);
+    else nodes.push({ path: root.path, name: root.label, available: false, level: 1, expanded: false, expandable: false });
+  }
   return nodes;
 }
 
@@ -98,12 +112,16 @@ export function keyAction(nodes: TreeNode[], current: string, key: string): Tree
   }
 }
 
-const rootState = $state({ root: "" });
+const lists = $state({ saved: [] as RecentFolder[], recent: [] as RecentFolder[] });
 
 export const tree = {
-  /** The folder opened from outside the tree; "" when none. */
-  get root(): string {
-    return rootState.root;
+  /** Saved folders, in your order. */
+  get saved(): RecentFolder[] {
+    return lists.saved;
+  },
+  /** Recently opened folders, newest first, without the saved ones. */
+  get recent(): RecentFolder[] {
+    return lists.recent;
   },
   expanded: new SvelteSet<string>(),
   children: new SvelteMap<string, Children>(),
@@ -113,21 +131,29 @@ export const tree = {
 /** Folders whose counts were asked for, so each is asked once. */
 const requested = new Set<string>();
 
-export function resetTree(): void {
-  rootState.root = "";
-  tree.expanded.clear();
-  tree.children.clear();
-  tree.stats.clear();
-  requested.clear();
+/** Whether `path` is a saved folder. */
+export function isSaved(path: string): boolean {
+  return lists.saved.some((f) => f.path === path);
+}
+
+/** Reads both lists from Rust; after start and on recent:// and saved:// events. */
+export async function loadSidebar(): Promise<void> {
+  if (!isTauri()) return;
+  const [saved, recent] = await Promise.all([
+    invoke<RecentFolder[]>("saved_folders"),
+    invoke<RecentFolder[]>("recent_folders"),
+  ]);
+  lists.saved = saved;
+  lists.recent = recent.filter((r) => !saved.some((s) => s.path === r.path));
 }
 
 /**
  * A folder opened from outside the tree (menu, dialog, recent, Finder,
- * drop): new root. `select` names a photo in it to point at.
+ * drop): shown expanded and read afresh. `select` names a photo in it.
  */
 export function openRoot(path: string, select: string | null = null): Promise<void> {
-  resetTree();
-  rootState.root = path;
+  tree.children.delete(path);
+  refreshStats(path);
   void expand(path);
   const loading = openFolder(path);
   setSelection(only(select));
@@ -150,13 +176,13 @@ export function collapse(path: string): void {
   tree.expanded.delete(path);
 }
 
-/** Asks Rust for the counts of folders not yet known, in one call. */
 /** Counts a folder again, after a photo left it or came back (#36). */
 export function refreshStats(path: string): void {
   requested.delete(path);
   requestStats([path]);
 }
 
+/** Asks Rust for the counts of folders not yet known, in one call. */
 export function requestStats(paths: string[]): void {
   const missing = paths.filter((p) => !requested.has(p));
   if (missing.length === 0 || !isTauri()) return;

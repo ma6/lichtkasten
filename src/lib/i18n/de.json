@@ -3,7 +3,15 @@
     "name": "Lichtkasten"
   },
   "sidebar": {
-    "label": "Seitenleiste"
+    "label": "Seitenleiste",
+    "saved": "Gemerkte Ordner",
+    "save": "Ordner merken",
+    "unsave": "Nicht mehr merken",
+    "reveal": "Im Finder zeigen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "removeRecent": "Aus der Liste entfernen",
+    "moved": "„{name}“ ist jetzt an Stelle {n} von {total}."
   },
   "home": {
     "title": "Willkommen",
