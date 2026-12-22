@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { filterEntries } from "./filter";
+
+const e = (name: string, tags: string[] = [], taken: string | null = null) => ({
+  name,
+  tags,
+  taken,
+  modified: null,
+});
+
+describe("filter", () => {
+  const list = [
+    e("Strand.jpg", ["Urlaub", "Meer"], "2019-07-14T10:00:00"),
+    e("IMG_2019.jpg", [], "2021-01-01T00:00:00"),
+    e("Brücke.heic", ["Köln"], "2019-08-01T00:00:00"),
+  ];
+  const names = (query: string) => filterEntries(list, query).map((x) => x.name);
+
+  it("shows everything for an empty search", () => {
+    expect(filterEntries(list, "  ")).toBe(list);
+  });
+
+  it("finds parts of names and tags, without case or accents", () => {
+    expect(names("strand")).toEqual(["Strand.jpg"]);
+    expect(names("meer")).toEqual(["Strand.jpg"]);
+    expect(names("brucke")).toEqual(["Brücke.heic"]);
+    expect(names("KOLN")).toEqual(["Brücke.heic"]);
+  });
+
+  it("finds dates by year, month or day", () => {
+    expect(names("2019")).toEqual(["Strand.jpg", "IMG_2019.jpg", "Brücke.heic"]);
+    expect(names("2019-07")).toEqual(["Strand.jpg"]);
+    expect(names("2019-7-14")).toEqual(["Strand.jpg"]);
+    expect(names("2019-08-02")).toEqual([]);
+  });
+
+  it("needs every word to match", () => {
+    expect(names("2019 urlaub")).toEqual(["Strand.jpg"]);
+    expect(names("urlaub köln")).toEqual([]);
+  });
+});

@@ -143,7 +143,7 @@ macOS knows, and MOV and MP4 videos.
 ### Browse the photos
 
 The photos and videos of a folder appear as a grid of thumbnails, sorted by
-name (IMG_2 before IMG_10). The slider above the grid makes them larger or
+name (IMG_2 before IMG_10) unless you choose another order. The slider above the grid makes them larger or
 smaller; Lichtkasten remembers the size. Click a photo to select it, or move
 with the arrow keys, Page Up, Page Down, Home and End. Videos have a small
 play sign.
@@ -159,6 +159,22 @@ oblivion; **Edit → Undo** (⌘Z) or **Undo** in the notice brings them all
 back at once.
 Network drives without a Trash keep their photos: delete them in the Finder
 if you really want them gone.
+
+### Sort and search
+
+The menu above the grid (or **View → Sort By**) sorts by name, by the date
+the photo was taken, or by size, either way round. Photos without a date
+taken count by the date the file was last changed. The order is remembered
+for each folder in a small hidden file named `.lichtkasten` next to the
+photos, so it travels with the folder; in a read-only folder it lasts until
+you quit. Dates come from the photos themselves; for a large folder they
+arrive within a few seconds after the thumbnails, and later opens are
+instant.
+
+The search field next to it (**Edit → Find**, ⌘F) narrows the grid while you
+type: it finds part of a file name, a tag, or a date such as `2019`,
+`2019-07` or `2019-07-14`. Several words must all match; case and accents
+don’t matter. Esc clears the search.
 
 ### Look at one photo
 

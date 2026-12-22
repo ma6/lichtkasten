@@ -192,7 +192,7 @@ pub fn set_rating(dir: &Path, name: &str, stars: u8) -> Result<bool, SidecarErro
     apply(dir, name, &Change::Rating { stars })
 }
 
-fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     // Hidden, so the folder watcher (#11) and the Finder pass it by.
@@ -203,7 +203,7 @@ fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
     })
 }
 
-fn error_of(error: &io::Error) -> SidecarError {
+pub(crate) fn error_of(error: &io::Error) -> SidecarError {
     match error.kind() {
         io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => SidecarError::ReadOnly,
         io::ErrorKind::NotFound => SidecarError::NotFound,

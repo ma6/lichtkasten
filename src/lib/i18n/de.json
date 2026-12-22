@@ -95,7 +95,16 @@
   "grid": {
     "size": "Größe der Vorschaubilder",
     "video": "Video",
-    "unreadable": "„{name}“ lässt sich nicht anzeigen"
+    "unreadable": "„{name}“ lässt sich nicht anzeigen",
+    "sort": "Reihenfolge",
+    "sortBy": {
+      "name": "Name (A–Z)",
+      "nameDesc": "Name (Z–A)",
+      "taken": "Aufnahmedatum (älteste zuerst)",
+      "takenDesc": "Aufnahmedatum (neueste zuerst)",
+      "size": "Größe (kleinste zuerst)",
+      "sizeDesc": "Größe (größte zuerst)"
+    }
   },
   "view": {
     "back": "Zurück",
@@ -234,5 +243,12 @@
       "signature": "Das Update ist nicht richtig signiert und wurde nicht installiert. Lade die neue Version als .dmg von GitHub.",
       "other": "Das Update hat nicht geklappt. Versuch es später noch einmal oder lade die neue Version als .dmg von GitHub."
     }
+  },
+  "search": {
+    "placeholder": "Suchen",
+    "label": "Fotos suchen nach Name, Tag oder Datum (z. B. 2019 oder 2019-07)",
+    "none": "Keine Fotos zu „{query}“",
+    "clear": "Suche löschen",
+    "shown": "{n} von {total}"
   }
 }

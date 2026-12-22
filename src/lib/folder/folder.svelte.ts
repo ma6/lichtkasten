@@ -3,6 +3,8 @@
 
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
+import { filterEntries } from "./filter";
+import { DEFAULT_SORT, isDefaultSort, parseSort, sortEntries, type SortOrder } from "./sort";
 
 export type Kind = "image" | "raw" | "video";
 
@@ -106,7 +108,65 @@ export const folder = $state({
   anchor: null as string | null,
   /** Photos whose new stars could not be saved yet (#12). Replaced, never mutated. */
   pending: new Set<string>() as ReadonlySet<string>,
+  /** The grid's order (#13), from the folder file `.lichtkasten`. */
+  sort: DEFAULT_SORT as SortOrder,
+  /** What the search field holds (#17). */
+  query: "",
 });
+
+/** The photos as the grid shows them: sorted and narrowed by the search. */
+const shown = $derived(filterEntries(sortEntries(folder.entries, folder.sort), folder.query));
+
+/** The photos in grid order, after sorting (#13) and searching (#17). */
+export function visible(): Entry[] {
+  return shown as Entry[];
+}
+
+function visibleNames(): string[] {
+  return shown.map((e) => e.name);
+}
+
+/** Sort orders of read-only folders, kept for the session. */
+const sessionSorts = new Map<string, SortOrder>();
+
+async function loadSort(path: string, mine: number) {
+  const kept = sessionSorts.get(path);
+  if (kept) {
+    folder.sort = kept;
+    return;
+  }
+  try {
+    const settings = await invoke<Record<string, unknown>>("folder_settings", { folder: path });
+    if (mine === generation) folder.sort = parseSort(settings.sort);
+  } catch {
+    // No folder file to read: the default stays.
+  }
+}
+
+/** Sorts the grid; remembered in the folder file, or for the session if it is read-only. */
+export async function setSort(order: SortOrder): Promise<void> {
+  if (order.key === folder.sort.key && order.desc === folder.sort.desc) return;
+  const path = folder.path;
+  folder.sort = order;
+  sessionSorts.set(path, order);
+  if (!isTauri() || !folder.writable) return;
+  try {
+    await invoke("set_folder_setting", { folder: path, key: "sort", value: isDefaultSort(order) ? null : order });
+    sessionSorts.delete(path);
+  } catch {
+    // Kept for the session.
+  }
+}
+
+/** Narrows the grid (#17); the selection keeps only what is still shown. */
+export function setQuery(query: string): void {
+  folder.query = query;
+  const names = new Set(visibleNames());
+  const chosen = new Set([...folder.chosen].filter((n) => names.has(n)));
+  if (chosen.size === folder.chosen.size && (folder.selected === null || names.has(folder.selected))) return;
+  const selected = folder.selected !== null && names.has(folder.selected) ? folder.selected : ([...chosen][0] ?? null);
+  setSelection({ selected, chosen, anchor: selected });
+}
 
 export function selection(): Selection {
   return { selected: folder.selected, chosen: folder.chosen, anchor: folder.anchor };
@@ -137,8 +197,11 @@ export function openFolder(path: string): Promise<void> {
     chosen: new Set<string>(),
     anchor: null,
     pending: new Set<string>(),
+    sort: sessionSorts.get(path) ?? DEFAULT_SORT,
+    query: "",
   });
   if (!isTauri()) return Promise.resolve();
+  void loadSort(path, mine);
 
   // Batches are collected outside the state and sorted once at the end, so
   // 100 batches do not cause 100 re-sorts of a growing list.
@@ -235,12 +298,11 @@ function rescan(): Promise<void> {
       if (message.event === "started") folder.writable = message.data.writable;
       else if (message.event === "batch") collected = collected.concat(message.data.entries);
       else if (message.event === "finished") {
-        const before = folder.entries.map((e) => e.name);
+        const before = visibleNames();
         const merged = mergeEntries(folder.entries, sortByName(collected));
         if (!merged.same) {
           folder.entries = merged.entries;
-          const after = merged.entries.map((e) => e.name);
-          setSelection(folder.selected === null ? EMPTY : afterRemoval(selection(), before, after));
+          setSelection(folder.selected === null ? EMPTY : afterRemoval(selection(), before, visibleNames()));
         }
         folder.images = message.data.images;
         folder.videos = message.data.videos;
@@ -304,7 +366,7 @@ export type TrashResult = { ok: true; names: string[] } | { ok: false; error: Tr
 /** Moves the selected photos to the Trash (#36, #37); then the next one is selected. */
 export async function trashSelected(): Promise<TrashResult | null> {
   const path = folder.path;
-  const before = folder.entries.map((e) => e.name);
+  const before = visibleNames();
   const names = chosenInOrder(selection(), before);
   if (names.length === 0 && folder.selected !== null) names.push(folder.selected);
   if (names.length === 0 || folder.status !== "done") return null;
@@ -319,7 +381,7 @@ export async function trashSelected(): Promise<TrashResult | null> {
     const gone = new Set(moved);
     for (const entry of folder.entries) if (gone.has(entry.name)) count(entry.kind, -1);
     folder.entries = folder.entries.filter((e) => !gone.has(e.name));
-    setSelection(afterRemoval(selection(), before, folder.entries.map((e) => e.name)));
+    setSelection(afterRemoval(selection(), before, visibleNames()));
   }
   return { ok: true, names: moved };
 }

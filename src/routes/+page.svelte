@@ -26,6 +26,9 @@
     retryPending,
     discardPending,
     onIndexUpdated,
+    setQuery,
+    setSort,
+    visible,
     type IndexUpdate,
     type RateResult,
     type TrashResult,
@@ -38,6 +41,7 @@
   import PhotoInfo from "$lib/components/PhotoInfo.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
+  import type { SortKey } from "$lib/folder/sort";
   import { SEPARATOR, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
 
   /** Something is being dragged over the window. */
@@ -56,6 +60,48 @@
   /** One photo large instead of the grid (#7): the folder's current photo. */
   let viewing = $state(false);
   let singleView = $state<ReturnType<typeof SingleView>>();
+  let searchField = $state<HTMLInputElement>();
+
+  /** The six orders of the dropdown, as `key` or `key-desc`. */
+  const SORT_CHOICES = ["name", "name-desc", "taken", "taken-desc", "size", "size-desc"] as const;
+  const sortLabel = (choice: string) => t(`grid.sortBy.${choice.replace("-desc", "Desc")}`);
+  const sortChoice = $derived(`${folder.sort.key}${folder.sort.desc ? "-desc" : ""}`);
+
+  function onSortChoice(event: Event) {
+    const [key, desc] = (event.currentTarget as HTMLSelectElement).value.split("-");
+    void setSort({ key: key as SortKey, desc: desc === "desc" });
+  }
+
+  /** View › Sort By in the native menu: a key, or which way round. */
+  function onSortMenu(item: string) {
+    if (item === "asc" || item === "desc") void setSort({ ...folder.sort, desc: item === "desc" });
+    else void setSort({ key: item as SortKey, desc: folder.sort.desc });
+  }
+
+  /** ⌘F: to the search field, from the single view too. */
+  function onFind() {
+    if (folder.status === "idle") return;
+    if (viewing) closeView();
+    queueMicrotask(() => {
+      searchField?.focus();
+      searchField?.select();
+    });
+  }
+
+  function onSearchKey(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setQuery("");
+      searchField?.blur();
+    } else if (event.key === "Enter" || event.key === "ArrowDown") {
+      // On to the photos found.
+      event.preventDefault();
+      const first = visible()[0]?.name;
+      if (first && (folder.selected === null || !visible().some((e) => e.name === folder.selected)))
+        setSelection(only(first));
+      document.querySelector<HTMLElement>(".grid")?.focus();
+    }
+  }
 
   function openSettings() {
     void invoke("open_settings", { title: t("settings.title") });
@@ -231,7 +277,7 @@
   /** ⌘A: text in a field, else all photos of the folder. */
   function onSelectAll() {
     if (editingText()) document.execCommand("selectAll");
-    else if (folder.status === "done" && !viewing) setSelection(all(selection(), folder.entries.map((e) => e.name)));
+    else if (folder.status === "done" && !viewing) setSelection(all(selection(), visible().map((e) => e.name)));
   }
 
   // With several photos selected, say how many, once the clicking settles.
@@ -243,7 +289,7 @@
   });
 
   function chosenText(): string {
-    const total = folder.entries.length;
+    const total = visible().length;
     return t("folder.chosen", {
       n: formatNumber(folder.chosen.size, i18n.locale),
       total: formatNumber(total, i18n.locale),
@@ -257,6 +303,8 @@
       infoShown: settings.showInfo,
       folderOpen: folder.status !== "idle",
       folderSaved: folder.status !== "idle" && isSaved(folder.path),
+      sortKey: folder.sort.key,
+      sortDesc: folder.sort.desc,
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -418,7 +466,10 @@
     const count = (key: string, n: number) => t(key, { count: n, n: formatNumber(n, i18n.locale) });
     if (folder.images > 0 || folder.videos === 0) parts.push(count("folder.images", folder.images));
     if (folder.videos > 0) parts.push(count("folder.videos", folder.videos));
-    return parts.join(", ");
+    const text = parts.join(", ");
+    if (folder.query.trim() === "" || folder.status !== "done") return text;
+    const n = (v: number) => formatNumber(v, i18n.locale);
+    return `${t("search.shown", { n: n(visible().length), total: n(folder.entries.length) })} · ${text}`;
   }
 
   /** Shows one photo large; the grid keeps it selected for the way back. */
@@ -495,6 +546,8 @@
       listen("menu://select-all", onSelectAll),
       listen<string>("menu://zoom", (event) => onZoom(event.payload)),
       listen("menu://info", toggleInfo),
+      listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
+      listen("menu://find", onFind),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -616,7 +669,7 @@
       <SingleView
         bind:this={singleView}
         path={folder.path}
-        entries={folder.entries}
+        entries={visible()}
         name={folder.selected}
         showInfo={settings.showInfo}
         writable={folder.writable}
@@ -635,6 +688,25 @@
           {:else}
             <p class="text-secondary">{folder.chosen.size > 1 ? `${summary()} · ${chosenText()}` : summary()}</p>
           {/if}
+          <div class="controls">
+          <input
+            class="search"
+            type="search"
+            bind:this={searchField}
+            value={folder.query}
+            placeholder={t("search.placeholder")}
+            aria-label={t("search.label")}
+            title={t("search.label")}
+            spellcheck="false"
+            autocomplete="off"
+            oninput={(event) => setQuery(event.currentTarget.value)}
+            onkeydown={onSearchKey}
+          />
+          <select class="sort" value={sortChoice} aria-label={t("grid.sort")} title={t("grid.sort")} onchange={onSortChoice}>
+            {#each SORT_CHOICES as choice (choice)}
+              <option value={choice}>{sortLabel(choice)}</option>
+            {/each}
+          </select>
           <input
             class="size"
             type="range"
@@ -647,6 +719,7 @@
             oninput={onSizeInput}
             onchange={onSizeChange}
           />
+          </div>
         </div>
         {#if !folder.writable}
           <p class="note">{t("folder.readOnly")}</p>
@@ -664,11 +737,18 @@
             <button class="button" type="button" onclick={chooseFolder}>{t("folder.openOther")}</button>
           </div>
         </div>
+      {:else if folder.status === "done" && visible().length === 0}
+        <div class="start">
+          <p class="text-secondary">{t("search.none", { query: folder.query.trim() })}</p>
+          <div class="actions">
+            <button class="button" type="button" onclick={() => setQuery("")}>{t("search.clear")}</button>
+          </div>
+        </div>
       {:else}
         <div class="grid-body">
           <PhotoGrid
             path={folder.path}
-            entries={folder.entries}
+            entries={visible()}
             selection={selection()}
             cell={settings.thumbSize}
             label={t("folder.listLabel", { name: folder.name })}
@@ -880,6 +960,29 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: none;
+  }
+
+  .search {
+    width: 180px;
+    min-height: var(--control-height);
+    padding: 0 var(--space-3);
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-raised);
+    border: var(--border-width) solid var(--border-control);
+    border-radius: var(--radius);
+  }
+
+  .search:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 1px;
   }
 
   .size {

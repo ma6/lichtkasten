@@ -1,5 +1,6 @@
 mod ai;
 mod folder;
+mod folderfile;
 mod index;
 mod menu;
 mod paths;
@@ -145,6 +146,9 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
         }
         if let Some(item) = submenu.get(menu::INFO_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::info_label(&labels, state.info_shown));
+        }
+        if let Some(sort) = submenu.get(menu::SORT_MENU_ID).as_ref().and_then(|i| i.as_submenu()) {
+            menu::check_sort(sort, state);
         }
         if let Some(item) = submenu.get(menu::SAVE_FOLDER_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::save_folder_label(&labels, state.folder_saved));
@@ -392,6 +396,22 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://save-folder", ());
             } else if id == menu::INFO_ID {
                 let _ = app.emit_to("main", "menu://info", ());
+            } else if let Some(sort) = id.strip_prefix(menu::SORT_PREFIX) {
+                // macOS ticks a check item on its own; put back what holds
+                // until the frontend reports the new order.
+                let state = *app.state::<AppState>().menu_state.lock().expect("menu state lock");
+                if let Some(menu) = app.menu()
+                    && let Ok(items) = menu.items()
+                {
+                    for submenu in items.iter().filter_map(|i| i.as_submenu()) {
+                        if let Some(s) = submenu.get(menu::SORT_MENU_ID).as_ref().and_then(|i| i.as_submenu()) {
+                            menu::check_sort(s, state);
+                        }
+                    }
+                }
+                let _ = app.emit_to("main", "menu://sort", sort);
+            } else if id == menu::FIND_ID {
+                let _ = app.emit_to("main", "menu://find", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::SELECT_ALL_ID {
@@ -434,6 +454,8 @@ pub fn run() {
             folder::scan_folder,
             folder::list_subfolders,
             folder::folder_stats,
+            folderfile::folder_settings,
+            folderfile::set_folder_setting,
             thumbs::thumbs_visible,
             thumbs::photo_size,
             thumbs::photo_info,

@@ -8,7 +8,7 @@
 //! with "…", in German after a narrow no-break space (U+202F); English menu
 //! items are in Title Case.
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
 /// The app's name: same in every language, never translated.
@@ -35,6 +35,39 @@ pub const SAVE_FOLDER_ID: &str = "save-folder";
 /// Show or hide the photo's details in the single view (#8).
 pub const INFO_ID: &str = "info";
 
+/// View › Sort By (#13). Its items are `sort:name`, `sort:taken`,
+/// `sort:size`, `sort:asc` and `sort:desc`; the frontend sorts.
+pub const SORT_MENU_ID: &str = "sort-menu";
+pub const SORT_PREFIX: &str = "sort:";
+
+/// Edit › Find (#17): puts the focus in the search field.
+pub const FIND_ID: &str = "find";
+
+/// What the grid is sorted by, as the frontend reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SortKey {
+    #[default]
+    Name,
+    Taken,
+    Size,
+}
+
+impl SortKey {
+    pub const ALL: [SortKey; 3] = [SortKey::Name, SortKey::Taken, SortKey::Size];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            SortKey::Name => "sort:name",
+            SortKey::Taken => "sort:taken",
+            SortKey::Size => "sort:size",
+        }
+    }
+}
+
+pub const SORT_ASC_ID: &str = "sort:asc";
+pub const SORT_DESC_ID: &str = "sort:desc";
+
 /// What the main window reports for the menu: which items work now and
 /// how stateful ones read. Kept in AppState so a rebuilt menu keeps it.
 #[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
@@ -48,6 +81,9 @@ pub struct MenuState {
     pub folder_open: bool,
     /// That folder is saved (the item reads Remove from Saved).
     pub folder_saved: bool,
+    /// The grid's order (#13), checked in View › Sort By.
+    pub sort_key: SortKey,
+    pub sort_desc: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -104,6 +140,13 @@ pub struct Labels {
     pub zoom_to_fit: &'static str,
     pub show_info: &'static str,
     pub hide_info: &'static str,
+    pub sort_by: &'static str,
+    pub sort_name: &'static str,
+    pub sort_taken: &'static str,
+    pub sort_size: &'static str,
+    pub ascending: &'static str,
+    pub descending: &'static str,
+    pub find: &'static str,
     pub window: &'static str,
     pub minimize: &'static str,
     pub zoom: &'static str,
@@ -142,6 +185,13 @@ pub fn labels(lang: Lang) -> Labels {
             zoom_to_fit: "Einpassen",
             show_info: "Informationen einblenden",
             hide_info: "Informationen ausblenden",
+            sort_by: "Sortieren nach",
+            sort_name: "Name",
+            sort_taken: "Aufnahmedatum",
+            sort_size: "Größe",
+            ascending: "Aufsteigend",
+            descending: "Absteigend",
+            find: "Suchen",
             window: "Fenster",
             minimize: "Im Dock ablegen",
             zoom: "Zoomen",
@@ -177,6 +227,13 @@ pub fn labels(lang: Lang) -> Labels {
             zoom_to_fit: "Zoom to Fit",
             show_info: "Show Info",
             hide_info: "Hide Info",
+            sort_by: "Sort By",
+            sort_name: "Name",
+            sort_taken: "Date Taken",
+            sort_size: "Size",
+            ascending: "Ascending",
+            descending: "Descending",
+            find: "Find",
             window: "Window",
             minimize: "Minimize",
             zoom: "Zoom",
@@ -187,6 +244,19 @@ pub fn labels(lang: Lang) -> Labels {
 /// "Save Folder" or "Remove from Saved", for the folder shown.
 pub fn save_folder_label(l: &Labels, saved: bool) -> &'static str {
     if saved { l.unsave_folder } else { l.save_folder }
+}
+
+/// Ticks the sort order the grid has now (#13).
+pub fn check_sort<R: Runtime>(sort: &Submenu<R>, state: MenuState) {
+    let _ = sort.set_enabled(state.folder_open);
+    let mut checks = SortKey::ALL.map(|key| (key.id(), state.sort_key == key)).to_vec();
+    checks.push((SORT_ASC_ID, !state.sort_desc));
+    checks.push((SORT_DESC_ID, state.sort_desc));
+    for (id, checked) in checks {
+        if let Some(item) = sort.get(id).as_ref().and_then(|i| i.as_check_menuitem()) {
+            let _ = item.set_checked(checked);
+        }
+    }
 }
 
 /// "Show Info" or "Hide Info", as the panel is now.
@@ -243,8 +313,23 @@ pub fn build<R: Runtime>(
             &PredefinedMenuItem::copy(app, Some(l.copy))?,
             &PredefinedMenuItem::paste(app, Some(l.paste))?,
             &select_all,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, FIND_ID, l.find, true, Some("CmdOrCtrl+F"))?,
         ],
     )?;
+
+    let sort_label = |key: SortKey| match key {
+        SortKey::Name => l.sort_name,
+        SortKey::Taken => l.sort_taken,
+        SortKey::Size => l.sort_size,
+    };
+    let sort = Submenu::with_id(app, SORT_MENU_ID, l.sort_by, state.folder_open)?;
+    for key in SortKey::ALL {
+        sort.append(&CheckMenuItem::with_id(app, key.id(), sort_label(key), true, state.sort_key == key, None::<&str>)?)?;
+    }
+    sort.append(&PredefinedMenuItem::separator(app)?)?;
+    sort.append(&CheckMenuItem::with_id(app, SORT_ASC_ID, l.ascending, true, !state.sort_desc, None::<&str>)?)?;
+    sort.append(&CheckMenuItem::with_id(app, SORT_DESC_ID, l.descending, true, state.sort_desc, None::<&str>)?)?;
 
     let view = Submenu::with_items(
         app,
@@ -257,6 +342,8 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}out"), l.zoom_out, true, Some("CmdOrCtrl+-"))?,
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}actual"), l.actual_size, true, Some("CmdOrCtrl+0"))?,
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}fit"), l.zoom_to_fit, true, Some("CmdOrCtrl+9"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &sort,
             &PredefinedMenuItem::separator(app)?,
             // ⌘I as in Apple Photos.
             &MenuItem::with_id(app, INFO_ID, info_label(&l, state.info_shown), true, Some("CmdOrCtrl+I"))?,

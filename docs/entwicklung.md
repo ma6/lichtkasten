@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
   src/xmp.rs, sidecar.rs Begleitdateien lesen und schreiben (Sterne, Tags, Alben, Bearbeitung)
@@ -291,6 +292,25 @@ neu. Im Frontend teilen sich Sterne und Papierkorb eine Rückgängig-Liste
 (`folder.svelte.ts`, 50 Schritte); Fehlgeschlagenes steht in
 `folder.pending`, bis „Erneut versuchen“ oder „Verwerfen“ (liest den Wert
 neu aus der Datei).
+
+**Sortieren und Suchen (#13, #17):** `folder.entries` bleibt nach Namen
+sortiert; was das Raster zeigt, ist `visible()` in `folder.svelte.ts`, ein
+`$derived` aus `sortEntries` (`sort.ts`) und `filterEntries` (`filter.ts`),
+beide rein und getestet. Raster, Einzelansicht, ⌘A, die Auswahl nach dem
+Papierkorb und das Neueinlesen arbeiten auf dieser Liste. Ohne Aufnahmedatum
+zählt die mtime in Ortszeit, damit beides als Text vergleichbar ist;
+unbekannte Daten stehen immer am Ende. Die Suche faltet Groß- und
+Kleinschreibung und Akzente (`fold`), jedes Wort muss im Namen, in einem Tag
+oder als Datumspräfix passen. `setQuery` behält von der Auswahl nur, was
+sichtbar bleibt. Die Reihenfolge steht in der Ordnerdatei `.lichtkasten`
+(`folderfile.rs`: `folder_settings`, `set_folder_setting` mit erlaubten
+Schlüsseln, unbekannte bleiben erhalten, keine Datei für die
+Voreinstellung); in schreibgeschützten Ordnern hält sie `sessionSorts`. Das
+Menü „Darstellung › Sortieren nach“ hat Häkchen (`CheckMenuItem`), die Rust
+nach jedem Klick auf den gemeldeten Stand zurücksetzt (`check_sort`), weil
+macOS sie sonst selbst umschaltet; der Klick geht als `menu://sort` mit
+`name`, `taken`, `size`, `asc` oder `desc` ans Fenster. ⌘F schickt
+`menu://find`.
 
 **Index:** `index.rs` hält in `~/Library/Caches/<identifier>/index.sqlite`
 (rusqlite mit gebündeltem SQLite, WAL), was aus Dateien und Begleitdateien

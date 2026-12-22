@@ -95,7 +95,16 @@
   "grid": {
     "size": "Thumbnail size",
     "video": "Video",
-    "unreadable": "“{name}” can’t be shown"
+    "unreadable": "“{name}” can’t be shown",
+    "sort": "Order",
+    "sortBy": {
+      "name": "Name (A–Z)",
+      "nameDesc": "Name (Z–A)",
+      "taken": "Date taken (oldest first)",
+      "takenDesc": "Date taken (newest first)",
+      "size": "Size (smallest first)",
+      "sizeDesc": "Size (largest first)"
+    }
   },
   "view": {
     "back": "Back",
@@ -234,5 +243,12 @@
       "signature": "The update is not signed correctly and was not installed. Download the new version as a .dmg from GitHub.",
       "other": "The update did not work. Try again later or download the new version as a .dmg from GitHub."
     }
+  },
+  "search": {
+    "placeholder": "Search",
+    "label": "Search photos by name, tag or date (such as 2019 or 2019-07)",
+    "none": "No photos match “{query}”",
+    "clear": "Clear Search",
+    "shown": "{n} of {total}"
   }
 }
