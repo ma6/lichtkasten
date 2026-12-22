@@ -158,7 +158,7 @@ auftauchen.
 | Rote Augen | red eye | „Automatisch korrigieren“ (Fix automatically), „Von Hand korrigieren“ (Fix by Hand): Klick aufs Auge setzt einen Kreis |
 | bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
-| Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original, ⇧⌘S; Name „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“, sonst mit Zahl |
+| Als Kopie speichern … | Save as Copy… | bearbeitetes Bild als neue Datei, ⇧⌘S; Sichern-Dialog mit Vorschlag „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“ neben dem Original, sonst mit Zahl; ersetzt nie eine Datei |
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
 | Diashow | slideshow | Bilder nacheinander im Vollbild, ⌥⌘P; „Anhalten“, „Weiter abspielen“, „Beenden“ (Pause, Resume, End), „Dauer je Foto“ (Time per photo) |
 | Begleitdatei | sidecar file | `bild.jpg.xmp` neben dem Bild mit Sternen, Tags, Bearbeitungen und Alben |

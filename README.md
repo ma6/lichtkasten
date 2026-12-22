@@ -287,9 +287,11 @@ back the whole edit in one go. **Rotate Clockwise** (⌘R) and **Rotate
 Anticlockwise** (⌥⌘R) also work in the grid, for all selected photos at once.
 In a folder you may not write to, editing is not possible.
 
-**File → Save as Copy** (⇧⌘S) writes an edited photo as a new file next to
-the original, named like `IMG_0042 (edited).jpg` (a number is added if that
-name is taken; nothing is ever overwritten). It keeps the format and the
+**File → Save as Copy…** (⇧⌘S) writes an edited photo as a new file. The
+save dialog starts next to the original with a name like
+`IMG_0042 (edited).jpg` (a number is added if that name is taken); you can
+change the name and the folder. Nothing is ever overwritten: if you pick a
+name that exists, Lichtkasten says so and saves nothing. It keeps the format and the
 EXIF details of the original; RAW photos become JPEG.
 
 ### Export

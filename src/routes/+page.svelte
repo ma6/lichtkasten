@@ -815,12 +815,17 @@
   async function saveCopyAndTell(name = copyTarget()) {
     if (name === null || !isTauri()) return;
     try {
-      const copy = await invoke<string>("save_copy", { path: pathOf(name), suffix: t("edit.copySuffix") });
+      const copy = await invoke<string | null>("save_copy", {
+        path: pathOf(name),
+        suffix: t("edit.copySuffix"),
+        title: t("edit.saveCopyTitle"),
+      });
+      if (copy === null) return;
       void refreshFolder();
       const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [copy]) };
       showNotice(t("edit.copySaved", { name: baseName(copy) }), [reveal]);
     } catch (error) {
-      const known = ["notFound", "readOnly", "unreadable"].includes(error as string);
+      const known = ["notFound", "readOnly", "unreadable", "exists"].includes(error as string);
       showNotice(t(`edit.copyError.${known ? error : "other"}`));
     }
   }

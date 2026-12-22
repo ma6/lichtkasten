@@ -54,7 +54,7 @@ pub const ROTATE_RIGHT_ID: &str = "rotate:right";
 pub const ROTATE_LEFT_ID: &str = "rotate:left";
 pub const ROTATE_PREFIX: &str = "rotate:";
 pub const REVERT_ID: &str = "revert";
-/// File › Save as Copy, Export… (#24, #25); the frontend does it.
+/// File › Save as Copy…, Export… (#24, #25); the frontend does it.
 pub const SAVE_COPY_ID: &str = "save-copy";
 pub const EXPORT_ID: &str = "export";
 /// View › Slideshow (#26); the frontend shows it.
@@ -213,7 +213,7 @@ pub fn labels(lang: Lang) -> Labels {
             trash: "In den Papierkorb legen",
             rename: "Umbenennen\u{202f}…",
             move_to: "Verschieben nach\u{202f}…",
-            save_copy: "Als Kopie speichern",
+            save_copy: "Als Kopie speichern\u{202f}…",
             export: "Exportieren\u{202f}…",
             save_folder: "Ordner merken",
             unsave_folder: "Nicht mehr merken",
@@ -265,7 +265,7 @@ pub fn labels(lang: Lang) -> Labels {
             trash: "Move to Trash",
             rename: "Rename…",
             move_to: "Move To…",
-            save_copy: "Save as Copy",
+            save_copy: "Save as Copy…",
             export: "Export…",
             save_folder: "Save Folder",
             unsave_folder: "Remove from Saved",
@@ -556,11 +556,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.export] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.export] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

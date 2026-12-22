@@ -23,6 +23,8 @@ pub enum ExportError {
     ReadOnly,
     /// The photo cannot be decoded or the format not written.
     Unreadable,
+    /// A file of the chosen name is there already; it is never replaced.
+    Exists,
     Other,
 }
 
@@ -31,6 +33,7 @@ impl From<io::Error> for ExportError {
         match error.kind() {
             io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => ExportError::ReadOnly,
             io::ErrorKind::NotFound => ExportError::NotFound,
+            io::ErrorKind::AlreadyExists => ExportError::Exists,
             _ => ExportError::Other,
         }
     }
@@ -144,25 +147,63 @@ fn copy_type(path: &Path, ext: &str) -> (String, String) {
     ("public.jpeg".to_owned(), "jpg".to_owned())
 }
 
-/// Saves the photo with its edit as a new file next to it. `suffix` is the
-/// word in brackets ("bearbeitet", "edited"). Returns the new file's path.
-pub fn save_copy_at(path: &Path, suffix: &str) -> Result<PathBuf, ExportError> {
+/// The name "Save as Copy" proposes: the first free `stem (suffix).ext`
+/// next to the original, with the extension of the type the copy gets.
+pub fn proposed_copy(path: &Path, suffix: &str) -> Result<PathBuf, ExportError> {
     let (stem, ext) = stem_and_extension(path).ok_or(ExportError::NotFound)?;
     let dir = path.parent().ok_or(ExportError::NotFound)?;
-    let recipe = recipe_of(path).unwrap_or_default();
-    let (uti, ext) = copy_type(path, &ext);
-    let quality = if uti == "public.jpeg" { 0.92 } else { 0.9 };
-    let bytes = encoded(path, &recipe, None, &uti, quality, false)?;
-    Ok(write_new(dir, copy_names(&stem, suffix, &ext), &bytes)?)
+    let (_, ext) = copy_type(path, &ext);
+    copy_names(&stem, suffix, &ext).take(10_000).map(|name| dir.join(name)).find(|p| !p.exists()).ok_or(ExportError::Other)
 }
 
+/// Saves the photo with its edit as the new file `target`. Never replaces a
+/// file: if `target` is taken (also the original), the result is `Exists`.
+pub fn save_copy_to(path: &Path, target: &Path) -> Result<PathBuf, ExportError> {
+    let (_, ext) = stem_and_extension(path).ok_or(ExportError::NotFound)?;
+    let dir = target.parent().ok_or(ExportError::Other)?;
+    let name = target.file_name().and_then(|n| n.to_str()).ok_or(ExportError::Other)?.to_owned();
+    if target.exists() {
+        return Err(ExportError::Exists);
+    }
+    let recipe = recipe_of(path).unwrap_or_default();
+    let (uti, _) = copy_type(path, &ext);
+    let quality = if uti == "public.jpeg" { 0.92 } else { 0.9 };
+    let bytes = encoded(path, &recipe, None, &uti, quality, false)?;
+    Ok(write_new(dir, std::iter::once(name), &bytes)?)
+}
+
+/// "Save as Copy": the system's save dialog, starting next to the original
+/// with a free name, then the new file. None if the dialog was cancelled.
 #[tauri::command]
-pub async fn save_copy(app: tauri::AppHandle, path: String, suffix: String) -> Result<String, ExportError> {
+pub async fn save_copy(
+    app: tauri::AppHandle,
+    path: String,
+    suffix: String,
+    title: String,
+) -> Result<Option<String>, ExportError> {
+    use tauri_plugin_dialog::DialogExt;
     crate::blocking(move || {
         let path = PathBuf::from(path);
-        let copy = save_copy_at(&path, suffix.trim())?;
+        if !path.is_file() {
+            return Err(ExportError::NotFound);
+        }
+        let proposal = proposed_copy(&path, suffix.trim())?;
+        let (dir, name) = (proposal.parent().unwrap_or(Path::new("/")), proposal.file_name().unwrap_or_default());
+        let ext = proposal.extension().and_then(|e| e.to_str()).unwrap_or("jpg").to_owned();
+        let picked = app
+            .dialog()
+            .file()
+            .set_title(title)
+            .set_directory(dir)
+            .set_file_name(name.to_string_lossy())
+            .add_filter(ext.to_uppercase(), &[ext.as_str()])
+            .blocking_save_file();
+        let Some(target) = picked.and_then(|p| p.into_path().ok()) else {
+            return Ok(None);
+        };
+        let copy = save_copy_to(&path, &target)?;
         reindex(&app, &copy);
-        Ok(copy.to_string_lossy().into_owned())
+        Ok(Some(copy.to_string_lossy().into_owned()))
     })
     .await
 }
@@ -312,11 +353,19 @@ mod tests {
         let recipe = Recipe { rotate: 90, ..Recipe::default() }.clamped();
         crate::sidecar::apply(dir.path(), "Strand.jpg", &crate::sidecar::Change::Edit { recipe: Some(recipe.to_json()) })
             .unwrap();
-        let copy = save_copy_at(&jpg, "bearbeitet").unwrap();
-        assert_eq!(copy, dir.path().join("Strand (bearbeitet).jpg"));
+        let proposal = proposed_copy(&jpg, "bearbeitet").unwrap();
+        assert_eq!(proposal, dir.path().join("Strand (bearbeitet).jpg"));
+        let copy = save_copy_to(&jpg, &proposal).unwrap();
+        assert_eq!(copy, proposal);
         assert_eq!(size_of(&copy), (20, 40), "the copy is turned");
-        let again = save_copy_at(&jpg, "bearbeitet").unwrap();
-        assert_eq!(again, dir.path().join("Strand (bearbeitet 2).jpg"));
+        assert_eq!(proposed_copy(&jpg, "bearbeitet").unwrap(), dir.path().join("Strand (bearbeitet 2).jpg"));
+        let elsewhere = tempfile::tempdir().unwrap();
+        let chosen = elsewhere.path().join("Urlaub.jpg");
+        assert_eq!(save_copy_to(&jpg, &chosen).unwrap(), chosen, "any chosen place and name");
+        let copied = fs::read(&copy).unwrap();
+        assert_eq!(save_copy_to(&jpg, &copy), Err(ExportError::Exists), "a taken name is never replaced");
+        assert_eq!(fs::read(&copy).unwrap(), copied);
+        assert_eq!(save_copy_to(&jpg, &jpg), Err(ExportError::Exists), "nor the original");
         assert_eq!(fs::read(&jpg).unwrap(), before, "the original stays as it was");
     }
 
