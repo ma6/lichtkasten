@@ -438,5 +438,12 @@
       "unreadable": "Lichtkasten couldn’t write the photos in this format. Try JPEG.",
       "other": "The export didn’t work. Try again."
     }
+  },
+  "video": {
+    "controls": "Playback",
+    "play": "Play",
+    "pause": "Pause",
+    "position": "Position in the video",
+    "unplayable": "Lichtkasten can’t play this video. The app your Mac uses for it may be able to."
   }
 }

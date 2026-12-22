@@ -266,7 +266,7 @@ fn parse_image(uri_path: &str, query: Option<&str>) -> Option<(PathBuf, u32)> {
     Some((path, size))
 }
 
-fn absolute_path(uri_path: &str) -> Option<PathBuf> {
+pub(crate) fn absolute_path(uri_path: &str) -> Option<PathBuf> {
     Some(PathBuf::from(percent_decode(uri_path.strip_prefix('/')?)?)).filter(|p| p.is_absolute())
 }
 

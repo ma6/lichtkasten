@@ -3,7 +3,8 @@
   // folder in the grid's order; Esc, Space or "Back" return to the grid.
   // Photos come over lk-image (thumbs/mod.rs): JPEG, PNG, GIF and WebP as
   // they are, the other formats at screen size and, once zoomed in past
-  // that, at full size. Videos show their still until #15 plays them.
+  // that, at full size. Videos play over lk-video (video.rs, #15) with a
+  // plain control bar; Space plays and pauses them.
   import { untrack } from "svelte";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -82,6 +83,12 @@
   let fullLoaded = $state(false);
   let failed = $state(false);
   let dragging = $state(false);
+  let player = $state<HTMLVideoElement>();
+  let playing = $state(false);
+  let currentTime = $state(0);
+  let duration = $state(0);
+  /** WebKit cannot play this video (codec): offer the default app. */
+  let unplayable = $state(false);
 
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
   const index = $derived(entries.findIndex((e) => e.name === name));
@@ -132,6 +139,10 @@
       photo = null;
       fullLoaded = false;
       failed = false;
+      playing = false;
+      currentTime = 0;
+      duration = 0;
+      unplayable = false;
       announce(`${current.name}, ${position}`);
       if (current.kind !== "video" && isTauri()) {
         void invoke<[number, number] | null>("photo_size", { path: fullPath(current.name) }).then((size) => {
@@ -154,6 +165,25 @@
     const img = event.currentTarget as HTMLImageElement;
     // Videos and photos Rust could not measure: the image tells.
     if (photo === null) photo = { width: img.naturalWidth, height: img.naturalHeight };
+  }
+
+  function videoUrl(target: Entry): string | undefined {
+    return isTauri() ? convertFileSrc(fullPath(target.name), "lk-video") : undefined;
+  }
+
+  function togglePlay() {
+    if (!player || unplayable) return;
+    if (player.paused) void player.play().catch(() => (unplayable = true));
+    else player.pause();
+  }
+
+  function clock(seconds: number): string {
+    if (!Number.isFinite(seconds)) return "0:00";
+    const s = Math.floor(seconds % 60);
+    const m = Math.floor(seconds / 60) % 60;
+    const h = Math.floor(seconds / 3600);
+    const ss = String(s).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
   }
 
   function go(delta: number) {
@@ -199,6 +229,8 @@
   function onkeydown(event: KeyboardEvent) {
     // Typing in the panel (tags, #16) is text, not keys for the view.
     if (isTextField(event.target)) return;
+    // The video's position slider keeps its arrow keys.
+    if (event.target instanceof HTMLInputElement && event.target.type === "range") return;
     if (isMenuKey(event)) {
       openMenu(event);
       return;
@@ -228,7 +260,7 @@
       Home: () => go(-index),
       End: () => go(entries.length - 1 - index),
       Escape: onclose,
-      " ": onclose,
+      " ": isVideo ? togglePlay : onclose,
     };
     const action = keys[event.key];
     if (!action) return;
@@ -377,6 +409,57 @@
       {#if failed}
         <p class="text-secondary unreadable">{t("grid.unreadable", { name: entry.name })}</p>
       {:else}
+        {#if isVideo}
+          {#key entry.name}
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video
+              class="player"
+              bind:this={player}
+              src={videoUrl(entry)}
+              poster={urlOf(entry, 640)}
+              preload="metadata"
+              playsinline
+              onplay={() => (playing = true)}
+              onpause={() => (playing = false)}
+              onended={() => (playing = false)}
+              ontimeupdate={(e) => (currentTime = e.currentTarget.currentTime)}
+              onloadedmetadata={(e) => (duration = e.currentTarget.duration)}
+              onerror={() => (unplayable = true)}
+              onclick={togglePlay}
+            ></video>
+          {/key}
+          {#if unplayable}
+            <div class="unplayable">
+              <p>{t("video.unplayable")}</p>
+              <button class="button" type="button" onclick={() => void invoke("open_with_default_app", { paths: [fullPath(entry.name)] })}>
+                {t("menu.openDefault")}
+              </button>
+            </div>
+          {:else}
+            <div class="controls" role="group" aria-label={t("video.controls")}>
+              <button class="button" type="button" onclick={togglePlay} aria-label={playing ? t("video.pause") : t("video.play")} title={playing ? t("video.pause") : t("video.play")}>
+                {#if playing}
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /></svg>
+                {:else}
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor" /></svg>
+                {/if}
+              </button>
+              <span class="time">{clock(currentTime)}</span>
+              <input
+                type="range"
+                min="0"
+                max={duration || 0}
+                step="0.1"
+                value={currentTime}
+                aria-label={t("video.position")}
+                oninput={(e) => {
+                  if (player) player.currentTime = Number(e.currentTarget.value);
+                }}
+              />
+              <span class="time">{clock(duration)}</span>
+            </div>
+          {/if}
+        {:else}
         {#key entry.name}
           <img
             src={urlOf(entry, screenSize)}
@@ -397,10 +480,6 @@
             />
           {/if}
         {/key}
-        {#if isVideo}
-          <span class="video" aria-label={t("grid.video")} role="img">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor" /></svg>
-          </span>
         {/if}
       {/if}
     {/if}
@@ -526,24 +605,53 @@
     place-items: center;
   }
 
-  .video {
+  .player {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    color: var(--surface);
-    background: color-mix(in srgb, var(--text) 65%, transparent);
-    pointer-events: none;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    cursor: pointer;
   }
 
-  .video svg {
-    width: 28px;
-    height: 28px;
+  .controls {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-4);
+    transform: translateX(-50%);
+    width: min(560px, calc(100% - 2 * var(--space-6)));
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: var(--border-width) solid var(--separator);
+  }
+
+  .controls svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .controls input {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+
+  .time {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+  }
+
+  .unplayable {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+    background: color-mix(in srgb, var(--surface-sunken) 80%, transparent);
   }
 
   /* The arrows at the sides appear when the pointer is over the photo. */

@@ -211,7 +211,10 @@ und EXIF-Drehung; Videos über AVFoundation um Sekunde 1. Der Cache liegt unter
 `~/Library/Caches/<identifier>/thumbs/`, Dateiname aus FNV-1a über Pfad,
 Stufe, mtime und Größe, geschrieben per Umbenennen. Löschen ist jederzeit
 gefahrlos, auch bei laufender App. Die CSP erlaubt dafür nur `img-src lk-thumb: lk-image:`
-(und `blob:` für die Vorschau der Bearbeiten-Ansicht).
+(und `blob:` für die Vorschau der Bearbeiten-Ansicht), dazu `media-src lk-video:`:
+Videos (#15) streamt `video.rs` über `lk-video://localhost/<Pfad>` in Stücken
+nach HTTP-Range (206, offene Bereiche höchstens 4 MB), nur für Dateien, die
+`kind_of` als Video kennt.
 Ein schneller Ordner erscheint erst sortiert und vollständig, ein langsamer
 nach 300 ms mit dem, was schon gelesen ist.
 

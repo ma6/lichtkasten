@@ -17,6 +17,7 @@ mod services;
 mod thumbs;
 mod trash;
 mod tray;
+mod video;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -373,6 +374,9 @@ pub fn run() {
         })
         .register_asynchronous_uri_scheme_protocol(thumbs::IMAGE_SCHEME, |ctx, request, responder| {
             thumbs::handle_image(ctx.app_handle(), request, responder)
+        })
+        .register_asynchronous_uri_scheme_protocol(video::SCHEME, |_ctx, request, responder| {
+            video::handle(request, responder)
         })
         .setup(|app| {
             // Before the window: its first thumbnails ask for this.

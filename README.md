@@ -231,7 +231,13 @@ the trackpad, or double-click the photo to switch between the whole photo
 and 100 % (one pixel of the photo on one pixel of the screen). **Actual
 Size** (⌘0) and **Zoom to Fit** (⌘9) work as in Preview. Drag a zoomed photo,
 or swipe with two fingers, to move around in it. In the grid, ⌘+ and ⌘−
-make the thumbnails larger and smaller. Videos show a still for now.
+make the thumbnails larger and smaller.
+
+Videos (MOV, MP4) play in the same place: Space or a click plays and
+pauses them, the bar at the bottom shows the time and lets you jump to
+another point, Esc returns to the grid. If a video uses a format the Mac
+cannot play there, **Open with Default App** hands it to the app your Mac
+uses for it.
 
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and

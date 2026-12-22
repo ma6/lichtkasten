@@ -438,5 +438,12 @@
       "unreadable": "Lichtkasten konnte die Fotos nicht in diesem Format schreiben. Versuch es mit JPEG.",
       "other": "Der Export hat nicht geklappt. Versuch es noch einmal."
     }
+  },
+  "video": {
+    "controls": "Wiedergabe",
+    "play": "Abspielen",
+    "pause": "Anhalten",
+    "position": "Stelle im Video",
+    "unplayable": "Dieses Video kann Lichtkasten nicht abspielen. Das Programm, das dein Mac dafür nutzt, kann es vielleicht."
   }
 }
