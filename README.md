@@ -159,6 +159,13 @@ Size** (⌘0) and **Zoom to Fit** (⌘9) work as in Preview. Drag a zoomed photo
 or swipe with two fingers, to move around in it. In the grid, ⌘+ and ⌘−
 make the thumbnails larger and smaller. Videos show a still for now.
 
+**View → Show Info** (⌘I) shows the photo's details beside it: when and
+with which camera and lens it was taken, its dimensions, file size and,
+if the camera saved one, the location as coordinates. **Details** below
+fold out aperture, exposure time, ISO and focal length. All of this comes
+from the EXIF data, the details a camera writes into each photo;
+Lichtkasten only reads it.
+
 If you may not write to a folder (a locked memory card, a read-only network
 share), you can still look at the photos in it. Lichtkasten tells you that
 it cannot save stars or tags there.

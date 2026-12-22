@@ -220,6 +220,15 @@ nimmt ⌘+ zusätzlich selbst an. Zum Testen öffnet ein Debug-Build mit
 `--view` das Foto auf der Kommandozeile gleich in der Einzelansicht:
 `scripts/dev.sh -- -- --view ~/Pictures/IMG_0001.jpg`.
 
+**Informationen (⌘I):** `PhotoInfo.svelte` neben der Bühne der
+Einzelansicht. `photo_info` liest mit `CGImageSourceCopyPropertiesAtIndex`
+nur den Dateikopf (`{TIFF}`, `{Exif}`, `{ExifAux}`, `{GPS}`); jedes Feld ist
+optional, Fehlendes wird weggelassen. Das Aufnahmedatum kommt als
+Ortszeit der Kamera (`2023-08-12T14:32:10`) und wird nie umgerechnet
+(`formatDateTime`). Ob die Leiste offen ist, steht in der Einstellung
+`showInfo`. Das Menü bekommt seinen Zustand über `set_photo_menu` als
+`MenuState` (Papierkorb an/aus, „Informationen einblenden/ausblenden“).
+
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
 Wechseldatenträger, Netzlaufwerke); die Texte stehen in `Info.plist`
@@ -337,3 +346,6 @@ Einstellungen. Schlüssel, `latest.json` und Release: siehe
 320, Standard 160). Kein Eintrag im Einstellungsfenster: Der Regler über dem
 Raster ist ihr einziger Ort. Beim Ziehen ändert sich nur der Zustand,
 gespeichert wird beim Loslassen.
+
+**Informationen in der Einzelansicht:** `showInfo` (Standard aus). Auch
+ohne Eintrag im Einstellungsfenster: ⌘I schaltet um und merkt es sich.
