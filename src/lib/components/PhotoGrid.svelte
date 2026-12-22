@@ -145,6 +145,7 @@
   }
 
   function onpointerdown(event: PointerEvent) {
+    stopPlacing();
     if (event.button !== 0 || !writable || renaming) return;
     const name = (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.name;
     if (!name || (event.target as Element).closest("[data-star]")) return;
@@ -281,11 +282,29 @@
   });
 
   // Back from the single view: the place it had, or the current photo in
-  // the middle if that is elsewhere now.
-  let placed = false;
+  // the middle if that is elsewhere now. The grid settles over a few frames
+  // (a scroll bar appears and narrows it, capture dates re-sort it), so for
+  // a moment every change places it again, until the user takes over.
+  let placing = true;
+  let placingUntil = 0;
+  let before = 0;
+  const PLACING_MS = 1500;
   onDestroy(() => {
-    left = scroller ? { path, top: scroller.scrollTop } : null;
+    left = { path, top: scrollTop };
   });
+
+  function place(index: number, current: typeof layout, height: number) {
+    if (!scroller) return;
+    const from = scroller.scrollTop || before;
+    const target = index < 0 ? from : returnScrollTop(index, from - PADDING, height, current) + PADDING;
+    if (Math.abs(scroller.scrollTop - target) > 1) scroller.scrollTop = Math.max(0, target);
+    scrollTop = scroller.scrollTop;
+  }
+
+  /** The user scrolls, clicks or types: the grid is theirs now. */
+  function stopPlacing() {
+    placing = false;
+  }
 
   // Keep the selection in view: after a click, a key, a photo opened from
   // outside, or when the slider changes the rows.
@@ -296,15 +315,24 @@
     if (!scroller || height === 0 || outerWidth === 0) return;
     untrack(() => {
       if (!scroller) return;
-      if (!placed) {
-        placed = true;
-        const before = left?.path === path ? left.top : 0;
+      if (placing && placingUntil === 0) {
+        placingUntil = performance.now() + PLACING_MS;
+        before = left?.path === path ? left.top : 0;
         left = null;
-        const target = index < 0 ? before : returnScrollTop(index, before - PADDING, height, current) + PADDING;
-        scroller.scrollTop = Math.max(0, target);
-        scrollTop = scroller.scrollTop;
+        scroller.scrollTop = before;
+        // Once more after the browser laid it out, for what no effect sees.
+        const settle = () => {
+          if (!placing || performance.now() > placingUntil) return;
+          place(selectedIndex, layout, viewport);
+          requestAnimationFrame(settle);
+        };
+        requestAnimationFrame(settle);
+      }
+      if (placing && performance.now() <= placingUntil) {
+        place(index, current, height);
         return;
       }
+      placing = false;
       if (index < 0) return;
       const top = scroller.scrollTop;
       // In the first row, show the padding above it too.
@@ -379,6 +407,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    stopPlacing();
     if (isMenuKey(event)) {
       event.preventDefault();
       const cell = selectedIndex >= 0 ? document.getElementById(`photo-${selectedIndex}`) : null;
@@ -422,6 +451,7 @@
   bind:clientWidth={outerWidth}
   bind:clientHeight={viewport}
   onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
+  onwheel={stopPlacing}
   {onclick}
   {ondblclick}
   {onpointerdown}
