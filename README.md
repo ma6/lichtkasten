@@ -259,9 +259,12 @@ Lichtkasten compares a new face with the nearest part of a person, say
 you as a child or as a grown-up, not with an average over all the years:
 the more ages you name, the more faces find you by themselves.
 
-Honestly: macOS gives apps no face recognition like Apple Photos has.
-Lichtkasten compares how alike faces look, which is often right but not
-always; names and **Not This Person** correct it. Names are written into
+Apple’s Vision framework finds the faces and their eyes, nose and mouth;
+each face is then set straight and compared with SFace, a small face
+recognition model that comes with the app (from the OpenCV model zoo,
+Apache-2.0) and runs on your Mac. It is good, not perfect: names and **Not
+This Person** correct it. Updating from a version before this looks at all
+photos once more; names stay, answers to **Is This Also …?** start again. Names are written into
 the sidecar files in the standard way (`mwg-rs:Regions`), so Lightroom,
 digiKam and other programs see them, and names they set show up in
 Lichtkasten. Turn face recognition off under **Settings → Privacy**; that
@@ -498,7 +501,8 @@ them together with the photos in the Finder.
   no coordinates are sent. Turn
   it off under **Settings → Privacy**.
 - Face recognition is off until you turn it on. It runs only on your Mac
-  with Apple’s Vision framework; the faces found (where they are and a
+  with Apple’s Vision framework and the SFace model inside the app; the
+  faces found (where they are and a
   fingerprint of each, to compare them) stay in the cache below, the names
   you give in the sidecar files. Turning it off deletes the faces found.
 - Thumbnails and a search index (capture dates, places, tags and albums of

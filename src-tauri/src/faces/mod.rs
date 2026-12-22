@@ -17,8 +17,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::index::Index;
 
+pub mod align;
 #[cfg(target_os = "macos")]
 pub mod macos;
+pub mod model;
 pub mod people;
 pub mod store;
 
@@ -26,10 +28,11 @@ pub mod store;
 pub const MIN_FACE: f64 = 0.04;
 /// Faces caught worse than this are not grouped (blurred, turned away).
 pub const MIN_QUALITY: f32 = 0.35;
-/// Faces whose prints are closer than this count as the same person.
-/// Chosen from contact sheets of real photos: 0.5 split one person into
-/// many groups, 0.7 mixed children and blurred faces in.
-pub const SAME_PERSON: f32 = 0.6;
+/// Faces whose SFace prints (#50) are closer than this count as the same
+/// person. Chosen from contact sheets of 400 real photos: from 1.0 to 1.1
+/// the groups were the same and clean, at 1.2 different children and a
+/// drawn face mixed in. (SFace's own threshold, cosine 0.363, is 1.13.)
+pub const SAME_PERSON: f32 = 1.05;
 /// A group without a name shows from this many faces on.
 pub const GROUP_MIN: usize = 3;
 
@@ -167,6 +170,9 @@ fn setting_on(app: &AppHandle) -> bool {
 
 /// Starts the worker; call once in setup, after the index.
 pub fn start(app: &AppHandle) -> tauri::Result<Arc<Faces>> {
+    if let Ok(dir) = app.path().resource_dir() {
+        model::set_path(dir.join("models/sface.onnx"));
+    }
     let faces = Arc::new(Faces::default());
     faces.enabled.store(setting_on(app), Ordering::Relaxed);
     *faces.kicked.lock().unwrap() = true;
@@ -203,6 +209,10 @@ fn look(app: &AppHandle, faces: &Faces) {
     let roots: Vec<PathBuf> = crate::photo_folders::roots(app);
     let pending = store::pending(&index, &roots);
     if pending.is_empty() {
+        return;
+    }
+    // Without the face model no print would be worth keeping (#50).
+    if !model::ready() {
         return;
     }
     let total = pending.len();

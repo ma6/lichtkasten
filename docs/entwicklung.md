@@ -547,17 +547,26 @@ Gesichtsdaten im Cache). Ein eigener Thread mit niedriger Priorität
 (`QOS_CLASS_UTILITY`) geht die Fotos der Fotoordner durch, die noch
 nicht angesehen oder seither geändert sind (`store::pending`, Tabelle
 `face_scans`), angestoßen von `faces::kick` nach jedem gelesenen Ordner und
-bei jeder Änderung der Fotoordner. `faces/macos.rs`: `VNDetectFaceCaptureQualityRequest` auf der
-1280-px-Fassung findet Gesichter mit Güte; Gesichter unter 4 % der Bildhöhe
-fallen weg; ein quadratischer Ausschnitt mit Rand bekommt einen
-`VNGenerateImageFeaturePrintRequest`. Tabelle `faces` (Bereich von oben
-links, Güte, Merkmale), `face_rejects` für „Nicht diese Person“ (nur Cache).
-Etwa 55 ms je Foto. macOS bietet Apps keine echte Gesichtserkennung; die
-allgemeinen Merkmale gruppieren ordentlich, nicht perfekt.
+bei jeder Änderung der Fotoordner. `faces/macos.rs` (#50): `VNDetectFaceLandmarksRequest` auf der
+1280-px-Fassung findet Gesichter mit Landmarken,
+`VNDetectFaceCaptureQualityRequest` (mit `inputFaceObservations`) misst
+deren Güte; Gesichter unter 4 % der Bildhöhe und ohne Landmarken fallen
+weg. Pupillen, Nasenspitze (tiefster Punkt von `noseCrest`) und
+Mundwinkel gehen an `faces/align.rs` (pur): Ähnlichkeitstransformation
+nach Umeyama auf das 112×112-Raster von ArcFace/SFace, bilinear aus dem
+RGBA-Puffer, RGB 0–255 als NCHW. `faces/model.rs` rechnet daraus mit
+`tract-onnx` die 128 Werte von SFace (opencv_zoo, Apache-2.0; Datei
+`Resources/models/sface.onnx`, Pfad aus `resource_dir` bei `faces::start`,
+sonst `src-tauri/resources/models`); fehlt das Modell, sucht der Worker
+nicht. Tabelle `faces` (Bereich von oben links, Güte, Merkmale),
+`face_rejects` für „Nicht diese Person“ (nur Cache). Etwa 65 ms je Foto.
+Schema 5 leert den Gesichter-Cache einmal (alte Merkmale passen nicht).
+Vorher (#28) waren es Apples allgemeine Bildmerkmale, die Personen kaum
+trennten.
 `people::people`: Namen aus den Sidecars (`mwg-rs:Regions`, Index-Spalte
 `regions`, Schema 4) sind die Wahrheit und werden Gesichtern mit Überlappung
 ≥ `SAME_FACE` zugeordnet; Gesichter, die einem **Teil** einer benannten
-Person näher als `SAME_PERSON` (0,6, an Kontaktbögen echter Fotos gewählt)
+Person näher als `SAME_PERSON` (1,05, an Kontaktbögen echter Fotos gewählt)
 sind, kommen dazu (#49: `parts` zerlegt die benannten Gesichter selbst mit
 `groups`, damit Kind und Erwachsener je eine eigene Mitte haben, statt eines
 Durchschnitts über alle Jahre); der Rest wird mit `groups` gruppiert, ab `GROUP_MIN` (3)
@@ -566,11 +575,14 @@ etwa 0,4 s (`people_timing`). `name_faces` schreibt Namen als Region (Typ
 Face, MWG-Mitte, `AppliedToDimensions` aus den Pixeln des Fotos) in die
 Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
 sich die Ablehnung. Unbenannte Gruppen, deren Mitte einem Teil näher als
-`SUGGEST` (0,8) liegt, sind Vorschläge für die nächste Person
+`SUGGEST` (1,25) liegt, sind Vorschläge für die nächste Person
 (`Person.suggested`, `person_suggestions`, höchstens `SUGGEST_MAX`); „Nein“
 ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
-`LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=0.6 cargo test --release face_sheets -- --ignored --nocapture`
-schreibt einen Kontaktbogen der Gruppen (nur lesend). Frontend:
+`LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=1.05 cargo test --release face_sheets -- --ignored --nocapture`
+schreibt einen Kontaktbogen der Gruppen und `aligned.ppm` mit den ersten
+ausgerichteten Gesichtern (nur lesend). `SAME_PERSON` 1,05: Von 1,0 bis 1,1
+waren die Gruppen gleich und sauber, ab 1,2 mischten sich Fremde;
+`SUGGEST` 1,25. Frontend:
 `PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
 Zusammenlegen per Ziehen oder ⌘-Klick-Auswahl und „Zusammenlegen …“;
 ohne Namen fragt das Ziel nach einem; das Namensfeld schlägt vorhandene

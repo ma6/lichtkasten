@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -597,9 +597,15 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
             idx INTEGER NOT NULL,
             person TEXT NOT NULL,
             PRIMARY KEY (folder, name, idx, person)
-        );
-        PRAGMA user_version = 4;",
-    )
+        );",
+    )?;
+    if version == 4 {
+        // Version 5: faces compared with the face model (#50); prints of
+        // the old kind do not fit, so every photo is looked at once more.
+        // Names stay in the sidecars.
+        db.execute_batch("DELETE FROM faces; DELETE FROM face_scans; DELETE FROM face_rejects;")?;
+    }
+    db.execute_batch("PRAGMA user_version = 5;")
 }
 
 fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -725,6 +731,25 @@ pub fn known_tags(index: tauri::State<'_, Arc<Index>>) -> Vec<TagInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_index_of_version_4_forgets_its_faces() {
+        let db = Connection::open_in_memory().unwrap();
+        migrate(&db).unwrap();
+        db.execute_batch(
+            "INSERT INTO photos (folder, name, size, mtime) VALUES ('/a', '1.jpg', 1, 2);
+             INSERT INTO face_scans VALUES ('/a', '1.jpg', 1, 2);
+             INSERT INTO faces VALUES ('/a', '1.jpg', 0, 0.1, 0.1, 0.2, 0.2, 0.9, x'00');
+             INSERT INTO face_rejects VALUES ('/a', '1.jpg', 0, 'Anna');
+             PRAGMA user_version = 4;",
+        )
+        .unwrap();
+        migrate(&db).unwrap();
+        let count = |t: &str| db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!((count("photos"), count("faces"), count("face_scans"), count("face_rejects")), (1, 0, 0, 0));
+        let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(version, 5);
+    }
 
     #[test]
     fn an_index_of_version_1_gains_the_tidy_up_table() {

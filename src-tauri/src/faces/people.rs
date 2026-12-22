@@ -59,8 +59,9 @@ fn person(id: String, name: Option<String>, mut faces: Vec<(FaceRef, f32)>) -> P
 
 /// An unnamed group is suggested for a person (#49) when its middle is
 /// this close to one of the person's parts: looser than SAME_PERSON, as
-/// you confirm each one.
-pub const SUGGEST: f32 = 0.8;
+/// you confirm each one, but below 1.2 + a margin, where strangers began
+/// to mix in on the contact sheets (#50).
+pub const SUGGEST: f32 = 1.25;
 /// At most this many suggestions at a time.
 pub const SUGGEST_MAX: usize = 12;
 
@@ -264,6 +265,11 @@ mod tests {
         assert_eq!(people[0].paths, ["/a.jpg"]);
     }
 
+    /// The angle between two unit prints `d` apart, in degrees.
+    fn deg(d: f32) -> f32 {
+        2.0 * (d / 2.0).asin().to_degrees()
+    }
+
     /// A unit print at `angle` degrees in the x-y plane.
     fn at(angle: f32) -> [f32; 3] {
         let r = angle.to_radians();
@@ -272,17 +278,17 @@ mod tests {
 
     #[test]
     fn a_person_over_the_years_draws_faces_near_each_part() {
-        // Anna as a child (0°) and grown up (90°): far apart, so one middle
-        // (45°) would be near neither. 1 unit = about 57°; SAME_PERSON 0.6
-        // is about 35°.
+        // Anna as a child and grown up, far apart, so one middle between
+        // them would be near neither; a stranger in that middle.
+        let same = deg(SAME_PERSON);
         let faces = vec![
             face("/kind1.jpg", 0, 0.1, at(0.0), 0.9),
-            face("/kind2.jpg", 0, 0.1, at(4.0), 0.9),
-            face("/gross1.jpg", 0, 0.1, at(90.0), 0.9),
-            face("/gross2.jpg", 0, 0.1, at(86.0), 0.9),
-            face("/neu-kind.jpg", 0, 0.5, at(10.0), 0.8),
-            face("/neu-gross.jpg", 0, 0.5, at(80.0), 0.8),
-            face("/fremd.jpg", 0, 0.5, at(45.0), 0.8),
+            face("/kind2.jpg", 0, 0.1, at(0.05 * same), 0.9),
+            face("/gross1.jpg", 0, 0.1, at(2.2 * same), 0.9),
+            face("/gross2.jpg", 0, 0.1, at(2.15 * same), 0.9),
+            face("/neu-kind.jpg", 0, 0.5, at(0.2 * same), 0.8),
+            face("/neu-gross.jpg", 0, 0.5, at(2.0 * same), 0.8),
+            face("/fremd.jpg", 0, 0.5, at(1.1 * same), 0.8),
         ];
         let regions: Vec<(PathBuf, Vec<Region>)> = ["/kind1.jpg", "/kind2.jpg", "/gross1.jpg", "/gross2.jpg"]
             .iter()
@@ -296,12 +302,14 @@ mod tests {
 
     #[test]
     fn suggests_groups_near_a_part_nearest_first_and_not_after_no() {
-        let mut faces = vec![face("/a1.jpg", 0, 0.1, at(0.0), 0.9), face("/a2.jpg", 0, 0.1, at(2.0), 0.9)];
-        // Three groups of three: at -42° and 38° (near, not near enough to
-        // join; SUGGEST 0.8 is about 47°), at 120° (far).
-        for (k, angle) in [(0, -43.0), (1, 37.0), (2, 120.0)] {
+        let mut faces = vec![face("/a1.jpg", 0, 0.1, at(0.0), 0.9), face("/a2.jpg", 0, 0.1, at(1.0), 0.9)];
+        // Three groups of three: two between SAME_PERSON and SUGGEST from
+        // Anna (near, not near enough to join), on either side; one far.
+        let (same, suggest) = (deg(SAME_PERSON), deg(SUGGEST));
+        let near = |share: f32| same + 2.0 + (suggest - same - 4.0) * share;
+        for (k, angle) in [(0, -near(0.7)), (1, near(0.2)), (2, 170.0)] {
             for j in 0..3 {
-                faces.push(face(&format!("/g{k}-{j}.jpg"), 0, 0.5, at(angle + j as f32), 0.8));
+                faces.push(face(&format!("/g{k}-{j}.jpg"), 0, 0.5, at(angle + j as f32 * 0.5), 0.8));
             }
         }
         let regions = vec![
