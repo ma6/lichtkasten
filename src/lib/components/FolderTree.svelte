@@ -140,7 +140,7 @@
         id: "reveal",
         text: t("sidebar.reveal"),
         enabled: node.available,
-        action: () => void invoke("reveal_folder", { path: node.path }),
+        action: () => void invoke("reveal_paths", { paths: [node.path] }),
       },
     ];
     if (kind === "saved" && isRoot) {

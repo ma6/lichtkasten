@@ -1,5 +1,6 @@
 mod folder;
 mod menu;
+mod paths;
 mod recent;
 mod saved;
 mod sidecar;
@@ -246,14 +247,6 @@ fn open_recent_folder(app: AppHandle, path: String) {
     open_folder(&app, PathBuf::from(path), None);
 }
 
-/// "Show in Finder" from the sidebar's context menu. From Rust, so the
-/// opener scope of the webview stays limited to web links.
-#[tauri::command]
-fn reveal_folder(app: AppHandle, path: String) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-    app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
-}
-
 /// System Settings at Privacy & Security › Files and Folders, where the
 /// user allows what macOS refused (TCC). Opened from Rust, so the opener
 /// scope of the webview stays limited to web links.
@@ -453,7 +446,9 @@ pub fn run() {
             watch::watch_folder,
             sidecar::rate_photos,
             sidecar::ratings_of,
-            reveal_folder
+            paths::reveal_paths,
+            paths::open_with_default_app,
+            paths::copy_paths
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
