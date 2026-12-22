@@ -289,6 +289,7 @@
   .grid {
     flex: 1;
     min-height: 0;
+    min-width: 0;
     overflow-y: auto;
     outline: none;
     /* Scrolling a tall grid repaints only what moves. */

@@ -33,6 +33,7 @@
   import FolderTree from "$lib/components/FolderTree.svelte";
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
+  import PhotoInfo from "$lib/components/PhotoInfo.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import { SEPARATOR, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
@@ -363,13 +364,9 @@
       [
         { text: t("menu.open"), enabled: names.length === 1, action: () => current && openView(current) },
         {
-          text: t("menu.showInfo"),
-          enabled: names.length === 1,
+          text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"),
           accelerator: "CmdOrCtrl+I",
-          action: () => {
-            if (!settings.showInfo) toggleInfo();
-            if (current) openView(current);
-          },
+          action: toggleInfo,
         },
         SEPARATOR,
         ...photoEntries(names),
@@ -665,19 +662,28 @@
           </div>
         </div>
       {:else}
-        <PhotoGrid
-          path={folder.path}
-          entries={folder.entries}
-          selection={selection()}
-          cell={settings.thumbSize}
-          label={t("folder.listLabel", { name: folder.name })}
-          onselect={setSelection}
-          onopen={openView}
-          pending={folder.pending}
-          writable={folder.writable}
-          onrate={(stars, names) => void rateAndTell(stars, names)}
-          onmenu={onGridMenu}
-        />
+        <div class="grid-body">
+          <PhotoGrid
+            path={folder.path}
+            entries={folder.entries}
+            selection={selection()}
+            cell={settings.thumbSize}
+            label={t("folder.listLabel", { name: folder.name })}
+            onselect={setSelection}
+            onopen={openView}
+            pending={folder.pending}
+            writable={folder.writable}
+            onrate={(stars, names) => void rateAndTell(stars, names)}
+            onmenu={onGridMenu}
+          />
+          {#if settings.showInfo}
+            <PhotoInfo
+              path={folder.selected ? pathOf(folder.selected) : ""}
+              entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
+              note={folder.chosen.size > 1 ? chosenText() : undefined}
+            />
+          {/if}
+        </div>
       {/if}
     {/if}
   </main>
@@ -838,6 +844,13 @@
 
   .link:hover {
     text-decoration: underline;
+  }
+
+  /* The grid and, with ⌘I, the details of the current photo beside it. */
+  .grid-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
 
   .folder-head {

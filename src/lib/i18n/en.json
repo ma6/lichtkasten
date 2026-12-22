@@ -129,7 +129,8 @@
     "aiGenerated": "Made with AI",
     "aiEdited": "Edited with AI",
     "aiTool": "with {tool}",
-    "aiHint": "According to the file. Without this note, an image may still have been made with AI."
+    "aiHint": "According to the file. Without this note, an image may still have been made with AI.",
+    "nothingSelected": "Select a photo to see its details."
   },
   "stars": {
     "group": "Stars",

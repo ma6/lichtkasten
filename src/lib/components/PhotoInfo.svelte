@@ -42,20 +42,33 @@
   interface Props {
     /** Full path of the photo. */
     path: string;
-    entry: Entry;
+    /** The photo, or null in the grid with nothing selected. */
+    entry: Entry | null;
+    /** Above the details, e.g. "3 of 40 selected" in the grid. */
+    note?: string;
   }
 
-  let { path, entry }: Props = $props();
+  let { path, entry, note }: Props = $props();
+
+  /** Holding an arrow key in the grid: ask Rust only once it rests. */
+  const ASK_DELAY_MS = 120;
 
   let info = $state<Info | null>(null);
+  // Only the kind: a new entry object for the same photo (stars changed)
+  // must not ask again.
+  const entryKind = $derived(entry?.kind);
 
   $effect(() => {
     const target = path;
+    const kind = entryKind;
     info = null;
-    if (entry.kind === "video" || !isTauri()) return;
-    void invoke<Info | null>("photo_info", { path: target }).then((result) => {
-      if (target === path) info = result;
-    });
+    if (!kind || kind === "video" || !isTauri()) return;
+    const timer = setTimeout(() => {
+      void invoke<Info | null>("photo_info", { path: target }).then((result) => {
+        if (target === path) info = result;
+      });
+    }, ASK_DELAY_MS);
+    return () => clearTimeout(timer);
   });
 
   /** "Apple iPhone 14" reads twice as "Apple"; cameras often repeat the make. */
@@ -70,6 +83,7 @@
   const main = $derived.by((): Row[] => {
     const locale = i18n.locale;
     const rows: Row[] = [];
+    if (!entry) return rows;
     if (info?.taken) {
       rows.push({
         label: t("info.taken"),
@@ -124,50 +138,55 @@
 </script>
 
 <aside class="info" aria-label={t("info.title")}>
-  <h2 class="name selectable" title={entry.name}>{entry.name}</h2>
-  {#if info?.ai}
-    <div class="ai">
-      <svg class="ai-symbol" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M8 2.5c.5 3.2 2.3 5 5.5 5.5-3.2.5-5 2.3-5.5 5.5-.5-3.2-2.3-5-5.5-5.5 3.2-.5 5-2.3 5.5-5.5z" />
-        <path d="M15 11.5c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z" />
-      </svg>
-      <div>
-        <p class="ai-title">{info.ai.kind === "generated" ? t("info.aiGenerated") : t("info.aiEdited")}</p>
-        {#if info.ai.tool}<p class="text-secondary selectable">{t("info.aiTool", { tool: info.ai.tool })}</p>{/if}
-        <p class="text-secondary ai-hint">{t("info.aiHint")}</p>
+  {#if note}<p class="text-secondary hint">{note}</p>{/if}
+  {#if !entry}
+    <p class="text-secondary hint">{t("info.nothingSelected")}</p>
+  {:else}
+    <h2 class="name selectable" title={entry.name}>{entry.name}</h2>
+    {#if info?.ai}
+      <div class="ai">
+        <svg class="ai-symbol" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M8 2.5c.5 3.2 2.3 5 5.5 5.5-3.2.5-5 2.3-5.5 5.5-.5-3.2-2.3-5-5.5-5.5 3.2-.5 5-2.3 5.5-5.5z" />
+          <path d="M15 11.5c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z" />
+        </svg>
+        <div>
+          <p class="ai-title">{info.ai.kind === "generated" ? t("info.aiGenerated") : t("info.aiEdited")}</p>
+          {#if info.ai.tool}<p class="text-secondary selectable">{t("info.aiTool", { tool: info.ai.tool })}</p>{/if}
+          <p class="text-secondary ai-hint">{t("info.aiHint")}</p>
+        </div>
       </div>
-    </div>
-  {/if}
-  <dl>
-    {#each main as row (row.label)}
-      <div class="row">
-        <dt>{row.label}</dt>
-        <dd class="selectable">
-          {row.value}
-          {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
-        </dd>
-      </div>
-    {/each}
-  </dl>
+    {/if}
+    <dl>
+      {#each main as row (row.label)}
+        <div class="row">
+          <dt>{row.label}</dt>
+          <dd class="selectable">
+            {row.value}
+            {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
+          </dd>
+        </div>
+      {/each}
+    </dl>
 
-  {#if details.length > 0}
-    <details>
-      <summary>{t("info.details")}</summary>
-      <p class="text-secondary hint">{t("info.detailsHint")}</p>
-      <dl>
-        {#each details as row (row.label)}
-          <div class="row">
-            <dt>{row.label}</dt>
-            <dd class="selectable">
-              {row.value}
-              {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
-            </dd>
-          </div>
-        {/each}
-      </dl>
-    </details>
-  {:else if info && entry.kind !== "video" && !info.make && !info.taken}
-    <p class="text-secondary hint">{t("info.noDetails")}</p>
+    {#if details.length > 0}
+      <details>
+        <summary>{t("info.details")}</summary>
+        <p class="text-secondary hint">{t("info.detailsHint")}</p>
+        <dl>
+          {#each details as row (row.label)}
+            <div class="row">
+              <dt>{row.label}</dt>
+              <dd class="selectable">
+                {row.value}
+                {#if row.note}<span class="text-secondary">{row.note}</span>{/if}
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      </details>
+    {:else if info && entry.kind !== "video" && !info.make && !info.taken}
+      <p class="text-secondary hint">{t("info.noDetails")}</p>
+    {/if}
   {/if}
 </aside>
 

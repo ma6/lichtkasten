@@ -129,7 +129,8 @@
     "aiGenerated": "Mit KI erstellt",
     "aiEdited": "Mit KI bearbeitet",
     "aiTool": "mit {tool}",
-    "aiHint": "Laut Angaben in der Datei. Fehlt die Angabe, kann ein Bild trotzdem mit KI erstellt sein."
+    "aiHint": "Laut Angaben in der Datei. Fehlt die Angabe, kann ein Bild trotzdem mit KI erstellt sein.",
+    "nothingSelected": "Wähle ein Foto aus, um seine Informationen zu sehen."
   },
   "stars": {
     "group": "Sterne",
