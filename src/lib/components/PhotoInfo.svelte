@@ -2,7 +2,8 @@
   // The details of the photo in the single view (#8), in a column beside
   // it. What a hobby photographer asks first (when, with what, where) is
   // on top; aperture, exposure and the like fold out under "Details".
-  // Nothing missing is filled in with "unknown": it is left out.
+  // Nothing missing is filled in with "unknown": it is left out. A note
+  // that the file says it was made or edited with AI comes first (#39).
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import {
@@ -34,6 +35,8 @@
     longitude: number | null;
     width: number | null;
     height: number | null;
+    /** ai.rs AiInfo: what the file says about AI, if anything. */
+    ai: { kind: "generated" | "edited"; tool: string | null } | null;
   }
 
   interface Props {
@@ -122,6 +125,19 @@
 
 <aside class="info" aria-label={t("info.title")}>
   <h2 class="name selectable" title={entry.name}>{entry.name}</h2>
+  {#if info?.ai}
+    <div class="ai">
+      <svg class="ai-symbol" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M8 2.5c.5 3.2 2.3 5 5.5 5.5-3.2.5-5 2.3-5.5 5.5-.5-3.2-2.3-5-5.5-5.5 3.2-.5 5-2.3 5.5-5.5z" />
+        <path d="M15 11.5c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z" />
+      </svg>
+      <div>
+        <p class="ai-title">{info.ai.kind === "generated" ? t("info.aiGenerated") : t("info.aiEdited")}</p>
+        {#if info.ai.tool}<p class="text-secondary selectable">{t("info.aiTool", { tool: info.ai.tool })}</p>{/if}
+        <p class="text-secondary ai-hint">{t("info.aiHint")}</p>
+      </div>
+    </div>
+  {/if}
   <dl>
     {#each main as row (row.label)}
       <div class="row">
@@ -172,6 +188,35 @@
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-semibold);
     overflow-wrap: anywhere;
+  }
+
+  .ai {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+    border: var(--border-width) solid var(--separator);
+  }
+
+  .ai p {
+    margin: 0;
+  }
+
+  .ai-symbol {
+    width: 20px;
+    height: 20px;
+    fill: var(--accent-ink);
+  }
+
+  .ai-title {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .ai .ai-hint {
+    font-size: var(--font-size-sm);
+    margin-top: var(--space-1);
   }
 
   dl {

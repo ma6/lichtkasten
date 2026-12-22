@@ -125,7 +125,11 @@
     "iso": "ISO",
     "focalLength": "Brennweite",
     "focalLength35": "wie {mm} bei Kleinbild",
-    "noDetails": "Dieses Foto enthält keine Aufnahmedaten."
+    "noDetails": "Dieses Foto enthält keine Aufnahmedaten.",
+    "aiGenerated": "Mit KI erstellt",
+    "aiEdited": "Mit KI bearbeitet",
+    "aiTool": "mit {tool}",
+    "aiHint": "Laut Angaben in der Datei. Fehlt die Angabe, kann ein Bild trotzdem mit KI erstellt sein."
   },
   "stars": {
     "group": "Sterne",

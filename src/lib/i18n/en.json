@@ -125,7 +125,11 @@
     "iso": "ISO",
     "focalLength": "Focal length",
     "focalLength35": "like {mm} on 35 mm film",
-    "noDetails": "This photo holds no details about how it was taken."
+    "noDetails": "This photo holds no details about how it was taken.",
+    "aiGenerated": "Made with AI",
+    "aiEdited": "Edited with AI",
+    "aiTool": "with {tool}",
+    "aiHint": "According to the file. Without this note, an image may still have been made with AI."
   },
   "stars": {
     "group": "Stars",
