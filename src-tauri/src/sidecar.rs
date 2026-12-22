@@ -1,19 +1,21 @@
-//! Stars in sidecar files next to the photos (#12): `photo.jpg.xmp`,
-//! written by Lichtkasten, read by Lightroom, darktable and digiKam too.
+//! Sidecar files next to the photos: `photo.jpg.xmp` with stars (#12),
+//! tags (#16), albums (#19) and edits (#20), written by Lichtkasten; stars
+//! and tags are read by Lightroom, darktable and digiKam too.
 //! `photo.xmp` (Lightroom, Capture One) is read when there is no own one,
 //! but never written; the photo itself is never opened.
 //!
 //! Writing is atomic (a temporary file in the same folder, then a rename),
 //! and a file is only touched if its bytes change. A sidecar comes into
-//! being with the first star, never for a photo without any.
+//! being with the first star, tag, album or edit, never for a photo
+//! without any.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::xmp;
+use crate::xmp::{self, Album, Fields, Prop, Value};
 
 /// Why stars could not be saved for a photo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -39,49 +41,155 @@ pub fn foreign_path(dir: &Path, name: &str) -> Option<PathBuf> {
     Some(dir.join(format!("{stem}.xmp")))
 }
 
-/// The stars of a photo, 0 to 5, from its own sidecar or else the foreign
-/// one. "Rejected" (-1) and no rating count as 0.
-pub fn rating_of(dir: &Path, name: &str) -> u8 {
-    let read = |path: PathBuf| fs::read(path).ok().and_then(|bytes| xmp::read_rating(&bytes));
+/// What the sidecar of a photo says: its own, or else the foreign one.
+pub fn fields_of(dir: &Path, name: &str) -> Fields {
     let own = own_path(dir, name);
-    let rating = if own.is_file() { read(own) } else { foreign_path(dir, name).and_then(read) };
-    rating.map_or(0, |r| r.max(0) as u8)
+    let path = if own.is_file() { Some(own) } else { foreign_path(dir, name).filter(|p| p.is_file()) };
+    path.and_then(|p| fs::read(p).ok()).map(|bytes| xmp::read(&bytes)).unwrap_or_default()
 }
 
-/// Gives a photo `stars` (0 removes them). Returns whether a file changed.
-pub fn set_rating(dir: &Path, name: &str, stars: u8) -> Result<bool, SidecarError> {
+/// The stars of a photo, 0 to 5. "Rejected" (-1) and no rating count as 0.
+#[cfg(test)]
+pub fn rating_of(dir: &Path, name: &str) -> u8 {
+    stars(&fields_of(dir, name))
+}
+
+pub fn stars(fields: &Fields) -> u8 {
+    fields.rating.map_or(0, |r| r.max(0) as u8)
+}
+
+/// One change to the sidecars of some photos. Additions and removals work
+/// on each photo's own list, so several photos keep their other tags.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Change {
+    Rating { stars: u8 },
+    AddTag { tag: String },
+    RemoveTag { tag: String },
+    SetTags { tags: Vec<String> },
+    AddAlbum { album: Album },
+    RemoveAlbum { id: String },
+    RenameAlbum { album: Album },
+    SetAlbums { albums: Vec<Album> },
+    /// The edit recipe as JSON; None goes back to the original.
+    Edit { recipe: Option<String> },
+}
+
+impl Change {
+    fn prop(&self) -> Prop {
+        match self {
+            Change::Rating { .. } => Prop::Rating,
+            Change::AddTag { .. } | Change::RemoveTag { .. } | Change::SetTags { .. } => Prop::Tags,
+            Change::AddAlbum { .. }
+            | Change::RemoveAlbum { .. }
+            | Change::RenameAlbum { .. }
+            | Change::SetAlbums { .. } => Prop::Albums,
+            Change::Edit { .. } => Prop::Edit,
+        }
+    }
+
+    /// The property's new value, given what the sidecar says now.
+    fn value(&self, now: &Fields) -> Value {
+        let mut tags = now.tags.clone();
+        let mut albums = now.albums.clone();
+        match self {
+            Change::Rating { stars } => {
+                let stars = (*stars).min(5);
+                return Value::Simple((stars > 0).then(|| stars.to_string()));
+            }
+            Change::Edit { recipe } => return Value::Simple(recipe.clone().filter(|r| !r.is_empty())),
+            Change::AddTag { tag } => {
+                let tag = tag.trim();
+                if !tag.is_empty() && !tags.iter().any(|t| same_tag(t, tag)) {
+                    tags.push(tag.to_owned());
+                }
+            }
+            Change::RemoveTag { tag } => tags.retain(|t| !same_tag(t, tag.trim())),
+            Change::SetTags { tags: new } => tags = new.clone(),
+            Change::AddAlbum { album } => {
+                if !albums.iter().any(|a| a.id == album.id) {
+                    albums.push(album.clone());
+                }
+            }
+            Change::RemoveAlbum { id } => albums.retain(|a| &a.id != id),
+            Change::RenameAlbum { album } => {
+                for a in albums.iter_mut().filter(|a| a.id == album.id) {
+                    a.name = album.name.clone();
+                }
+            }
+            Change::SetAlbums { albums: new } => albums = new.clone(),
+        }
+        match self.prop() {
+            Prop::Tags => Value::Bag(tags),
+            _ => Value::Bag(xmp::album_items(&albums)),
+        }
+    }
+}
+
+/// Tags are the same when they differ only in case ("Meer", "meer", "ÜBER", "über").
+fn same_tag(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// The value a sidecar has now for `prop`, in the form `Change::value` gives.
+fn current(prop: Prop, now: &Fields) -> Value {
+    match prop {
+        Prop::Rating => Value::Simple(now.rating.filter(|r| *r != 0).map(|r| r.to_string())),
+        Prop::Edit => Value::Simple(now.edit.clone()),
+        Prop::Tags => Value::Bag(now.tags.clone()),
+        Prop::Albums => Value::Bag(xmp::album_items(&now.albums)),
+    }
+}
+
+fn is_empty(value: &Value) -> bool {
+    match value {
+        Value::Simple(v) => v.is_none(),
+        Value::Bag(items) => items.is_empty(),
+    }
+}
+
+/// Applies `change` to a photo's sidecar. Returns whether a file changed.
+pub fn apply(dir: &Path, name: &str, change: &Change) -> Result<bool, SidecarError> {
     if !dir.join(name).is_file() {
         return Err(SidecarError::NotFound);
     }
-    let stars = stars.min(5);
-    let wanted = (stars > 0).then_some(stars);
     let own = own_path(dir, name);
-    let current = match fs::read(&own) {
+    let mine = match fs::read(&own) {
         Ok(bytes) => Some(bytes),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => return Err(error_of(&e)),
     };
-    let base = match current {
+    let has_own = mine.is_some();
+    let base = match mine {
         Some(bytes) => Some(bytes),
         // No own sidecar: start from the foreign one, so its tags come
         // along. The foreign file itself stays as it is.
         None => foreign_path(dir, name).and_then(|p| fs::read(p).ok()),
     };
-    let next = match (&base, wanted) {
-        (Some(bytes), _) => xmp::with_rating(bytes, wanted).map_err(|_| SidecarError::Unreadable)?,
-        (None, Some(stars)) => xmp::new_sidecar(stars),
-        // No sidecar and no stars: nothing to write.
-        (None, None) => return Ok(false),
-    };
-    if own.is_file() && fs::read(&own).is_ok_and(|bytes| bytes == next) {
+    let now = base.as_deref().map(xmp::read).unwrap_or_default();
+    let prop = change.prop();
+    let value = change.value(&now);
+    if !has_own && value == current(prop, &now) {
+        // Copying a foreign sidecar (or making a new one) only to say what
+        // is already true changes nothing.
         return Ok(false);
     }
-    if !own.is_file() && wanted.is_none() {
-        // Copying a foreign sidecar only to say "no stars" changes nothing.
+    if base.is_none() && is_empty(&value) {
+        return Ok(false);
+    }
+    let start = base.unwrap_or_else(xmp::empty_sidecar);
+    let next = xmp::with(&start, prop, &value).map_err(|_| SidecarError::Unreadable)?;
+    if has_own && next == start {
         return Ok(false);
     }
     write_atomically(&own, &next).map_err(|e| error_of(&e))?;
     Ok(true)
+}
+
+/// Gives a photo `stars` (0 removes them). Returns whether a file changed.
+#[cfg(test)]
+pub fn set_rating(dir: &Path, name: &str, stars: u8) -> Result<bool, SidecarError> {
+    apply(dir, name, &Change::Rating { stars })
 }
 
 fn write_atomically(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -103,7 +211,7 @@ fn error_of(error: &io::Error) -> SidecarError {
     }
 }
 
-/// What happened to one photo of a `set_rating` call.
+/// What happened to one photo of a sidecar change.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RatingResult {
@@ -111,29 +219,48 @@ pub struct RatingResult {
     pub error: Option<SidecarError>,
 }
 
-/// Gives the photos `stars` (0 to 5). Every photo is tried; the result
-/// says which failed and why.
+/// Applies one change to the sidecars of the photos. Every photo is tried;
+/// the result says which failed and why.
 #[tauri::command]
-pub async fn rate_photos(folder: String, names: Vec<String>, stars: u8) -> Vec<RatingResult> {
+pub async fn update_sidecars(app: tauri::AppHandle, folder: String, names: Vec<String>, change: Change) -> Vec<RatingResult> {
     crate::blocking(move || {
         let dir = Path::new(&folder);
-        names
+        let results = names
             .into_iter()
             .map(|name| {
-                let error = set_rating(dir, &name, stars).err();
+                let error = apply(dir, &name, &change).err();
                 RatingResult { name, error }
             })
-            .collect()
+            .collect::<Vec<_>>();
+        crate::index::sidecars_changed(&app, dir, results.iter().filter(|r| r.error.is_none()).map(|r| r.name.as_str()));
+        results
     })
     .await
 }
 
-/// The stars as the files say now, after a failed write was discarded.
+/// What the sidecars say now, for photos whose failed change was discarded
+/// or whose step is undone.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidecarFields {
+    pub name: String,
+    pub rating: u8,
+    pub tags: Vec<String>,
+    pub albums: Vec<Album>,
+    pub edit: Option<String>,
+}
+
+impl SidecarFields {
+    pub fn of(name: String, fields: Fields) -> Self {
+        SidecarFields { rating: stars(&fields), tags: fields.tags, albums: fields.albums, edit: fields.edit, name }
+    }
+}
+
 #[tauri::command]
-pub async fn ratings_of(folder: String, names: Vec<String>) -> Vec<(String, u8)> {
+pub async fn sidecar_fields(folder: String, names: Vec<String>) -> Vec<SidecarFields> {
     crate::blocking(move || {
         let dir = Path::new(&folder);
-        names.into_iter().map(|name| (rating_of(dir, &name), name)).map(|(stars, name)| (name, stars)).collect()
+        names.into_iter().map(|name| SidecarFields::of(name.clone(), fields_of(dir, &name))).collect()
     })
     .await
 }
@@ -228,5 +355,47 @@ mod tests {
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(result, Err(SidecarError::ReadOnly));
         assert_eq!(names(dir.path()), ["a.jpg"], "no temporary file left");
+    }
+
+    #[test]
+    fn adds_and_removes_tags_without_case_twice() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.jpg"), b"photo").unwrap();
+        let add = |tag: &str| apply(dir.path(), "a.jpg", &Change::AddTag { tag: tag.into() });
+        assert_eq!(add("Über"), Ok(true));
+        assert_eq!(add(" über "), Ok(false), "the same tag in another case");
+        assert_eq!(add("Meer & Strand"), Ok(true));
+        assert_eq!(fields_of(dir.path(), "a.jpg").tags, ["Über", "Meer & Strand"]);
+        assert_eq!(apply(dir.path(), "a.jpg", &Change::RemoveTag { tag: "ÜBER".into() }), Ok(true));
+        assert_eq!(fields_of(dir.path(), "a.jpg").tags, ["Meer & Strand"]);
+    }
+
+    #[test]
+    fn keeps_albums_and_the_recipe_beside_the_stars() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.jpg"), b"photo").unwrap();
+        let summer = Album { id: "1b2c".into(), name: "Sommer 2024".into() };
+        set_rating(dir.path(), "a.jpg", 4).unwrap();
+        apply(dir.path(), "a.jpg", &Change::AddAlbum { album: summer.clone() }).unwrap();
+        apply(dir.path(), "a.jpg", &Change::Edit { recipe: Some(r#"{"v":1,"rotate":90}"#.into()) }).unwrap();
+        let renamed = Album { id: "1b2c".into(), name: "Sommer in Italien".into() };
+        apply(dir.path(), "a.jpg", &Change::RenameAlbum { album: renamed.clone() }).unwrap();
+        let fields = fields_of(dir.path(), "a.jpg");
+        assert_eq!(fields.rating, Some(4));
+        assert_eq!(fields.albums, [renamed]);
+        assert_eq!(fields.edit.as_deref(), Some(r#"{"v":1,"rotate":90}"#));
+        apply(dir.path(), "a.jpg", &Change::RemoveAlbum { id: summer.id }).unwrap();
+        apply(dir.path(), "a.jpg", &Change::Edit { recipe: None }).unwrap();
+        let fields = fields_of(dir.path(), "a.jpg");
+        assert!(fields.albums.is_empty() && fields.edit.is_none());
+        assert_eq!(fields.rating, Some(4));
+    }
+
+    #[test]
+    fn reads_changes_as_the_frontend_sends_them() {
+        let change: Change = serde_json::from_str(r#"{"kind":"addAlbum","album":{"id":"x","name":"Y"}}"#).unwrap();
+        assert_eq!(change, Change::AddAlbum { album: Album { id: "x".into(), name: "Y".into() } });
+        let change: Change = serde_json::from_str(r#"{"kind":"rating","stars":3}"#).unwrap();
+        assert_eq!(change, Change::Rating { stars: 3 });
     }
 }

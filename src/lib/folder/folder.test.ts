@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { byStars, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, byStars, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
-const entry = (name: string): Entry => ({ name, kind: "image", size: 1, modified: null, hasSidecar: false, rating: 0 });
+const entry = (name: string): Entry => ({
+  name,
+  kind: "image",
+  size: 1,
+  modified: null,
+  hasSidecar: false,
+  rating: 0,
+  taken: null,
+  tags: [],
+  albums: [],
+  edited: false,
+});
 
 describe("folder", () => {
   it("sorts by name as Finder does: numbers by value, case ignored", () => {
@@ -49,5 +60,13 @@ describe("folder", () => {
       [0, ["a.jpg", "c.jpg"]],
       [3, ["b.jpg"]],
     ]);
+  });
+
+  it("takes capture dates from the index only where they are new", () => {
+    const list = ["a.jpg", "b.jpg"].map(entry);
+    const next = applyTaken(list, { folder: "/x", entries: [{ name: "b.jpg", taken: "2019-07-14T10:00:00" }] });
+    expect(next?.[0]).toBe(list[0]);
+    expect(next?.[1].taken).toBe("2019-07-14T10:00:00");
+    expect(applyTaken(next ?? [], { folder: "/x", entries: [{ name: "b.jpg", taken: "2019-07-14T10:00:00" }] })).toBeNull();
   });
 });

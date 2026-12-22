@@ -25,6 +25,8 @@
     rate,
     retryPending,
     discardPending,
+    onIndexUpdated,
+    type IndexUpdate,
     type RateResult,
     type TrashResult,
   } from "$lib/folder/folder.svelte";
@@ -487,6 +489,7 @@
       listen("saved://changed", () => void loadSidebar()),
       listen("menu://save-folder", toggleSaved),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
+      listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),

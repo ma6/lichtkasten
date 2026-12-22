@@ -104,6 +104,8 @@ src-tauri/               Rust-Kern
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
+  src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
+  src/xmp.rs, sidecar.rs Begleitdateien lesen und schreiben (Sterne, Tags, Alben, Bearbeitung)
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
@@ -266,18 +268,47 @@ kommt aus `claim_generator_info`/`claim_generator`, sonst aus
 höchstens 64 MB (ohne Treffer etwa 40 ms), danach die Begleitdateien.
 Signaturen werden nicht geprüft.
 
-**Sterne:** `xmp.rs` liest und ändert `xmp:Rating` (Attribut oder Element)
-mit quick-xml, ohne Dateizugriff. Geändert werden nur die Bytes des Werts,
-alles andere bleibt Byte für Byte, auch xpacket und Kommentare; fehlt das
-Feld, kommt es an die erste `rdf:Description` direkt unter `rdf:RDF`.
-`sidecar.rs` schreibt `name.xmp` atomar (`.name.lk-<pid>.tmp`, dann
-umbenennen), nur wenn sich die Bytes ändern, nie für 0 Sterne ohne
-vorhandene Datei. Gibt es nur ein fremdes `stem.xmp`, ist dessen Inhalt der
+**Begleitdateien:** `xmp.rs` liest und ändert eine kleine Feldliste (`Prop`)
+mit quick-xml, ohne Dateizugriff: `xmp:Rating` (Sterne), `dc:subject` als
+`rdf:Bag` (Tags), `lichtkasten:albums` als Bag aus „ID Name“ (Alben) und
+`lichtkasten:edit` (Bearbeitungsrezept als JSON). Der Namensraum
+`lichtkasten` ist `https://github.com/ma6/lichtkasten/ns/1.0/`. Einfache
+Werte stehen als Attribut oder Element; geändert werden nur ihre Bytes. Eine
+Bag wird als ganzes Element ersetzt, mit dem Präfix und der Einrückung der
+Datei. Alles andere bleibt Byte für Byte, auch xpacket und Kommentare;
+fehlt ein Feld, kommt es an die erste `rdf:Description` direkt unter
+`rdf:RDF`, mit `xmlns`-Erklärung, wo nötig (`read`, `with`).
+`sidecar.rs` nimmt Änderungen als `Change` an (`update_sidecars`: `rating`,
+`addTag`, `removeTag`, `setTags`, `addAlbum`, `removeAlbum`, `renameAlbum`,
+`setAlbums`, `edit`) und schreibt `name.xmp` atomar (`.name.lk-<pid>.tmp`,
+dann umbenennen), nur wenn sich die Bytes ändern, nie für einen leeren Wert
+ohne vorhandene Datei. Tags gelten ohne Groß- und Kleinschreibung als
+gleich. Gibt es nur ein fremdes `stem.xmp`, ist dessen Inhalt der
 Ausgangspunkt. `-1` (Lightroom: abgelehnt) zählt als 0 und bleibt stehen.
-`scan_folder` liest die Sterne nur, wo ein Sidecar liegt. Im Frontend teilen
-sich Sterne und Papierkorb eine Rückgängig-Liste (`folder.svelte.ts`, 50
-Schritte); Fehlgeschlagenes steht in `folder.pending`, bis „Erneut
-versuchen“ oder „Verwerfen“ (liest den Wert neu aus der Datei).
+`scan_folder` liest Begleitdateien nur, wo eine liegt, und gibt Sterne,
+Tags, Album-IDs und „bearbeitet“ im `Entry` mit; `sidecar_fields` liest sie
+neu. Im Frontend teilen sich Sterne und Papierkorb eine Rückgängig-Liste
+(`folder.svelte.ts`, 50 Schritte); Fehlgeschlagenes steht in
+`folder.pending`, bis „Erneut versuchen“ oder „Verwerfen“ (liest den Wert
+neu aus der Datei).
+
+**Index:** `index.rs` hält in `~/Library/Caches/<identifier>/index.sqlite`
+(rusqlite mit gebündeltem SQLite, WAL), was aus Dateien und Begleitdateien
+gelesen wurde: je Foto Größe, mtime, Aufnahmedatum, Tags, Alben und die
+mtime der Begleitdatei (`PRAGMA user_version` 1). Er ist nur Cache: Ist die
+Datei kaputt oder von einer anderen Version, wird sie gelöscht und neu
+aufgebaut. Ein Hintergrund-Thread arbeitet eine Warteschlange von Ordnern ab:
+`scan_folder` stellt den offenen Ordner nach vorn (`read_first`), beim Start
+kommen gemerkte und zuletzt geöffnete dazu, `fs://changed` stößt die Nachlese
+an (`read_later`). Gelesen wird nur, was sich geändert hat: der Dateikopf
+über `ImageBackend::info` bei neuer Größe oder mtime, die Begleitdatei bei
+neuer mtime. Verschwundene Fotos fliegen raus. Aufnahmedaten gehen in Paketen
+als `index://updated` (`{folder, entries: [{name, taken}]}`) ans Hauptfenster
+und werden mit `onIndexUpdated` eingepflegt; was der Index schon weiß,
+liefert `scan_folder` gleich im `Entry`. Ändert Lichtkasten Begleitdateien,
+liest `sidecars_changed` sie neu ein und schickt `index://albums`. Abfragen:
+`known_albums` (ID, Name, Anzahl), `album_photos` (Pfade), `known_tags`
+(Tag, Anzahl, häufigste zuerst).
 
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft

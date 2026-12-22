@@ -15,6 +15,40 @@ export interface Entry {
   hasSidecar: boolean;
   /** Stars from the sidecar (#12), 0 to 5. */
   rating: number;
+  /** When it was taken, `2023-08-12T14:32:10`, once the index has read it. */
+  taken: string | null;
+  /** Tags from the sidecar (#16). */
+  tags: string[];
+  /** Ids of the albums it is in (#19). */
+  albums: string[];
+  /** The sidecar holds an edit (#20). */
+  edited: boolean;
+}
+
+/** Capture dates the index read in the background (src-tauri/src/index.rs). */
+export interface IndexUpdate {
+  folder: string;
+  entries: { name: string; taken: string | null }[];
+}
+
+/** Puts capture dates from the index into the open folder's entries. */
+export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entry[] | null {
+  const taken = new Map(update.entries.map((e) => [e.name, e.taken]));
+  let changed = false;
+  const next = entries.map((e) => {
+    const date = taken.get(e.name);
+    if (date === undefined || date === e.taken) return e;
+    changed = true;
+    return { ...e, taken: date };
+  });
+  return changed ? next : null;
+}
+
+/** `index://updated`: applied when it is about the open folder. */
+export function onIndexUpdated(update: IndexUpdate): void {
+  if (folder.path !== update.folder) return;
+  const next = applyTaken(folder.entries, update);
+  if (next) folder.entries = next;
 }
 
 export type FailReason = "notFound" | "notAFolder" | "deniedByMacos" | "noPermission" | "other";
@@ -345,10 +379,10 @@ function setStarsLocally(names: readonly string[], stars: number) {
 }
 
 async function write(path: string, names: string[], stars: number): Promise<{ name: string; error: SidecarError }[]> {
-  const results = await invoke<{ name: string; error: SidecarError | null }[]>("rate_photos", {
+  const results = await invoke<{ name: string; error: SidecarError | null }[]>("update_sidecars", {
     folder: path,
     names,
-    stars,
+    change: { kind: "rating", stars },
   });
   return results.filter((r) => r.error !== null) as { name: string; error: SidecarError }[];
 }
@@ -405,9 +439,9 @@ export async function discardPending(): Promise<void> {
   const names = [...folder.pending];
   folder.pending = new Set();
   if (!isTauri() || names.length === 0) return;
-  const ratings = await invoke<[string, number][]>("ratings_of", { folder: path, names });
+  const fields = await invoke<{ name: string; rating: number }[]>("sidecar_fields", { folder: path, names });
   if (folder.path !== path) return;
-  for (const [stars, group] of byStars(ratings)) setStarsLocally(group, stars);
+  for (const [stars, group] of byStars(fields.map((f) => [f.name, f.rating]))) setStarsLocally(group, stars);
 }
 
 export type UndoResult =

@@ -1,5 +1,6 @@
 mod ai;
 mod folder;
+mod index;
 mod menu;
 mod paths;
 mod recent;
@@ -353,6 +354,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             services::register(app.handle());
             app.manage(watch::Watch::start(app.handle().clone()));
+            app.manage(index::start(app.handle())?);
+            index::read_known(app.handle());
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -445,8 +448,11 @@ pub fn run() {
             saved::unsave_folder,
             saved::reorder_saved,
             watch::watch_folder,
-            sidecar::rate_photos,
-            sidecar::ratings_of,
+            sidecar::update_sidecars,
+            sidecar::sidecar_fields,
+            index::known_albums,
+            index::known_tags,
+            index::album_photos,
             paths::reveal_paths,
             paths::open_with_default_app,
             paths::copy_paths

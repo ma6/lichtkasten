@@ -246,10 +246,12 @@ them together with the photos in the Finder.
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
-- Thumbnails are kept in `~/Library/Caches/com.martin-gude.lichtkasten`, never
-  next to your photos. You can delete that folder at any time; Lichtkasten
-  makes the thumbnails again when it needs them. Your photos are only read,
-  never changed.
+- Thumbnails and a search index (capture dates, tags and albums of the
+  folders you open or save) are kept in
+  `~/Library/Caches/com.martin-gude.lichtkasten`, never next to your photos.
+  You can delete that folder at any time; Lichtkasten builds it again when it
+  needs it. Everything you set lives in the sidecar files, so nothing is lost.
+  Your photos are only read, never changed.
 - The lists of saved and recent folders are paths in
   `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
   Nothing about your photos is stored there.

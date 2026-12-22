@@ -88,6 +88,15 @@ pub struct Entry {
     pub has_sidecar: bool,
     /// Stars from the sidecar (#12), 0 to 5; 0 without one.
     pub rating: u8,
+    /// When it was taken (`2023-08-12T14:32:10`), if the index knows it
+    /// already; later ones come with `index://updated`.
+    pub taken: Option<String>,
+    /// Tags from the sidecar (#16).
+    pub tags: Vec<String>,
+    /// Ids of the albums it is in, from the sidecar (#19).
+    pub albums: Vec<String>,
+    /// The sidecar holds an edit recipe (#20).
+    pub edited: bool,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -114,13 +123,31 @@ pub enum ScanEvent {
 
 /// Reads `path` and streams what it finds. Runs on the blocking pool.
 #[tauri::command]
-pub async fn scan_folder(path: String, on_event: Channel<ScanEvent>) {
+pub async fn scan_folder(app: tauri::AppHandle, path: String, on_event: Channel<ScanEvent>) {
+    use tauri::Manager;
     crate::thumbs::scan_started();
     crate::blocking(move || {
-        scan(Path::new(&path), |event| {
+        let dir = Path::new(&path);
+        let index = app.try_state::<std::sync::Arc<crate::index::Index>>();
+        // Capture dates the index already knows go out with the entries.
+        let known = index.as_ref().map(|i| i.headers(dir)).unwrap_or_default();
+        scan(dir, |mut event| {
+            if let ScanEvent::Batch { entries } = &mut event {
+                for entry in entries {
+                    if let Some(header) = known.get(&entry.name)
+                        && header.size == entry.size
+                        && Some(header.mtime) == entry.modified
+                    {
+                        entry.taken.clone_from(&header.taken);
+                    }
+                }
+            }
             // The window may have closed meanwhile; nothing to tell then.
             let _ = on_event.send(event);
-        })
+        });
+        if let Some(index) = index {
+            index.read_first(dir.to_path_buf());
+        }
     })
     .await
 }
@@ -320,8 +347,19 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         .map(|d| d.as_millis() as u64);
     let has_sidecar = !kind.is_video() && has_sidecar(&name, lower_names);
     // Only photos with a sidecar cost a read, and those are few.
-    let rating = if has_sidecar { crate::sidecar::rating_of(dir, &name) } else { 0 };
-    Entry { name, kind, size: meta.len(), modified, has_sidecar, rating }
+    let fields = if has_sidecar { crate::sidecar::fields_of(dir, &name) } else { Default::default() };
+    Entry {
+        rating: crate::sidecar::stars(&fields),
+        taken: None,
+        albums: fields.albums.into_iter().map(|a| a.id).collect(),
+        edited: fields.edit.is_some(),
+        tags: fields.tags,
+        name,
+        kind,
+        size: meta.len(),
+        modified,
+        has_sidecar,
+    }
 }
 
 /// The entry for a single file, the same the scan would report (used when

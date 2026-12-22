@@ -49,6 +49,12 @@ impl Watch {
         std::thread::Builder::new()
             .name("watch".into())
             .spawn(move || bundle(rx, |dirs| {
+                // The index catches up with saved folders that are not open.
+                if let Some(index) = app.try_state::<std::sync::Arc<crate::index::Index>>() {
+                    for dir in &dirs {
+                        index.read_later(PathBuf::from(dir));
+                    }
+                }
                 let _ = app.emit_to("main", CHANGED_EVENT, dirs);
             }))
             .expect("watch thread");

@@ -12,7 +12,7 @@
 //! at screen size or full size, and cached like thumbnails. These never
 //! wait in the thumbnail queue: the photo looked at comes first.
 
-mod backend;
+pub(crate) mod backend;
 mod cache;
 #[cfg(target_os = "macos")]
 mod macos;
