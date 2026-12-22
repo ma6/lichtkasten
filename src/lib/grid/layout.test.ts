@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCell, gridLayout, moveSelection, scrollTopFor, cachedSize, sectionLayout, visibleRows, HEADING_HEIGHT } from "./layout";
+import { clampCell, gridLayout, moveSelection, returnScrollTop, scrollTopFor, cachedSize, sectionLayout, visibleRows, HEADING_HEIGHT } from "./layout";
 
 const plain = (width: number, cell: number, gap: number, count: number) =>
   sectionLayout(width, cell, gap, [{ dir: "", count }], false);
@@ -48,6 +48,21 @@ describe("scrollTopFor", () => {
     const row10 = 10 * layout.rowHeight;
     expect(scrollTopFor(60, 0, 600, layout)).toBeCloseTo(row10 + layout.size - 600);
     expect(scrollTopFor(60, row10 - 10, 600, layout)).toBe(row10 - 10);
+  });
+});
+
+describe("returnScrollTop", () => {
+  const layout = plain(1000, 160, 4, 100);
+  const row10 = 10 * layout.rowHeight;
+
+  it("keeps the place when the photo shows there", () => {
+    expect(returnScrollTop(60, row10 - 100, 600, layout)).toBe(row10 - 100);
+  });
+
+  it("puts the photo in the middle when it does not", () => {
+    expect(returnScrollTop(60, 0, 600, layout)).toBeCloseTo(row10 - (600 - layout.size) / 2);
+    expect(returnScrollTop(0, 2000, 600, layout)).toBe(0);
+    expect(returnScrollTop(99, 0, 600, layout)).toBeCloseTo(layout.height - 600);
   });
 });
 

@@ -136,6 +136,19 @@ export function scrollTopFor(index: number, scrollTop: number, viewport: number,
   return scrollTop;
 }
 
+/**
+ * Where to scroll when the grid comes back (from the single view): `scrollTop`
+ * as it was if the photo's row shows there in full, else with the row in the
+ * middle of the viewport.
+ */
+export function returnScrollTop(index: number, scrollTop: number, viewport: number, layout: Sections): number {
+  if (layout.photoRows.length === 0) return scrollTop;
+  const row = layout.list[layout.photoRows[photoRowOf(layout, index)]];
+  if (row.top >= scrollTop && row.top + row.height <= scrollTop + viewport) return scrollTop;
+  const max = Math.max(0, layout.height - viewport);
+  return Math.min(max, Math.max(0, row.top - (viewport - row.height) / 2));
+}
+
 /** Keys that move the selection, as Apple Photos and Finder do; up and down keep the column across headings. */
 export function moveSelection(index: number, key: string, layout: Sections, count: number, pageRows: number): number | null {
   if (count === 0) return null;

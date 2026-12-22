@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  /** Where the grid was scrolled when it went away (for the single view),
+   * so it comes back at the same place. */
+  let left: { path: string; top: number } | null = null;
+</script>
+
 <script lang="ts">
   // The photos of the open folder as a virtual grid (#6). Only the rows on
   // screen plus a small buffer are in the DOM, so 50,000 photos cost no
@@ -7,7 +13,7 @@
   // Focus stays on the grid itself and the selected cell is announced via
   // aria-activedescendant: cells come and go while scrolling, the focus
   // must not go with them.
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import { t } from "$lib/i18n/index.svelte";
@@ -16,6 +22,7 @@
     cachedSize,
     moveSelection,
     photoRowOf,
+    returnScrollTop,
     scrollTopFor,
     sectionLayout,
     visibleRows,
@@ -273,15 +280,32 @@
     });
   });
 
+  // Back from the single view: the place it had, or the current photo in
+  // the middle if that is elsewhere now.
+  let placed = false;
+  onDestroy(() => {
+    left = scroller ? { path, top: scroller.scrollTop } : null;
+  });
+
   // Keep the selection in view: after a click, a key, a photo opened from
   // outside, or when the slider changes the rows.
   $effect(() => {
     const index = selectedIndex;
     const current = layout;
     const height = viewport;
-    if (index < 0 || !scroller || height === 0) return;
+    if (!scroller || height === 0 || outerWidth === 0) return;
     untrack(() => {
       if (!scroller) return;
+      if (!placed) {
+        placed = true;
+        const before = left?.path === path ? left.top : 0;
+        left = null;
+        const target = index < 0 ? before : returnScrollTop(index, before - PADDING, height, current) + PADDING;
+        scroller.scrollTop = Math.max(0, target);
+        scrollTop = scroller.scrollTop;
+        return;
+      }
+      if (index < 0) return;
       const top = scroller.scrollTop;
       // In the first row, show the padding above it too.
       const first = photoRowOf(current, index) === 0;
