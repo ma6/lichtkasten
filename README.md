@@ -271,6 +271,9 @@ saves, **Cancel** leaves everything as it was.
   (yellower or bluer) fine-tune it; double-click a slider to reset it.
 - **Effects:** **Black and white**, a **Sepia** tone as strong as you like,
   and **Sharpen** for crisper details.
+- **Red eye:** **Fix automatically** finds faces and fixes red eyes from
+  the flash. If it misses one, **Fix by Hand** and click the eye; click a
+  circle again to take it away.
 - **Revert to Original** takes every change back.
 
 In the edit view ⌘Z and ⇧⌘Z undo and redo each step. Afterwards ⌘Z takes

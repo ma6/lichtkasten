@@ -380,6 +380,15 @@
     "effects": "Effekte",
     "mono": "Schwarzweiß",
     "sepia": "Sepia",
-    "sharpen": "Schärfen"
+    "sharpen": "Schärfen",
+    "redEye": "Rote Augen",
+    "redEyeAuto": "Automatisch korrigieren",
+    "redEyeTool": "Von Hand korrigieren",
+    "redEyeToolHint": "Klick auf ein rotes Auge. Ein Klick auf einen Kreis nimmt ihn wieder weg.",
+    "redEyeSize": "Größe des Kreises",
+    "redEyeAdded": "Auge korrigiert",
+    "redEyeRemoved": "Korrektur entfernt",
+    "redEyeRemove": "Korrektur entfernen",
+    "redEyeClear": "Alle {n} Korrekturen entfernen"
   }
 }

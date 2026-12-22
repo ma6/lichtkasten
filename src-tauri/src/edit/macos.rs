@@ -434,7 +434,7 @@ mod tests {
     fn renders_at_the_asked_size() {
         let dir = tempfile::tempdir().unwrap();
         let png = two_halves(dir.path());
-        let recipe = Recipe { auto: true, sharpen: 0.5, ..Recipe::default() };
+        let recipe = Recipe { auto: true, red_eye_auto: true, sharpen: 0.5, ..Recipe::default() };
         let (w, h, _) = look(&render(&png, &recipe, Some(100), Use::Thumbnail).unwrap(), &[]);
         assert_eq!((w, h), (100, 50));
         let (w, h, _) = look(&preview(&png, &recipe, 256).unwrap(), &[]);

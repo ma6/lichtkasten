@@ -155,6 +155,7 @@ auftauchen.
 | Automatisch verbessern | Auto Enhance | ein Klick für Helligkeit, Kontrast und Farbe (Core Image) |
 | Helligkeit, Lichter, Schatten, Kontrast, Sättigung, Wärme | Brightness, Highlights, Shadows, Contrast, Saturation, Warmth | Regler unter „Licht und Farbe“ (Light and colour), −100 bis +100, Doppelklick setzt zurück |
 | Schwarzweiß, Sepia, Schärfen | Black and white, Sepia, Sharpen | unter „Effekte“ (Effects); Sepia und Schärfen als Regler 0 bis 100 |
+| Rote Augen | red eye | „Automatisch korrigieren“ (Fix automatically), „Von Hand korrigieren“ (Fix by Hand): Klick aufs Auge setzt einen Kreis |
 | bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern | Save as Copy | bearbeitetes Bild als neue Datei neben dem Original |

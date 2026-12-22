@@ -17,10 +17,13 @@
     Steps,
     aspectOf,
     complete,
+    coverScale,
     dragCrop,
     fitAspect,
     isOriginal,
     rotated,
+    toOriginal,
+    toResult,
     type AspectChoice,
     type Crop,
     type Handle,
@@ -47,7 +50,9 @@
   const steps = new Steps(untrack(() => complete(before)));
   /** Bumped with every step, so the Undo state is reactive. */
   let stepCount = $state(0);
-  let tool = $state<"none" | "crop">("none");
+  let tool = $state<"none" | "crop" | "redEye">("none");
+  /** Size of the circle a click with the red-eye tool sets, in CSS pixels. */
+  let eyeSize = $state(14);
   let aspectChoice = $state<AspectChoice>("free");
   let portrait = $state(false);
   /** The crop while a handle is dragged. */
@@ -59,6 +64,8 @@
   let stageHeight = $state(0);
   let previewUrl = $state<string | null>(null);
   let natural = $state<{ width: number; height: number } | null>(null);
+  /** The recipe of the preview on screen (it lags behind while Rust renders). */
+  let shown = $state<Recipe | null>(null);
   let failed = $state(false);
 
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
@@ -82,6 +89,29 @@
   const frame = $derived(cropping && natural ? natural.width / natural.height : null);
   const aspect = $derived(frame ? aspectOf(aspectChoice, frame, portrait) : null);
   const crop = $derived(liveCrop ?? recipe.crop ?? WHOLE);
+  const fixingEyes = $derived(tool === "redEye");
+  /** Width / height of the turned photo, from the preview on screen. */
+  const shownFrame = $derived.by(() => {
+    if (!natural || !shown) return null;
+    const c = shown.crop ?? WHOLE;
+    return natural.width / c.w / (natural.height / c.h);
+  });
+  /** CSS pixels per unit of the original's long edge, on screen. */
+  const pxPerUnit = $derived.by(() => {
+    if (!box || !shown || shownFrame === null) return null;
+    const c = shown.crop ?? WHOLE;
+    const frameWidth = shownFrame >= 1 ? 1 : shownFrame;
+    const zoom = coverScale(shownFrame, 1, shown.straighten);
+    return box.width / ((c.w * frameWidth) / zoom);
+  });
+  /** The manual red-eye circles where they show on screen. */
+  const eyeMarks = $derived.by(() => {
+    if (!fixingEyes || !box || !shown || shownFrame === null || pxPerUnit === null) return [];
+    return recipe.redEyes.map((eye, i) => {
+      const p = toResult(eye, shown as Recipe, shownFrame as number);
+      return { i, x: box.x + p.x * box.width, y: box.y + p.y * box.height, r: eye.r * (pxPerUnit as number) };
+    });
+  });
   const changed = $derived.by(() => {
     void stepCount;
     return JSON.stringify(recipe) !== JSON.stringify(complete(before));
@@ -101,9 +131,10 @@
     do {
       again = false;
       try {
+        const asked = $state.snapshot(previewRecipe) as Recipe;
         const bytes = await invoke<ArrayBuffer>("edit_preview", {
           path,
-          recipe: $state.snapshot(previewRecipe),
+          recipe: asked,
           maxPx: previewSize,
         });
         const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
@@ -113,6 +144,7 @@
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = url;
         natural = { width: img.naturalWidth, height: img.naturalHeight };
+        shown = asked;
         failed = false;
       } catch {
         failed = true;
@@ -166,6 +198,31 @@
 
   function toggleCrop() {
     tool = cropping ? "none" : "crop";
+  }
+
+  function toggleRedEye() {
+    tool = fixingEyes ? "none" : "redEye";
+    if (fixingEyes) announce(t("edit.redEyeToolHint"));
+  }
+
+  /** A click with the red-eye tool: a circle there, on the original. */
+  function addEye(event: MouseEvent) {
+    if (!fixingEyes || !box || !shown || shownFrame === null || pxPerUnit === null) return;
+    const stageBox = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const p = {
+      x: (event.clientX - stageBox.left - box.x) / box.width,
+      y: (event.clientY - stageBox.top - box.y) / box.height,
+    };
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
+    const at = toOriginal(p, shown, shownFrame);
+    const r = Math.min(0.2, Math.max(0.001, eyeSize / pxPerUnit));
+    commit({ ...recipe, redEyes: [...recipe.redEyes, { x: at.x, y: at.y, r }] });
+    announce(t("edit.redEyeAdded"));
+  }
+
+  function removeEye(index: number) {
+    commit({ ...recipe, redEyes: recipe.redEyes.filter((_, i) => i !== index) });
+    announce(t("edit.redEyeRemoved"));
   }
 
   function chooseAspect(choice: AspectChoice, upright = portrait) {
@@ -223,7 +280,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (isTextField(event.target)) return;
     if (event.key === "Escape" || (event.key === "Enter" && cropping)) {
-      if (cropping) {
+      if (tool !== "none") {
         event.preventDefault();
         tool = "none";
       }
@@ -290,7 +347,13 @@
   </div>
 
   <div class="body">
-    <div class="stage" bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div
+      class={["stage", { "fixing-eyes": fixingEyes }]}
+      bind:clientWidth={stageWidth}
+      bind:clientHeight={stageHeight}
+      onclick={addEye}
+    >
       {#if failed && !previewUrl}
         <p class="text-secondary unreadable">{t("grid.unreadable", { name: entry.name })}</p>
       {:else if previewUrl && box}
@@ -303,6 +366,22 @@
           style:width="{box.width}px"
           style:height="{box.height}px"
         />
+        {#each eyeMarks as mark (mark.i)}
+          <button
+            class="eye"
+            type="button"
+            aria-label={t("edit.redEyeRemove")}
+            title={t("edit.redEyeRemove")}
+            style:left="{mark.x - mark.r}px"
+            style:top="{mark.y - mark.r}px"
+            style:width="{mark.r * 2}px"
+            style:height="{mark.r * 2}px"
+            onclick={(e) => {
+              e.stopPropagation();
+              removeEye(mark.i);
+            }}
+          ></button>
+        {/each}
         {#if cropping}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
@@ -413,6 +492,33 @@
         </label>
         {@render slider("sepia", t("edit.sepia"), 0)}
         {@render slider("sharpen", t("edit.sharpen"), 0)}
+      </section>
+
+      <section class="group">
+        <h3>{t("edit.redEye")}</h3>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={recipe.redEyeAuto}
+            onchange={(e) => commit({ ...recipe, redEyeAuto: e.currentTarget.checked })}
+          />
+          {t("edit.redEyeAuto")}
+        </label>
+        <button class={["button", "wide", { pressed: fixingEyes }]} type="button" aria-pressed={fixingEyes} onclick={toggleRedEye}>
+          {t("edit.redEyeTool")}
+        </button>
+        {#if fixingEyes}
+          <p class="hint text-secondary">{t("edit.redEyeToolHint")}</p>
+          <label class="slider">
+            <span class="label">{t("edit.redEyeSize")}</span>
+            <input type="range" min="4" max="48" step="1" bind:value={eyeSize} />
+          </label>
+        {/if}
+        {#if recipe.redEyes.length > 0}
+          <button class="button wide" type="button" onclick={() => commit({ ...recipe, redEyes: [] })}>
+            {t("edit.redEyeClear", { n: formatNumber(recipe.redEyes.length, i18n.locale) })}
+          </button>
+        {/if}
       </section>
 
       <button class="button wide reset" type="button" disabled={isOriginal(recipe)} onclick={reset}>
@@ -678,6 +784,28 @@
 
   .check input {
     accent-color: var(--accent);
+  }
+
+  .stage.fixing-eyes {
+    cursor: crosshair;
+  }
+
+  .eye {
+    position: absolute;
+    padding: 0;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .eye:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+  }
+
+  .hint {
+    margin: 0;
+    font-size: var(--font-size-sm);
   }
 
   .reset:disabled {

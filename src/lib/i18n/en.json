@@ -380,6 +380,15 @@
     "effects": "Effects",
     "mono": "Black and white",
     "sepia": "Sepia",
-    "sharpen": "Sharpen"
+    "sharpen": "Sharpen",
+    "redEye": "Red eye",
+    "redEyeAuto": "Fix automatically",
+    "redEyeTool": "Fix by Hand",
+    "redEyeToolHint": "Click a red eye. Click a circle to take it away again.",
+    "redEyeSize": "Circle size",
+    "redEyeAdded": "Eye fixed",
+    "redEyeRemoved": "Fix removed",
+    "redEyeRemove": "Remove Fix",
+    "redEyeClear": "Remove All {n} Fixes"
   }
 }
