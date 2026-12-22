@@ -123,6 +123,12 @@ auftauchen.
 | Einpassen | Zoom to Fit (Menü), Fit (Button) | das ganze Foto im Fenster, ⌘9 |
 | Informationen einblenden/ausblenden | Show Info, Hide Info | Menü „Darstellung“, ⌘I; Leiste rechts in der Einzelansicht |
 | Aufgenommen, Kamera, Objektiv, Maße, Ort | Taken, Camera, Lens, Dimensions, Location | Angaben in der Leiste; Fachangaben (Blende, Belichtungszeit, ISO, Brennweite) unter „Details“ |
+| Im Finder zeigen | Show in Finder | Kontextmenü; markiert Fotos oder Ordner im Finder |
+| Mit Standardprogramm öffnen | Open with Default App | Kontextmenü; das Programm, das macOS für den Dateityp nimmt |
+| Pfad kopieren, Pfade kopieren | Copy Path, Copy Paths | Kontextmenü; ein Pfad pro Zeile |
+| Zurück zur Übersicht | Back to Overview | Kontextmenü der Einzelansicht; der Button heißt kurz „Zurück“ |
+| Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
+| Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“; Tasten 0–5, „3 Sterne“, „1 Stern“, „keine Sterne“ |

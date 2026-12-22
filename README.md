@@ -195,6 +195,18 @@ it cannot save stars or tags there. If saving fails for another reason (the
 card was pulled out), the photo keeps a warning sign and the notice offers
 **Try Again** and **Discard**.
 
+### Right-click
+
+Right-click (or Control-click, or press ⇧F10) for what you can do right
+there. On photos: open, show the info, give stars, show in Finder, open
+with the app your Mac uses for that type (usually Preview), copy the path,
+move to the Trash. A right-click on a photo outside the selection selects
+that photo first, as in the Finder. Beside the photos: select all, larger
+or smaller thumbnails, save the folder. In the single view also the zoom
+steps and the way back, and in the sidebar open, expand, copy the path and
+the order of saved folders. What is not possible right now, such as stars
+in a read-only folder, is greyed out.
+
 ### Sidecar files
 
 Lichtkasten never writes into your photos. Stars go into a small sidecar

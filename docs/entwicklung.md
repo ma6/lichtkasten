@@ -268,6 +268,20 @@ sich Sterne und Papierkorb eine Rückgängig-Liste (`folder.svelte.ts`, 50
 Schritte); Fehlgeschlagenes steht in `folder.pending`, bis „Erneut
 versuchen“ oder „Verwerfen“ (liest den Wert neu aus der Datei).
 
+**Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
+fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft
+vorher `preventDefault()` auf (Svelte delegiert `contextmenu` an die Wurzel,
+die vor `window` dran ist). Textfelder bekommen Ausschneiden, Kopieren,
+Einsetzen und Alles auswählen als `PredefinedMenuItem`. Gebaut werden die
+Menüs in `src/lib/contextmenu.ts` (`popup`, `anchorOf`, `isMenuKey`): mit
+der Maus am Zeiger, mit ⇧F10 am fokussierten Element. Raster und
+Einzelansicht melden nur `onmenu`, den Inhalt baut `+page.svelte`, wo die
+Aktionen liegen. Ein Rechtsklick außerhalb der Auswahl wählt erst dieses
+Foto (`forMenu` in `selection.ts`). Im Finder zeigen, Mit
+Standardprogramm öffnen und Pfad kopieren laufen in Rust (`paths.rs`), damit
+der Opener-Bereich des Webviews auf Weblinks beschränkt bleibt; alle Pfade
+werden vorher geprüft, ein verschwundener stoppt den Befehl (`gone`).
+
 **Dateizugriff (TCC):** Lichtkasten läuft ohne Sandbox. macOS fragt trotzdem
 einmal pro geschütztem Bereich (Schreibtisch, Dokumente, Downloads,
 Wechseldatenträger, Netzlaufwerke); die Texte stehen in `Info.plist`
