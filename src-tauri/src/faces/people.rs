@@ -137,23 +137,51 @@ pub struct PhotoFace {
 pub struct PhotoGroup {
     pub name: Option<String>,
     pub faces: Vec<PhotoFace>,
+    /// Without a name: a person they look somewhat like, to offer.
+    pub suggestion: Option<String>,
 }
 
-/// The faces of a few photos in groups (#51): named ones by their name,
-/// unnamed ones like a part of a named person join them, the rest by how
-/// alike they look, single faces too. Named groups first, then by size.
-pub fn photo_groups(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) -> Vec<PhotoGroup> {
+/// The name of each face from the sidecar regions (overlap ≥ SAME_FACE).
+fn labels(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) -> Vec<Option<String>> {
+    let mut by_path: HashMap<&PathBuf, Vec<usize>> = HashMap::new();
+    for (i, f) in faces.iter().enumerate() {
+        by_path.entry(&f.path).or_default().push(i);
+    }
     let mut label: Vec<Option<String>> = vec![None; faces.len()];
     for (path, list) in regions {
+        let Some(ids) = by_path.get(path) else { continue };
         for r in list {
-            if let Some(i) = (0..faces.len()).find(|&i| {
+            if let Some(&i) = ids.iter().find(|&&i| {
                 let f = &faces[i];
-                &f.path == path && label[i].is_none() && overlap(centre(f.x, f.y, f.w, f.h), (r.x, r.y, r.w, r.h)) >= SAME_FACE
+                label[i].is_none() && overlap(centre(f.x, f.y, f.w, f.h), (r.x, r.y, r.w, r.h)) >= SAME_FACE
             }) {
                 label[i] = Some(r.name.clone());
             }
         }
     }
+    label
+}
+
+/// Every named person of the photo folders with the middles of their
+/// parts, sorted by name: what faces on chosen photos are compared with.
+pub fn named_parts(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) -> Vec<(String, Vec<Vec<f32>>)> {
+    let label = labels(faces, regions);
+    let mut by_name: HashMap<&str, Vec<&[f32]>> = HashMap::new();
+    for (i, name) in label.iter().enumerate() {
+        if let Some(name) = name {
+            by_name.entry(name).or_default().push(&faces[i].print);
+        }
+    }
+    let mut out: Vec<(String, Vec<Vec<f32>>)> = by_name.into_iter().map(|(name, prints)| (name.to_owned(), parts(&prints))).collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// The faces of a few photos in groups (#51): named ones by their name,
+/// unnamed ones like a part of a named person join them, the rest by how
+/// alike they look, single faces too. Named groups first, then by size.
+pub fn photo_groups(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], known: &[(String, Vec<Vec<f32>>)]) -> Vec<PhotoGroup> {
+    let label = labels(faces, regions);
     let mut names: Vec<String> = label.iter().flatten().cloned().collect::<HashSet<_>>().into_iter().collect();
     names.sort();
     let parts_of: Vec<Vec<Vec<f32>>> = names
@@ -171,12 +199,21 @@ pub fn photo_groups(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) ->
     }
     let to_face = |i: usize| PhotoFace { face: face_ref(&faces[i]), name: label[i].clone() };
     let mut out: Vec<PhotoGroup> =
-        names.into_iter().zip(joined).map(|(name, list)| PhotoGroup { name: Some(name), faces: list.into_iter().map(to_face).collect() }).collect();
+        names.into_iter().zip(joined).map(|(name, list)| PhotoGroup { name: Some(name), faces: list.into_iter().map(to_face).collect(), suggestion: None }).collect();
     out.sort_by(|a, b| b.faces.len().cmp(&a.faces.len()).then_with(|| a.name.cmp(&b.name)));
     let prints: Vec<&[f32]> = pool.iter().map(|&i| faces[i].print.as_slice()).collect();
     let qualities: Vec<f32> = pool.iter().map(|&i| faces[i].quality).collect();
     for group in groups(&prints, &qualities, SAME_PERSON) {
-        out.push(PhotoGroup { name: None, faces: group.into_iter().map(|g| to_face(pool[g])).collect() });
+        // Like a person named elsewhere: their name, close enough to be
+        // them as in the overview; a bit further off only offered.
+        let middle = unit_sum(&group.iter().map(|&g| prints[g]).collect::<Vec<_>>());
+        let near = known.iter().map(|(n, p)| (n, nearest(p, &middle))).min_by(|a, b| a.1.total_cmp(&b.1));
+        let (name, suggestion) = match near {
+            Some((n, d)) if d < SAME_PERSON => (Some(n.clone()), None),
+            Some((n, d)) if d < SUGGEST => (None, Some(n.clone())),
+            _ => (None, None),
+        };
+        out.push(PhotoGroup { name, faces: group.into_iter().map(|g| to_face(pool[g])).collect(), suggestion });
     }
     out
 }
@@ -359,7 +396,7 @@ mod tests {
             face("/c.jpg", 0, 0.5, [0.0, 0.0, 1.0], 0.6),
         ];
         let regions = vec![(PathBuf::from("/a.jpg"), vec![named("Anna", 0.1)])];
-        let found = photo_groups(&faces, &regions);
+        let found = photo_groups(&faces, &regions, &[]);
         type Shape<'a> = Vec<(Option<&'a str>, Vec<(&'a str, i64, Option<&'a str>)>)>;
         let shape: Shape = found
             .iter()
@@ -376,7 +413,24 @@ mod tests {
         );
         // A name somewhere else in the photo belongs to no face.
         let elsewhere = vec![(PathBuf::from("/c.jpg"), vec![named("Ben", 0.1)])];
-        assert!(photo_groups(&faces, &elsewhere).iter().all(|g| g.name.is_none()));
+        assert!(photo_groups(&faces, &elsewhere, &[]).iter().all(|g| g.name.is_none()));
+    }
+
+    #[test]
+    fn chosen_faces_take_or_offer_a_name_from_elsewhere() {
+        let near = (deg(SAME_PERSON) + deg(SUGGEST)) / 2.0;
+        let faces = vec![
+            face("/x.jpg", 0, 0.1, at(0.5), 0.9),
+            face("/x.jpg", 1, 0.5, at(near), 0.9),
+            face("/x.jpg", 2, 0.8, at(170.0), 0.9),
+        ];
+        let known = vec![("Anna".to_owned(), vec![crate::cleanup::measure::unit(at(0.0).to_vec())])];
+        let found = photo_groups(&faces, &[], &known);
+        let shape: Vec<(Option<&str>, Option<&str>)> = found.iter().map(|g| (g.name.as_deref(), g.suggestion.as_deref())).collect();
+        assert_eq!(shape, [(Some("Anna"), None), (None, Some("Anna")), (None, None)]);
+        let everyone = vec![face("/a.jpg", 0, 0.1, at(0.0), 0.9), face("/b.jpg", 0, 0.5, at(90.0), 0.9)];
+        let regions = vec![(PathBuf::from("/a.jpg"), vec![named("Anna", 0.1)])];
+        assert_eq!(named_parts(&everyone, &regions), known);
     }
 
     #[test]

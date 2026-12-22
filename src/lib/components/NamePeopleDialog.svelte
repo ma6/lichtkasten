@@ -129,17 +129,24 @@
               </button>
             {/each}
           </div>
-          <input
-            class="field"
-            type="text"
-            list="mark-names"
-            bind:value={values[g]}
-            placeholder={t("people.nameLabel")}
-            aria-label={t("people.nameLabel")}
-            onkeydown={(e) => {
-              if (e.key === "Enter") void save();
-            }}
-          />
+          <div class="name">
+            <input
+              class="field"
+              type="text"
+              list="mark-names"
+              bind:value={values[g]}
+              placeholder={t("people.nameLabel")}
+              aria-label={t("people.nameLabel")}
+              onkeydown={(e) => {
+                if (e.key === "Enter") void save();
+              }}
+            />
+            {#if group.suggestion && (values[g] ?? "").trim() === ""}
+              <button class="link" type="button" onclick={() => (values[g] = group.suggestion ?? "")}>
+                {t("people.markSuggest", { name: group.suggestion })}
+              </button>
+            {/if}
+          </div>
         </li>
       {/each}
     </ul>
@@ -249,6 +256,26 @@
   .face--out {
     opacity: 0.35;
     filter: grayscale(1);
+  }
+
+  .name {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+  }
+
+  .name .field {
+    width: 100%;
+  }
+
+  .link {
+    padding: 0;
+    font: inherit;
+    font-size: var(--font-size-sm);
+    color: var(--accent-ink);
+    background: none;
+    border: 0;
+    cursor: default;
   }
 
   .actions {

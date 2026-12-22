@@ -665,7 +665,8 @@
     "showHidden": "{n} ausgeblendete Personen anzeigen",
     "showHidden_one": "1 ausgeblendete Person anzeigen",
     "hideHidden": "Ausgeblendete Personen verbergen",
-    "hiddenLabel": "Ausgeblendete Personen"
+    "hiddenLabel": "Ausgeblendete Personen",
+    "markSuggest": "Ist das {name}?"
   },
   "photoFolders": {
     "title": "Fotoordner",

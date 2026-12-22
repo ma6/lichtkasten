@@ -586,7 +586,11 @@ markieren …“ (#51) im Kontextmenü gewählter Fotos ruft `faces_of_photos`:
 Noch nicht angesehene Fotos (`store::needs_look`) werden sofort angesehen
 und im Cache abgelegt (Fortschritt `faces://looking`, höchstens
 `CHOSEN_MAX` = 500 Fotos), dann gruppiert `people::photo_groups` nur ihre
-Gesichter, auch einzelne; Namen kommen frisch aus den Sidecars.
+Gesichter, auch einzelne; Namen kommen frisch aus den Sidecars. Eine
+unbenannte Gruppe vergleicht sich mit den Teilen aller benannten Personen
+der Fotoordner (`people::named_parts`): näher als `SAME_PERSON` steht der
+Name schon im Feld (wie in der Übersicht), näher als `SUGGEST` wird er als
+„Ist das …?“ angeboten (`PhotoGroup.suggestion`).
 `NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
 (`changesOf` in `src/lib/people.ts`). Ausblenden (#52): `faces/hidden.rs`
 hält unter `hiddenPeople` in `state.json` Namen und Mitten (`looks`)

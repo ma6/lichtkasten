@@ -665,7 +665,8 @@
     "showHidden": "Show {n} hidden people",
     "showHidden_one": "Show 1 hidden person",
     "hideHidden": "Don’t show hidden people",
-    "hiddenLabel": "Hidden people"
+    "hiddenLabel": "Hidden people",
+    "markSuggest": "Is this {name}?"
   },
   "photoFolders": {
     "title": "Photo Folders",

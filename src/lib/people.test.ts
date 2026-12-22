@@ -5,8 +5,8 @@ const face = (path: string, idx: number, name: string | null) => ({ path, idx, x
 
 describe("changesOf", () => {
   const groups: PhotoGroup[] = [
-    { name: "Anna", faces: [face("/a.jpg", 0, "Anna"), face("/b.jpg", 0, null), face("/c.jpg", 0, null)] },
-    { name: null, faces: [face("/a.jpg", 1, null)] },
+    { name: "Anna", faces: [face("/a.jpg", 0, "Anna"), face("/b.jpg", 0, null), face("/c.jpg", 0, null)], suggestion: null },
+    { name: null, faces: [face("/a.jpg", 1, null)], suggestion: null },
   ];
 
   it("names only faces whose name differs and leaves out those taken out", () => {

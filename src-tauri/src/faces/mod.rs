@@ -374,6 +374,7 @@ pub async fn faces_of_photos(
 ) -> Result<Vec<people::PhotoGroup>, ()> {
     let index = Arc::clone(&index);
     let faces = Arc::clone(&faces);
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || {
         let paths: Vec<PathBuf> = paths.into_iter().take(CHOSEN_MAX).map(PathBuf::from).collect();
         let todo: Vec<(&PathBuf, (i64, i64))> = if faces.enabled.load(Ordering::Relaxed) && model::ready() {
@@ -405,7 +406,9 @@ pub async fn faces_of_photos(
                 Some((p.clone(), crate::sidecar::fields_of(dir, file).regions))
             })
             .collect();
-        people::photo_groups(&found, &regions)
+        let everyone = store::faces_under(&index, &roots);
+        let known = people::named_parts(&everyone, &index.regions_under(&roots));
+        people::photo_groups(&found, &regions, &known)
     })
     .await)
 }

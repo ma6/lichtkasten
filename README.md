@@ -262,7 +262,10 @@ the more ages you name, the more faces find you by themselves.
 You can also name people right where you see them: select one photo or
 many (say, all photos of a party) and choose **Name People…** in the
 right-click menu, in the grid or the single view. Lichtkasten shows their
-faces, alike ones together in a row, and you give each row a name. Click a
+faces, alike ones together in a row, and you give each row a name. A row
+that looks like someone you named elsewhere has that name filled in
+already; if it only looks somewhat like them, **Is this …?** below the
+field offers the name with one click. Click a
 face to take it out of its row if it does not belong there. Photos not
 looked at yet are looked at right then.
 

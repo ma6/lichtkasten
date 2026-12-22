@@ -10,6 +10,8 @@ export interface PhotoFace extends FaceRef {
 export interface PhotoGroup {
   name: string | null;
   faces: PhotoFace[];
+  /** Without a name: a person they look somewhat like, to offer. */
+  suggestion: string | null;
 }
 
 /** Faces to give one name (null takes it away). */
