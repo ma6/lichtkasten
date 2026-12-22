@@ -106,7 +106,7 @@ src-tauri/               Rust-Kern
   src/photo_folders.rs   Fotoordner: Grundlage von Zeitleiste, Karte, Personen (Pfade in state.json, sonst Bilder)
   src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
   src/collections.rs     Sammlungen aus vielen Ordnern: Zeitleiste, Fotos eines Orts oder einer Person
-  src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs)
+  src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs), Ausgeblendete (hidden.rs, state.json)
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
@@ -588,7 +588,14 @@ und im Cache abgelegt (Fortschritt `faces://looking`, höchstens
 `CHOSEN_MAX` = 500 Fotos), dann gruppiert `people::photo_groups` nur ihre
 Gesichter, auch einzelne; Namen kommen frisch aus den Sidecars.
 `NamePeopleDialog.svelte` schreibt über `name_faces` nur geänderte Namen
-(`changesOf` in `src/lib/people.ts`). Kalibrieren:
+(`changesOf` in `src/lib/people.ts`). Ausblenden (#52): `faces/hidden.rs`
+hält unter `hiddenPeople` in `state.json` Namen und Mitten (`looks`)
+unbenannter Gruppen, nicht im Cache, damit es dessen Löschen übersteht;
+`analyse` setzt `Person.hidden`, wenn der Name passt oder eine Mitte
+näher als `SAME_PERSON` an einem `look` liegt (so auch mit neuen Fotos und
+nach dem Benennen), und schlägt ausgeblendete Gruppen nicht vor.
+`hide_people(ids, hide)` rechnet die Personen neu aus und trägt sie ein
+oder aus. Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=1.05 cargo test --release face_sheets -- --ignored --nocapture`
 schreibt einen Kontaktbogen der Gruppen und `aligned.ppm` mit den ersten
 ausgerichteten Gesichtern (nur lesend). `SAME_PERSON` 1,05: Von 1,0 bis 1,1

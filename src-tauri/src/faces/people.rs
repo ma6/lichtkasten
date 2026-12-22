@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use super::hidden::Hidden;
 use super::store::StoredFace;
 use super::{distance, groups, unit_sum, GROUP_MIN, MIN_QUALITY, SAME_PERSON};
 use crate::sidecar::{overlap, SAME_FACE};
@@ -38,6 +39,11 @@ pub struct Person {
     pub paths: Vec<String>,
     /// For a named person: how many unnamed groups may be them too (#49).
     pub suggested: usize,
+    /// Hidden from the overview (#52).
+    pub hidden: bool,
+    /// How they look: the middles of their parts, for hiding (#52).
+    #[serde(skip)]
+    pub middles: Vec<Vec<f32>>,
 }
 
 fn face_ref(f: &StoredFace) -> FaceRef {
@@ -54,7 +60,7 @@ fn person(id: String, name: Option<String>, mut faces: Vec<(FaceRef, f32)>) -> P
     let cover = faces[0].0.clone();
     let mut seen = HashSet::new();
     let paths = faces.iter().filter(|(f, _)| seen.insert(f.path.clone())).map(|(f, _)| f.path.clone()).collect();
-    Person { id, name, cover, faces: faces.into_iter().map(|(f, _)| f).collect(), paths, suggested: 0 }
+    Person { id, name, cover, faces: faces.into_iter().map(|(f, _)| f).collect(), paths, suggested: 0, hidden: false, middles: Vec::new() }
 }
 
 /// An unnamed group is suggested for a person (#49) when its middle is
@@ -91,20 +97,26 @@ struct Analysis {
 
 /// The people in the photos: named ones first (most photos first), then
 /// groups of alike faces without a name.
-pub fn people(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &HashSet<(PathBuf, i64, String)>) -> Vec<Person> {
-    analyse(faces, regions, rejects).people
+pub fn people(
+    faces: &[StoredFace],
+    regions: &[(PathBuf, Vec<Region>)],
+    rejects: &HashSet<(PathBuf, i64, String)>,
+    hidden: &Hidden,
+) -> Vec<Person> {
+    analyse(faces, regions, rejects, hidden).people
 }
 
 /// Unnamed groups that may be `name` too (#49), nearest first; none a face
-/// of which you said is not them. A group near two people is suggested for
-/// the nearer one.
+/// of which you said is not them, none hidden (#52). A group near two
+/// people is suggested for the nearer one.
 pub fn suggestions(
     faces: &[StoredFace],
     regions: &[(PathBuf, Vec<Region>)],
     rejects: &HashSet<(PathBuf, i64, String)>,
+    hidden: &Hidden,
     name: &str,
 ) -> Vec<Person> {
-    let found = analyse(faces, regions, rejects);
+    let found = analyse(faces, regions, rejects, hidden);
     let list = found.suggested.get(name).cloned().unwrap_or_default();
     list.into_iter().take(SUGGEST_MAX).map(|i| found.people[i].clone()).collect()
 }
@@ -169,7 +181,12 @@ pub fn photo_groups(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)]) ->
     out
 }
 
-fn analyse(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &HashSet<(PathBuf, i64, String)>) -> Analysis {
+fn analyse(
+    faces: &[StoredFace],
+    regions: &[(PathBuf, Vec<Region>)],
+    rejects: &HashSet<(PathBuf, i64, String)>,
+    hidden: &Hidden,
+) -> Analysis {
     let mut by_path: HashMap<&PathBuf, Vec<usize>> = HashMap::new();
     for (i, f) in faces.iter().enumerate() {
         by_path.entry(&f.path).or_default().push(i);
@@ -234,7 +251,15 @@ fn analyse(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &H
     // 3. The rest in groups of alike faces.
     let prints: Vec<&[f32]> = pool.iter().map(|&i| faces[i].print.as_slice()).collect();
     let qualities: Vec<f32> = pool.iter().map(|&i| faces[i].quality).collect();
-    let mut out: Vec<Person> = named.into_iter().map(|(name, list)| person(format!("n:{name}"), Some(name), list)).collect();
+    let mut out: Vec<Person> = named
+        .into_iter()
+        .map(|(name, list)| {
+            let mut p = person(format!("n:{name}"), Some(name.clone()), list);
+            p.middles = by_name.iter().find(|(n, _)| *n == name).map(|(_, parts)| parts.clone()).unwrap_or_default();
+            p.hidden = hidden.hides(Some(&name), &p.middles);
+            p
+        })
+        .collect();
     out.sort_by(|a, b| b.paths.len().cmp(&a.paths.len()).then_with(|| a.name.cmp(&b.name)));
     let mut near: Vec<(f32, String, usize)> = Vec::new();
     for group in groups(&prints, &qualities, SAME_PERSON) {
@@ -245,7 +270,14 @@ fn analyse(faces: &[StoredFace], regions: &[(PathBuf, Vec<Region>)], rejects: &H
         let first = &faces[pool[group[0]]];
         let id = format!("g:{}#{}", first.path.to_string_lossy(), first.idx);
         let middle = unit_sum(&group.iter().map(|&g| prints[g]).collect::<Vec<_>>());
-        out.push(person(id, None, list));
+        let mut p = person(id, None, list);
+        p.hidden = hidden.hides(None, std::slice::from_ref(&middle));
+        p.middles = vec![middle.clone()];
+        let shown = !p.hidden;
+        out.push(p);
+        if !shown {
+            continue;
+        }
         // Who this group may be, unless you said no for one of its faces.
         let said_no = |name: &str| group.iter().any(|&g| rejected(&faces[pool[g]], name));
         let best = by_name
@@ -308,7 +340,7 @@ mod tests {
             // A name another program set where no face was found.
             (PathBuf::from("/z.jpg"), vec![named("Anna", 0.7)]),
         ];
-        let people = people(&faces, &regions, &HashSet::new());
+        let people = people(&faces, &regions, &HashSet::new(), &Hidden::default());
         assert_eq!(people.len(), 2, "{people:?}");
         assert_eq!(people[0].name.as_deref(), Some("Anna"));
         assert_eq!(people[0].paths, ["/a.jpg", "/b.jpg", "/z.jpg"]);
@@ -352,7 +384,7 @@ mod tests {
         let faces = vec![face("/a.jpg", 0, 0.1, [1.0, 0.0, 0.0], 0.9), face("/b.jpg", 0, 0.5, [0.98, 0.05, 0.0], 0.8)];
         let regions = vec![(PathBuf::from("/a.jpg"), vec![named("Anna", 0.1)])];
         let rejects = HashSet::from([(PathBuf::from("/b.jpg"), 0, "Anna".to_owned())]);
-        let people = people(&faces, &regions, &rejects);
+        let people = people(&faces, &regions, &rejects, &Hidden::default());
         assert_eq!(people[0].paths, ["/a.jpg"]);
     }
 
@@ -385,7 +417,7 @@ mod tests {
             .iter()
             .map(|p| (PathBuf::from(p), vec![named("Anna", 0.1)]))
             .collect();
-        let people = people(&faces, &regions, &HashSet::new());
+        let people = people(&faces, &regions, &HashSet::new(), &Hidden::default());
         let mut anna = people[0].paths.clone();
         anna.sort();
         assert_eq!(anna, ["/gross1.jpg", "/gross2.jpg", "/kind1.jpg", "/kind2.jpg", "/neu-gross.jpg", "/neu-kind.jpg"]);
@@ -407,16 +439,39 @@ mod tests {
             (PathBuf::from("/a1.jpg"), vec![named("Anna", 0.1)]),
             (PathBuf::from("/a2.jpg"), vec![named("Anna", 0.1)]),
         ];
-        let found = suggestions(&faces, &regions, &HashSet::new(), "Anna");
+        let found = suggestions(&faces, &regions, &HashSet::new(), &Hidden::default(), "Anna");
         let firsts: Vec<&str> = found.iter().map(|p| p.paths[0].as_str()).collect();
         assert_eq!(firsts.len(), 2, "{firsts:?}");
         assert!(firsts[0].starts_with("/g1-") && firsts[1].starts_with("/g0-"), "nearest first: {firsts:?}");
-        assert!(suggestions(&faces, &regions, &HashSet::new(), "Ben").is_empty());
-        assert_eq!(people(&faces, &regions, &HashSet::new())[0].suggested, 2, "the count beside Anna");
+        assert!(suggestions(&faces, &regions, &HashSet::new(), &Hidden::default(), "Ben").is_empty());
+        assert_eq!(people(&faces, &regions, &HashSet::new(), &Hidden::default())[0].suggested, 2, "the count beside Anna");
 
         let no = HashSet::from([(PathBuf::from("/g1-0.jpg"), 0, "Anna".to_owned())]);
-        let after = suggestions(&faces, &regions, &no, "Anna");
+        let after = suggestions(&faces, &regions, &no, &Hidden::default(), "Anna");
         assert!(after.iter().all(|p| !p.paths[0].starts_with("/g1-")), "said no");
+    }
+
+    #[test]
+    fn hidden_people_are_marked_and_not_suggested() {
+        let mut faces = vec![face("/a1.jpg", 0, 0.1, at(0.0), 0.9), face("/a2.jpg", 0, 0.1, at(1.0), 0.9)];
+        let near = (deg(SAME_PERSON) + deg(SUGGEST)) / 2.0;
+        for j in 0..3 {
+            faces.push(face(&format!("/g-{j}.jpg"), 0, 0.5, at(near + j as f32 * 0.5), 0.8));
+        }
+        let regions = vec![
+            (PathBuf::from("/a1.jpg"), vec![named("Anna", 0.1)]),
+            (PathBuf::from("/a2.jpg"), vec![named("Anna", 0.1)]),
+        ];
+        let shown = people(&faces, &regions, &HashSet::new(), &Hidden::default());
+        assert_eq!(shown.len(), 2);
+        assert!(shown.iter().all(|p| !p.hidden));
+        let mut hidden = Hidden::default();
+        hidden.hide(None, &shown[1].middles);
+        let found = people(&faces, &regions, &HashSet::new(), &hidden);
+        assert_eq!(found.iter().map(|p| p.hidden).collect::<Vec<_>>(), [false, true]);
+        assert_eq!(found[0].suggested, 0, "a hidden group is no suggestion");
+        hidden.hide(Some("Anna"), &[]);
+        assert!(people(&faces, &regions, &HashSet::new(), &hidden)[0].hidden);
     }
 
     /// How long the people take for many faces:
@@ -448,7 +503,7 @@ mod tests {
             })
             .collect();
         let start = std::time::Instant::now();
-        let found = people(&faces, &[], &HashSet::new());
+        let found = people(&faces, &[], &HashSet::new(), &Hidden::default());
         println!("{} faces, {} people in {:?}", faces.len(), found.len(), start.elapsed());
     }
 }

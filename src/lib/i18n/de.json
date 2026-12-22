@@ -657,7 +657,15 @@
     "markTakeIn": "Wieder aufnehmen",
     "markCancel": "Abbrechen",
     "markTooMany": "Personen markieren geht für höchstens {n} Fotos auf einmal",
-    "marked": "Namen gespeichert"
+    "marked": "Namen gespeichert",
+    "hide": "Ausblenden",
+    "unhide": "Einblenden",
+    "hideChosen": "{n} Personen ausblenden",
+    "unhideChosen": "{n} Personen einblenden",
+    "showHidden": "{n} ausgeblendete Personen anzeigen",
+    "showHidden_one": "1 ausgeblendete Person anzeigen",
+    "hideHidden": "Ausgeblendete Personen verbergen",
+    "hiddenLabel": "Ausgeblendete Personen"
   },
   "photoFolders": {
     "title": "Fotoordner",

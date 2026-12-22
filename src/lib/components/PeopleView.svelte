@@ -16,6 +16,8 @@
     paths: string[];
     /** For a named person: how many unnamed groups may be them too (#49). */
     suggested: number;
+    /** Hidden from the overview (#52). */
+    hidden: boolean;
   }
 </script>
 
@@ -56,6 +58,10 @@
   let chosen = $state<string[]>([]);
   /** The person whose suggestions are open. */
   let suggesting = $state<string | null>(null);
+  /** Whether the hidden people show below the others (#52). */
+  let showHidden = $state(false);
+  const shown = $derived((people ?? []).filter((p) => !p.hidden));
+  const hiddenPeople = $derived((people ?? []).filter((p) => p.hidden));
   /** Every name there is, for the name field. */
   const names = $derived((people ?? []).flatMap((p) => (p.name ? [p.name] : [])));
 
@@ -131,17 +137,39 @@
     const anchor = anchorOf(event, event.currentTarget as Element);
     if (chosen.length >= 2 && chosen.includes(person.id)) {
       const several = chosenPeople();
-      void popup([{ text: t("people.mergeChosen", { count: several.length, n: formatNumber(several.length, i18n.locale) }), action: () => mergeAll(several) }], anchor);
+      const n = formatNumber(several.length, i18n.locale);
+      const allHidden = several.every((p) => p.hidden);
+      void popup(
+        [
+          { text: t("people.mergeChosen", { count: several.length, n }), action: () => mergeAll(several) },
+          {
+            text: allHidden ? t("people.unhideChosen", { n }) : t("people.hideChosen", { n }),
+            action: () => void hide(several, !allHidden),
+          },
+        ],
+        anchor,
+      );
       return;
     }
     void popup(
       [
         { text: t("people.show"), action: () => onopen(person) },
         { text: person.name ? t("people.rename") : t("people.name"), action: () => (naming = person.id) },
-        ...(person.name ? [{ text: t("people.suggestMenu", { name: person.name }), action: () => (suggesting = person.name) }] : []),
+        ...(person.name && !person.hidden
+          ? [{ text: t("people.suggestMenu", { name: person.name }), action: () => (suggesting = person.name) }]
+          : []),
+        { text: person.hidden ? t("people.unhide") : t("people.hide"), action: () => void hide([person], !person.hidden) },
       ],
       anchor,
     );
+  }
+
+  /** Hides people from the overview or shows them again (#52). */
+  async function hide(list: Person[], on: boolean) {
+    if (!isTauri()) return;
+    chosen = [];
+    await invoke("hide_people", { ids: list.map((p) => p.id), hide: on });
+    await load();
   }
 
   /** Several people into one: the biggest named one keeps its name; without a name, the first asks for one. */
@@ -270,78 +298,94 @@
       {/each}
     </datalist>
     <ul class="grid" aria-label={t("people.label")}>
-      {#each people as person (person.id)}
-        <li>
-          {#if naming === person.id}
-            <div class="person">
-              <FaceThumb {...person.cover} size={FACE} />
-              <input
-                class="field"
-                type="text"
-                value={person.name ?? ""}
-                aria-label={t("people.nameLabel")}
-                placeholder={t("people.nameLabel")}
-                spellcheck="false"
-                autocomplete="off"
-                list="people-names"
-                {@attach focusField}
-                onkeydown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === "Enter") void commitNaming(person, e.currentTarget.value);
-                  else if (e.key === "Escape") {
-                    naming = null;
-                    mergeWith = [];
-                  }
-                }}
-                onblur={(e) => void commitNaming(person, e.currentTarget.value)}
-              />
-            </div>
-          {:else}
-            <button
-              type="button"
-              class={[
-                "person",
-                {
-                  over: over === person.id,
-                  chosen: chosen.includes(person.id),
-                  dragging: drag?.moved && (drag.from.id === person.id || (chosen.includes(drag.from.id) && chosen.includes(person.id))),
-                },
-              ]}
-              data-person={person.id}
-              aria-pressed={chosen.length > 0 ? chosen.includes(person.id) : undefined}
-              onclick={(e) => {
-                if (dragged) return;
-                if (e.metaKey) toggleChosen(person);
-                else onopen(person);
-              }}
-              oncontextmenu={(e) => onmenu(e, person)}
-              onpointerdown={(e) => onpointerdown(e, person)}
-              {onpointermove}
-              onpointerup={(e) => void onpointerup(e)}
-              onpointercancel={() => {
-                drag = null;
-                over = null;
-              }}
-            >
-              <FaceThumb {...person.cover} size={FACE} />
-              <span class={["name", { "text-secondary": !person.name }]}>{label(person)}</span>
-              <span class="count text-secondary">
-                {t("people.photos", { count: person.paths.length, n: formatNumber(person.paths.length, i18n.locale) })}
-              </span>
-            </button>
-            {#if !person.name}
-              <button class="link" type="button" onclick={() => (naming = person.id)}>{t("people.name")}</button>
-            {:else if person.suggested > 0}
-              <button class="link" type="button" onclick={() => (suggesting = person.name)}>
-                {t("people.suggested", { count: person.suggested, n: formatNumber(person.suggested, i18n.locale) })}
-              </button>
-            {/if}
-          {/if}
-        </li>
+      {#each shown as person (person.id)}
+        <li>{@render entry(person)}</li>
       {/each}
     </ul>
+    {#if hiddenPeople.length > 0}
+      <button class="link more" type="button" aria-expanded={showHidden} onclick={() => (showHidden = !showHidden)}>
+        {showHidden
+          ? t("people.hideHidden")
+          : t("people.showHidden", { count: hiddenPeople.length, n: formatNumber(hiddenPeople.length, i18n.locale) })}
+      </button>
+      {#if showHidden}
+        <ul class="grid hidden-people" aria-label={t("people.hiddenLabel")}>
+          {#each hiddenPeople as person (person.id)}
+            <li>{@render entry(person)}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
   {/if}
 </section>
+
+{#snippet entry(person: Person)}
+  {#if naming === person.id}
+    <div class="person">
+      <FaceThumb {...person.cover} size={FACE} />
+      <input
+        class="field"
+        type="text"
+        value={person.name ?? ""}
+        aria-label={t("people.nameLabel")}
+        placeholder={t("people.nameLabel")}
+        spellcheck="false"
+        autocomplete="off"
+        list="people-names"
+        {@attach focusField}
+        onkeydown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") void commitNaming(person, e.currentTarget.value);
+          else if (e.key === "Escape") {
+            naming = null;
+            mergeWith = [];
+          }
+        }}
+        onblur={(e) => void commitNaming(person, e.currentTarget.value)}
+      />
+    </div>
+  {:else}
+    <button
+      type="button"
+      class={[
+        "person",
+        {
+          over: over === person.id,
+          chosen: chosen.includes(person.id),
+          dragging: drag?.moved && (drag.from.id === person.id || (chosen.includes(drag.from.id) && chosen.includes(person.id))),
+        },
+      ]}
+      data-person={person.id}
+      aria-pressed={chosen.length > 0 ? chosen.includes(person.id) : undefined}
+      onclick={(e) => {
+        if (dragged) return;
+        if (e.metaKey) toggleChosen(person);
+        else onopen(person);
+      }}
+      oncontextmenu={(e) => onmenu(e, person)}
+      onpointerdown={(e) => onpointerdown(e, person)}
+      {onpointermove}
+      onpointerup={(e) => void onpointerup(e)}
+      onpointercancel={() => {
+        drag = null;
+        over = null;
+      }}
+    >
+      <FaceThumb {...person.cover} size={FACE} />
+      <span class={["name", { "text-secondary": !person.name }]}>{label(person)}</span>
+      <span class="count text-secondary">
+        {t("people.photos", { count: person.paths.length, n: formatNumber(person.paths.length, i18n.locale) })}
+      </span>
+    </button>
+    {#if !person.name}
+      <button class="link" type="button" onclick={() => (naming = person.id)}>{t("people.name")}</button>
+    {:else if person.suggested > 0}
+      <button class="link" type="button" onclick={() => (suggesting = person.name)}>
+        {t("people.suggested", { count: person.suggested, n: formatNumber(person.suggested, i18n.locale) })}
+      </button>
+    {/if}
+  {/if}
+{/snippet}
 
 {#if suggesting !== null}
   <SuggestionsDialog
@@ -461,6 +505,15 @@
     border: var(--border-width) solid var(--accent);
     border-radius: var(--radius);
     outline: none;
+  }
+
+  .more {
+    display: block;
+    margin: var(--space-5) 0 var(--space-3);
+  }
+
+  .hidden-people .person {
+    opacity: 0.55;
   }
 
   .link {

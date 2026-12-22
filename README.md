@@ -266,6 +266,12 @@ faces, alike ones together in a row, and you give each row a name. Click a
 face to take it out of its row if it does not belong there. Photos not
 looked at yet are looked at right then.
 
+To clear up **People**, right-click a person (or several, picked with
+⌘-click) and choose **Hide**. Hidden people stay out of the overview and
+of **Is This Also …?**, also with new photos of them; their photos and
+names stay as they are. **Show … hidden people** below the others lists
+them again, and **Show** in the right-click menu brings one back.
+
 Apple’s Vision framework finds the faces and their eyes, nose and mouth;
 each face is then set straight and compared with SFace, a small face
 recognition model that comes with the app (from the OpenCV model zoo,
@@ -520,10 +526,12 @@ them together with the photos in the Finder.
   You can delete that folder at any time; Lichtkasten builds it again when it
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
   Your photos are only read, never changed.
-- The lists of saved and recent folders, the photos in the tray and new,
-  still empty albums are kept in
+- The lists of saved and recent folders, the photos in the tray, new,
+  still empty albums and the people you hid under **People** are kept in
   `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
-  Nothing about your photos is stored there.
+  A hidden person is kept by name, or, without a name, as a list of numbers
+  describing how their face looks, so they stay hidden in new photos too.
+  Nothing else about your photos is stored there.
 
 ## Good to know
 

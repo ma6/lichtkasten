@@ -568,6 +568,7 @@ pub fn run() {
             faces::people_list,
             faces::name_faces,
             faces::faces_of_photos,
+            faces::hide_people,
             faces::reject_face,
             faces::reject_faces,
             faces::person_suggestions,

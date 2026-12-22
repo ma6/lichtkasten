@@ -18,6 +18,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::index::Index;
 
 pub mod align;
+pub mod hidden;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod model;
@@ -288,12 +289,40 @@ pub fn faces_status(faces: State<'_, Arc<Faces>>) -> Status {
 pub async fn people_list(app: AppHandle, index: State<'_, Arc<Index>>) -> Result<Vec<people::Person>, ()> {
     let index = Arc::clone(&index);
     let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
+    let hidden = hidden::load(&app);
     Ok(crate::blocking(move || {
         let faces = store::faces_under(&index, &roots);
         let regions = index.regions_under(&roots);
-        people::people(&faces, &regions, &store::rejects(&index))
+        people::people(&faces, &regions, &store::rejects(&index), &hidden)
     })
     .await)
+}
+
+/// Hides people from the overview (`hide`), or shows them again (#52),
+/// by the ids people_list gave.
+#[tauri::command]
+pub async fn hide_people(app: AppHandle, index: State<'_, Arc<Index>>, ids: Vec<String>, hide: bool) -> Result<(), ()> {
+    let index = Arc::clone(&index);
+    let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
+    crate::blocking(move || {
+        let mut hidden = hidden::load(&app);
+        let faces = store::faces_under(&index, &roots);
+        let regions = index.regions_under(&roots);
+        for person in people::people(&faces, &regions, &store::rejects(&index), &hidden.clone()) {
+            if !ids.contains(&person.id) {
+                continue;
+            }
+            if hide {
+                hidden.hide(person.name.as_deref(), &person.middles);
+            } else {
+                hidden.show(person.name.as_deref(), &person.middles);
+            }
+        }
+        hidden::save(&app, &hidden);
+        let _ = app.emit_to("main", CHANGED_EVENT, ());
+    })
+    .await;
+    Ok(())
 }
 
 /// Unnamed groups that may be `name` too (#49), nearest first.
@@ -301,10 +330,11 @@ pub async fn people_list(app: AppHandle, index: State<'_, Arc<Index>>) -> Result
 pub async fn person_suggestions(app: AppHandle, index: State<'_, Arc<Index>>, name: String) -> Result<Vec<people::Person>, ()> {
     let index = Arc::clone(&index);
     let roots: Vec<PathBuf> = crate::photo_folders::roots(&app);
+    let hidden = hidden::load(&app);
     Ok(crate::blocking(move || {
         let faces = store::faces_under(&index, &roots);
         let regions = index.regions_under(&roots);
-        people::suggestions(&faces, &regions, &store::rejects(&index), &name)
+        people::suggestions(&faces, &regions, &store::rejects(&index), &hidden, &name)
     })
     .await)
 }
