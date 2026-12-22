@@ -95,6 +95,7 @@
   },
   "grid": {
     "size": "Thumbnail size",
+    "sizeShort": "Size",
     "video": "Video",
     "unreadable": "“{name}” can’t be shown",
     "sort": "Order",

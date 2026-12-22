@@ -1307,23 +1307,28 @@
             {t("grid.subfolders")}
           </label>
           {/if}
-          <select class="sort" value={sortChoice} aria-label={t("grid.sort")} title={t("grid.sort")} onchange={onSortChoice}>
-            {#each SORT_CHOICES as choice (choice)}
-              <option value={choice}>{sortLabel(choice)}</option>
-            {/each}
-          </select>
-          <input
-            class="size"
-            type="range"
-            min={CELL_MIN}
-            max={CELL_MAX}
-            step="1"
-            value={settings.thumbSize}
-            aria-label={t("grid.size")}
-            title={t("grid.size")}
-            oninput={onSizeInput}
-            onchange={onSizeChange}
-          />
+          <label class="labelled">
+            {t("grid.sort")}
+            <select class="sort" value={sortChoice} onchange={onSortChoice}>
+              {#each SORT_CHOICES as choice (choice)}
+                <option value={choice}>{sortLabel(choice)}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="labelled" title={t("grid.size")}>
+            {t("grid.sizeShort")}
+            <input
+              class="size"
+              type="range"
+              min={CELL_MIN}
+              max={CELL_MAX}
+              step="1"
+              value={settings.thumbSize}
+              aria-label={t("grid.size")}
+              oninput={onSizeInput}
+              onchange={onSizeChange}
+            />
+          </label>
           </div>
         </div>
         {#if !folder.writable}
@@ -1663,11 +1668,16 @@
     flex: none;
   }
 
-  .deep {
+  .deep,
+  .labelled {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
     white-space: nowrap;
+  }
+
+  .labelled {
+    gap: var(--space-2);
   }
 
   .search {
