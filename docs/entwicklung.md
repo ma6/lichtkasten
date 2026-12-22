@@ -582,7 +582,12 @@ ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
 schreibt einen Kontaktbogen der Gruppen und `aligned.ppm` mit den ersten
 ausgerichteten Gesichtern (nur lesend). `SAME_PERSON` 1,05: Von 1,0 bis 1,1
 waren die Gruppen gleich und sauber, ab 1,2 mischten sich Fremde;
-`SUGGEST` 1,15. Frontend:
+`SUGGEST` 1,15. Mit deinen Namen:
+`LK_INDEX=<Kopie von index.sqlite> LK_FACES_OUT=<dir> cargo test --release named_sheets -- --ignored --nocapture`
+zeigt je benannter Person, wie nah unbenannte Gesichter kommen, nach Güte
+getrennt, und einen Bogen davon; daraus `MIN_QUALITY` 0,1 (Gesichter mit
+Güte 0,1–0,35 innerhalb `SAME_PERSON` waren alle richtig; zwischen 1,05 und
+1,15 gemischt, darüber fast nur Fremde). Frontend:
 `PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
 Zusammenlegen per Ziehen oder ⌘-Klick-Auswahl und „Zusammenlegen …“;
 ohne Namen fragt das Ziel nach einem; das Namensfeld schlägt vorhandene

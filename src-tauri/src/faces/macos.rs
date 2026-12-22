@@ -233,3 +233,104 @@ fn face_sheets() {
     let sheet = CGBitmapContextCreateImage(Some(&context)).unwrap();
     std::fs::write(Path::new(&out).join(format!("groups-{threshold}.jpg")), io::jpeg(&sheet, 0.8).unwrap()).unwrap();
 }
+
+/// Calibration with your names (#50): `LK_INDEX=<copy of index.sqlite>
+/// LK_FACES_OUT=<dir> cargo test --release named_sheets -- --ignored --nocapture`.
+/// For each named person: how near the faces without a name come, by how
+/// well they are caught, and a sheet per person of those just inside and
+/// just outside SAME_PERSON (only reads).
+#[cfg(test)]
+#[test]
+#[ignore]
+fn named_sheets() {
+    use objc2_core_graphics::CGBitmapContextCreateImage;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    let (Ok(db), Ok(out)) = (std::env::var("LK_INDEX"), std::env::var("LK_FACES_OUT")) else { return };
+    let index = crate::index::Index::open(Path::new(&db));
+    let all = [PathBuf::from("/")];
+    let faces = super::store::faces_under(&index, &all);
+    let regions = index.regions_under(&all);
+    let mut by_path: HashMap<&PathBuf, Vec<usize>> = HashMap::new();
+    for (i, f) in faces.iter().enumerate() {
+        by_path.entry(&f.path).or_default().push(i);
+    }
+    let mut label: Vec<Option<String>> = vec![None; faces.len()];
+    for (path, list) in &regions {
+        for r in list {
+            if let Some(&i) = by_path.get(path).and_then(|ids| {
+                ids.iter().find(|&&i| {
+                    let f = &faces[i];
+                    label[i].is_none()
+                        && crate::sidecar::overlap(super::people::centre(f.x, f.y, f.w, f.h), (r.x, r.y, r.w, r.h)) >= crate::sidecar::SAME_FACE
+                })
+            }) {
+                label[i] = Some(r.name.clone());
+            }
+        }
+    }
+    let mut names: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, l) in label.iter().enumerate() {
+        if let Some(n) = l {
+            names.entry(n.clone()).or_default().push(i);
+        }
+    }
+    println!("{} faces, {} named", faces.len(), label.iter().flatten().count());
+    std::fs::create_dir_all(&out).unwrap();
+    for (name, ids) in &names {
+        if ids.len() < 5 {
+            continue;
+        }
+        let prints: Vec<&[f32]> = ids.iter().map(|&i| faces[i].print.as_slice()).collect();
+        let parts = super::people::parts(&prints);
+        let q: Vec<f32> = ids.iter().map(|&i| faces[i].quality).collect();
+        let mut near: Vec<(f32, usize)> = (0..faces.len())
+            .filter(|&i| label[i].is_none())
+            .map(|i| (super::people::nearest(&parts, &faces[i].print), i))
+            .filter(|(d, _)| *d < 1.3)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let count = |lo: f32, hi: f32, qlo: f32, qhi: f32| {
+            near.iter().filter(|(d, i)| *d >= lo && *d < hi && faces[*i].quality >= qlo && faces[*i].quality < qhi).count()
+        };
+        println!(
+            "{name}: {} named (quality min {:.2}), {} parts; unnamed d<1.05: q<0.2 {} · 0.2–0.35 {} · ≥0.35 {}; 1.05–1.15: {} · {} · {}; 1.15–1.3: {} · {} · {}",
+            ids.len(),
+            q.iter().cloned().fold(1.0, f32::min),
+            parts.len(),
+            count(0.0, 1.05, 0.0, 0.2), count(0.0, 1.05, 0.2, 0.35), count(0.0, 1.05, 0.35, 2.0),
+            count(1.05, 1.15, 0.0, 0.2), count(1.05, 1.15, 0.2, 0.35), count(1.05, 1.15, 0.35, 2.0),
+            count(1.15, 1.3, 0.0, 0.2), count(1.15, 1.3, 0.2, 0.35), count(1.15, 1.3, 0.35, 2.0),
+        );
+        // Rows: low quality inside, 1.05–1.15, 1.15–1.3 (14 each, nearest first).
+        const CELL: usize = 64;
+        const COLS: usize = 14;
+        let pick = |lo: f32, hi: f32, qhi: f32| -> Vec<usize> {
+            near.iter().filter(|(d, i)| *d >= lo && *d < hi && faces[*i].quality < qhi).map(|(_, i)| *i).take(COLS * 2).collect()
+        };
+        let rows: Vec<Vec<usize>> = vec![ids.iter().copied().take(COLS).collect(), pick(0.0, 1.05, 0.35), pick(1.05, 1.15, 2.0), pick(1.15, 1.3, 2.0)];
+        let lines: Vec<Vec<usize>> = rows.iter().flat_map(|r| r.chunks(COLS).map(|c| c.to_vec()).collect::<Vec<_>>()).collect();
+        let (w, h) = (COLS * CELL, lines.len().max(1) * CELL);
+        let space = CGColorSpace::new_device_rgb().unwrap();
+        let context = unsafe {
+            CGBitmapContextCreate(std::ptr::null_mut(), w, h, 8, 0, Some(&space), CGImageAlphaInfo::NoneSkipLast.0)
+        }
+        .unwrap();
+        for (row, line) in lines.iter().enumerate() {
+            for (col, &i) in line.iter().enumerate() {
+                let f = &faces[i];
+                let Ok(image) = io::photo(&f.path, SIZE) else { continue };
+                let (iw, ih) = (CGImage::width(Some(&image)) as f64, CGImage::height(Some(&image)) as f64);
+                let crop = CGRect { origin: CGPoint { x: f.x * iw, y: f.y * ih }, size: CGSize { width: f.w * iw, height: f.h * ih } };
+                let Some(cut) = CGImage::with_image_in_rect(Some(&image), crop) else { continue };
+                let rect = CGRect {
+                    origin: CGPoint { x: (col * CELL) as f64, y: (h - (row + 1) * CELL) as f64 },
+                    size: CGSize { width: CELL as f64, height: CELL as f64 },
+                };
+                CGContext::draw_image(Some(&context), rect, Some(&cut));
+            }
+        }
+        let sheet = CGBitmapContextCreateImage(Some(&context)).unwrap();
+        std::fs::write(Path::new(&out).join(format!("named-{name}.jpg")), io::jpeg(&sheet, 0.8).unwrap()).unwrap();
+    }
+}

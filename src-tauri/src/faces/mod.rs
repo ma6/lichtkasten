@@ -27,7 +27,10 @@ pub mod store;
 /// Faces smaller than this share of the photo's height are left out.
 pub const MIN_FACE: f64 = 0.04;
 /// Faces caught worse than this are not grouped (blurred, turned away).
-pub const MIN_QUALITY: f32 = 0.35;
+/// With SFace (#50) low marks still match well: on sheets of named people
+/// (`named_sheets`), faces from 0.1 to 0.35 within SAME_PERSON were all the
+/// right person, and most old photos score below 0.35.
+pub const MIN_QUALITY: f32 = 0.1;
 /// Faces whose SFace prints (#50) are closer than this count as the same
 /// person. Chosen from contact sheets of 400 real photos: from 1.0 to 1.1
 /// the groups were the same and clean, at 1.2 different children and a

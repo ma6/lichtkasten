@@ -69,7 +69,7 @@ pub const SUGGEST_MAX: usize = 12;
 /// The middles of a person's parts (#49): their named faces in groups of
 /// alike ones, as a face changes over the years. Parts of two faces or
 /// more; only single faces if there is nothing else.
-fn parts(prints: &[&[f32]]) -> Vec<Vec<f32>> {
+pub(crate) fn parts(prints: &[&[f32]]) -> Vec<Vec<f32>> {
     let qualities = vec![1.0; prints.len()];
     let found = groups(prints, &qualities, SAME_PERSON);
     let middle = |g: &Vec<usize>| unit_sum(&g.iter().map(|&i| prints[i]).collect::<Vec<_>>());
@@ -78,7 +78,7 @@ fn parts(prints: &[&[f32]]) -> Vec<Vec<f32>> {
 }
 
 /// The distance to the nearest of `parts`.
-fn nearest(parts: &[Vec<f32>], print: &[f32]) -> f32 {
+pub(crate) fn nearest(parts: &[Vec<f32>], print: &[f32]) -> f32 {
     parts.iter().map(|m| distance(m, print)).fold(f32::MAX, f32::min)
 }
 
