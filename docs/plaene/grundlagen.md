@@ -220,6 +220,8 @@ Gemeinsamer Plan: [ordnen-bearbeiten.md](ordnen-bearbeiten.md).
 
 ### prio-c
 
+Gemeinsamer Plan: [zeitleiste-karte-personen.md](zeitleiste-karte-personen.md).
+
 - #28 Gesichter erkennen, nur auf dem Gerät
 - #29 Fotos mit GPS-Daten auf einer Karte
 - #30 Collage
