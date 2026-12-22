@@ -85,7 +85,8 @@
     "expand": "Unterordner aufklappen",
     "collapse": "Unterordner zuklappen",
     "gone": "„{name}“ ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
-    "tags": "Tags …"
+    "tags": "Tags …",
+    "showInFolder": "Im Ordner zeigen"
   },
   "tree": {
     "label": "Ordnerbaum",
@@ -514,5 +515,17 @@
     "close": "Schließen",
     "previous": "Vorheriges Foto",
     "next": "Nächstes Foto"
+  },
+  "overview": {
+    "title": "Übersicht",
+    "noSaved": "Merk dir Ordner, damit ihre Fotos hier erscheinen."
+  },
+  "timeline": {
+    "title": "Zeitleiste",
+    "note": "Zeitleiste: Fotos aus deinen gemerkten Ordnern, neueste zuerst",
+    "noDate": "Ohne Datum",
+    "years": "Jahre",
+    "noSaved": "Merk dir Ordner mit „Ordner merken“ im Menü Datei oder im Kontextmenü eines Ordners, damit ihre Fotos hier erscheinen.",
+    "empty": "In deinen gemerkten Ordnern hat Lichtkasten noch keine Fotos gefunden. Er liest sie im Hintergrund und zeigt sie hier, sobald sie da sind."
   }
 }

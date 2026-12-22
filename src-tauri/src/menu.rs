@@ -61,6 +61,8 @@ pub const EXPORT_ID: &str = "export";
 pub const SLIDESHOW_ID: &str = "slideshow";
 /// View › Tidy Up… (#42, #43); the frontend shows it.
 pub const CLEANUP_ID: &str = "cleanup";
+/// The overviews of the saved folders (#31, #29, #28).
+pub const TIMELINE_ID: &str = "timeline";
 
 /// What the grid is sorted by, as the frontend reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -190,6 +192,7 @@ pub struct Labels {
     pub find: &'static str,
     pub slideshow: &'static str,
     pub cleanup: &'static str,
+    pub timeline: &'static str,
     pub image: &'static str,
     pub edit_photo: &'static str,
     pub rotate_right: &'static str,
@@ -246,6 +249,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Suchen",
             slideshow: "Diashow",
             cleanup: "Aufräumen\u{202f}…",
+            timeline: "Zeitleiste",
             image: "Bild",
             edit_photo: "Foto bearbeiten",
             rotate_right: "Nach rechts drehen",
@@ -299,6 +303,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Find",
             slideshow: "Slideshow",
             cleanup: "Tidy Up…",
+            timeline: "Timeline",
             image: "Image",
             edit_photo: "Edit Photo",
             rotate_right: "Rotate Clockwise",
@@ -411,6 +416,8 @@ pub fn build<R: Runtime>(
         l.view,
         true,
         &[
+            &MenuItem::with_id(app, TIMELINE_ID, l.timeline, true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
             // As in Preview. ⌘= is where + sits on a US keyboard; macOS
             // moves it to + on others, and the WebView takes ⌘+ as well.
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}in"), l.zoom_in, true, Some("CmdOrCtrl+="))?,

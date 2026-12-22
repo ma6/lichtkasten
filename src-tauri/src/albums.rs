@@ -66,17 +66,11 @@ pub fn create_album(app: AppHandle, name: String) -> Album {
 pub async fn album_entries(index: State<'_, Arc<Index>>, id: String) -> Result<Vec<Entry>, ()> {
     let paths = index.album_members(&id);
     Ok(crate::blocking(move || {
-        paths
-            .iter()
-            .filter_map(|path| {
-                let mut entry = folder::entry_at(path)?;
-                // Only photos the sidecar still puts into the album.
-                if !entry.albums.contains(&id) {
-                    return None;
-                }
-                entry.name = path.to_string_lossy().trim_start_matches('/').to_owned();
-                Some(entry)
-            })
+        folder::entries_at(&paths)
+            .into_iter()
+            // Only photos the sidecar still puts into the album.
+            .filter(|(_, entry)| entry.albums.contains(&id))
+            .map(|(path, entry)| crate::collections::named_by_path(&path, entry))
             .collect()
     })
     .await)

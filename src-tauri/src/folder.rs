@@ -466,6 +466,32 @@ pub fn entry_at(path: &Path) -> Option<Entry> {
     Some(entry_for(path.parent()?, name, kind, &meta, &lower))
 }
 
+/// The entries for many files in many folders, each folder read once
+/// (albums, the timeline #31). Files that are gone or no photo are left
+/// out; the order of `paths` stays.
+pub fn entries_at(paths: &[PathBuf]) -> Vec<(PathBuf, Entry)> {
+    let mut folders: std::collections::HashMap<PathBuf, Option<HashSet<String>>> = Default::default();
+    paths
+        .iter()
+        .filter_map(|path| {
+            let dir = path.parent()?;
+            let name = path.file_name()?.to_str()?.to_owned();
+            let kind = kind_of(&name)?;
+            let lower = folders.entry(dir.to_path_buf()).or_insert_with(|| {
+                std::fs::read_dir(dir).ok().map(|read| {
+                    read.filter_map(|e| e.ok()?.file_name().into_string().ok()).map(|n| n.to_lowercase()).collect()
+                })
+            });
+            let lower = lower.as_ref()?;
+            if !lower.contains(&name.to_lowercase()) {
+                return None;
+            }
+            let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
+            Some((path.clone(), entry_for(dir, name, kind, &meta, lower)))
+        })
+        .collect()
+}
+
 fn has_sidecar(name: &str, lower_names: &HashSet<String>) -> bool {
     let name = name.to_lowercase();
     if lower_names.contains(&format!("{name}.xmp")) {

@@ -198,6 +198,19 @@ album only in folders it knows: the saved and recently opened ones and
 their subfolders. Open or save a folder once, and its photos show up in
 their albums.
 
+### Timeline
+
+**Timeline** at the top of the sidebar (or **View → Timeline**) shows the
+photos and videos of all your saved folders and their subfolders in one
+grid, newest first, with a heading for each month. The years at the right
+edge jump to a year; drag along them to scroll through the years. A photo
+without a capture date counts with the date it was last changed. Right-click
+a photo and choose **Show in Folder** to open the folder it is in.
+
+Only saved folders are in the timeline: save a folder with **File → Save
+Folder**, and Lichtkasten reads its photos in the background. The first time
+this takes a while for many photos; after that only what changed is read.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date
@@ -408,8 +421,8 @@ them together with the photos in the Finder.
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
-- Thumbnails and a search index (capture dates, tags and albums of the
-  folders you open or save, and what **Tidy Up** measured: sharpness,
+- Thumbnails and a search index (capture dates, places, tags and albums of
+  the folders you open or save, and what **Tidy Up** measured: sharpness,
   brightness and a fingerprint of each photo for finding similar ones,
   worked out on your Mac with Apple’s Vision framework) are kept in
   `~/Library/Caches/com.martin-gude.lichtkasten`, never next to your photos.

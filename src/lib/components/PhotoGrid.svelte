@@ -31,6 +31,7 @@
   } from "$lib/grid/layout";
   import { EMPTY, click, forMenu, moveTo, type Selection } from "$lib/grid/selection";
   import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
+  import { markAt, yearMarks } from "$lib/timeline";
 
   interface Props {
     /** Folder path the entries are in. */
@@ -56,6 +57,12 @@
     headings?: boolean;
     /** The heading of the folder itself. */
     rootLabel?: string;
+    /** Groups by something else than the folder, the month in the timeline (#31). */
+    groupOf?: (entry: Entry) => string;
+    /** The heading of such a group. */
+    groupLabel?: (key: string) => string;
+    /** The years at the right edge, to jump and scroll through the timeline. */
+    scrubber?: boolean;
     /** The photo whose name is being edited under its thumbnail (#27). */
     renaming?: string | null;
     /** The new stem, or null when renaming was cancelled. */
@@ -82,6 +89,9 @@
     onmenu,
     headings = false,
     rootLabel = "",
+    groupOf,
+    groupLabel = (key: string) => key,
+    scrubber = false,
     renaming = null,
     onrenamed = () => {},
     ondropfolder = () => {},
@@ -207,18 +217,20 @@
   /** The folder a name is in, relative to `path`: "" or `2023/Urlaub`. */
   const dirOf = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf("/")));
   /** Runs of photos in the same folder, in grid order (#14). */
+  const grouped = $derived(headings || groupOf !== undefined);
   const groups = $derived.by(() => {
-    if (!headings) return [{ dir: "", count: entries.length }];
+    if (!grouped) return [{ dir: "", count: entries.length }];
+    const keyOf = groupOf ?? ((entry: Entry) => dirOf(entry.name));
     const list: Group[] = [];
     for (const entry of entries) {
-      const dir = dirOf(entry.name);
+      const dir = keyOf(entry);
       const last = list.at(-1);
       if (last && last.dir === dir) last.count++;
       else list.push({ dir, count: 1 });
     }
     return list;
   });
-  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, headings));
+  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, grouped));
   const range = $derived(visibleRows(scrollTop - PADDING, viewport, layout, BUFFER));
   // Nothing before the grid knows its size: with a width of 0 it would
   // ask for hundreds of thumbnails for cells one pixel wide.
@@ -267,7 +279,44 @@
   }
 
   function headingText(dir: string): string {
+    if (groupOf) return groupLabel(dir);
     return dir === "" ? rootLabel : dir.split("/").join(" › ");
+  }
+
+  // --- Years at the edge (#31) ---------------------------------------------
+
+  /** Where each year's first heading sits. */
+  const marks = $derived.by(() => {
+    if (!scrubber) return [];
+    const firsts = new Map(yearMarks(groups.map((g) => g.dir)).map((m) => [m.key, m.year]));
+    const list: { year: string; top: number }[] = [];
+    for (const r of layout.list) {
+      const year = r.heading !== null ? firsts.get(r.heading) : undefined;
+      if (year !== undefined) {
+        firsts.delete(r.heading as string);
+        list.push({ year, top: r.top });
+      }
+    }
+    return list;
+  });
+  /** The year at the top of the grid now. */
+  const currentYear = $derived.by(() => {
+    let year = marks[0]?.year;
+    for (const m of marks) if (m.top <= scrollTop) year = m.year;
+    return year;
+  });
+  let scrubbing = false;
+
+  function jumpTo(mark: { top: number } | undefined) {
+    if (!mark || !scroller) return;
+    stopPlacing();
+    scroller.scrollTop = mark.top;
+  }
+
+  function scrubAt(event: PointerEvent) {
+    const bar = event.currentTarget as HTMLElement;
+    const box = bar.getBoundingClientRect();
+    jumpTo(markAt(marks, (event.clientY - box.top) / Math.max(1, box.height)));
   }
 
   // Another folder: start at the top with a clean slate.
@@ -541,6 +590,33 @@
   </div>
 </div>
 
+{#if scrubber && marks.length > 1}
+  <div
+    class="years"
+    role="group"
+    aria-label={t("timeline.years")}
+    onpointerdown={(e) => {
+      scrubbing = true;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      scrubAt(e);
+    }}
+    onpointermove={(e) => {
+      if (scrubbing) scrubAt(e);
+    }}
+    onpointerup={() => (scrubbing = false)}
+    onpointercancel={() => (scrubbing = false)}
+  >
+    {#each marks as mark (mark.year)}
+      <button
+        type="button"
+        class={["year", { current: mark.year === currentYear }]}
+        aria-current={mark.year === currentYear ? "true" : undefined}
+        onclick={() => jumpTo(mark)}>{mark.year}</button
+      >
+    {/each}
+  </div>
+{/if}
+
 {#if drag}
   <div class="drag-ghost" style:transform="translate({drag.x + 12}px, {drag.y + 12}px)" aria-hidden="true">
     {drag.names.length === 1 ? drag.names[0].slice(drag.names[0].lastIndexOf("/") + 1) : t("files.dragMany", { n: drag.names.length })}
@@ -662,6 +738,39 @@
     outline: none;
     user-select: text;
     -webkit-user-select: text;
+  }
+
+  .years {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-1);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  .year {
+    padding: 0 var(--space-1);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: default;
+  }
+
+  .year:hover,
+  .year.current {
+    color: var(--accent);
+  }
+
+  .year.current {
+    font-weight: var(--font-weight-semibold);
   }
 
   .drag-ghost {

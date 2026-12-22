@@ -85,7 +85,8 @@
     "expand": "Expand Subfolders",
     "collapse": "Collapse Subfolders",
     "gone": "“{name}” is no longer there. It may have been moved or deleted in the Finder.",
-    "tags": "Tags…"
+    "tags": "Tags…",
+    "showInFolder": "Show in Folder"
   },
   "tree": {
     "label": "Folder tree",
@@ -514,5 +515,17 @@
     "close": "Close",
     "previous": "Previous Photo",
     "next": "Next Photo"
+  },
+  "overview": {
+    "title": "Overview",
+    "noSaved": "Save folders so their photos appear here."
+  },
+  "timeline": {
+    "title": "Timeline",
+    "note": "Timeline: photos from your saved folders, newest first",
+    "noDate": "No Date",
+    "years": "Years",
+    "noSaved": "Save folders with “Save Folder” in the File menu or a folder’s context menu, so their photos appear here.",
+    "empty": "Lichtkasten hasn’t found any photos in your saved folders yet. It reads them in the background and shows them here as they come."
   }
 }

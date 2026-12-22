@@ -56,6 +56,19 @@ export function subfolderPrefix(root: string, dir: string): string | null {
 
 /** `index://updated`: applied when it is about the open folder, or with subfolders (#14) one below it. */
 export function onIndexUpdated(update: IndexUpdate): void {
+  if (folder.collection?.kind === "timeline") {
+    // New photos in the saved folders: read the timeline again, calmly.
+    const prefix = subfolderPrefix("/", update.folder) ?? "";
+    const next = applyTaken(folder.entries, { folder: "/", entries: update.entries.map((e) => ({ ...e, name: prefix + e.name })) });
+    if (next) folder.entries = next;
+    if (timelineTimer === undefined) {
+      timelineTimer = setTimeout(() => {
+        timelineTimer = undefined;
+        void refreshFolder();
+      }, TIMELINE_CALM_MS);
+    }
+    return;
+  }
   const prefix = subfolderPrefix(folder.path, update.folder);
   if (prefix === null || (prefix !== "" && !folder.deep)) return;
   const entries = prefix === "" ? update.entries : update.entries.map((e) => ({ ...e, name: prefix + e.name }));
@@ -126,7 +139,25 @@ export const folder = $state({
   deep: false,
   /** An album is shown instead of a folder (#19): `path` is then "/". */
   album: null as { id: string; name: string } | null,
+  /** The timeline, a place or a person instead of a folder (#31, #29, #28): `path` is "/". */
+  collection: null as Collection | null,
 });
+
+/**
+ * Photos from many folders shown as one (#31, #29, #28), as an album is:
+ * the timeline of the saved folders, the photos of a place on the map, the
+ * photos of a person. `paths` for a place or a person.
+ */
+export type Collection = { kind: "timeline" | "place" | "person"; name: string; paths?: string[] };
+
+/** An album or a collection is shown: photos from many folders under "/". */
+export function isVirtual(): boolean {
+  return folder.album !== null || folder.collection !== null;
+}
+
+/** How long the timeline waits for more news from the index before it reads again. */
+const TIMELINE_CALM_MS = 3000;
+let timelineTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** The photos as the grid shows them: sorted and narrowed by the search. */
 const shown = $derived.by(() => {
@@ -164,7 +195,7 @@ async function loadFolderSettings(path: string, mine: number) {
 
 /** Shows the photos of the subfolders too, or no longer (#14); read again at once. */
 export async function setDeep(deep: boolean): Promise<void> {
-  if (deep === folder.deep || folder.status === "idle" || folder.album) return;
+  if (deep === folder.deep || folder.status === "idle" || isVirtual()) return;
   const path = folder.path;
   folder.deep = deep;
   sessionDeep.set(path, deep);
@@ -179,13 +210,20 @@ export async function setDeep(deep: boolean): Promise<void> {
   if (folder.path === path) await openFolder(path, { keepSelection: true });
 }
 
+/** Under which name the session keeps the sort order of what is shown. */
+function sortKeyOf(): string {
+  if (folder.album) return `album:${folder.album.id}`;
+  if (folder.collection) return `${folder.collection.kind}:`;
+  return folder.path;
+}
+
 /** Sorts the grid; remembered in the folder file, or for the session if it is read-only. */
 export async function setSort(order: SortOrder): Promise<void> {
   if (order.key === folder.sort.key && order.desc === folder.sort.desc) return;
-  const path = folder.album ? `album:${folder.album.id}` : folder.path;
+  const path = sortKeyOf();
   folder.sort = order;
   sessionSorts.set(path, order);
-  if (!isTauri() || !folder.writable || folder.album) return;
+  if (!isTauri() || !folder.writable || isVirtual()) return;
   try {
     await invoke("set_folder_setting", { folder: path, key: "sort", value: isDefaultSort(order) ? null : order });
     sessionSorts.delete(path);
@@ -217,7 +255,7 @@ export function setSelection(next: Selection): void {
 /** Counts calls, so events of a scan that was overtaken are dropped. */
 let generation = 0;
 
-export async function openFolder(path: string, options: { keepSelection?: boolean } = {}): Promise<void> {
+export async function openFolder(path: string, options: { keepSelection?: boolean; select?: string } = {}): Promise<void> {
   const mine = ++generation;
   const again = options.keepSelection && folder.path === path;
   const keep = again ? { selected: folder.selected, query: folder.query } : null;
@@ -239,6 +277,7 @@ export async function openFolder(path: string, options: { keepSelection?: boolea
     query: keep?.query ?? "",
     deep: again ? folder.deep : (sessionDeep.get(path) ?? false),
     album: null,
+    collection: null,
   });
   if (!isTauri()) return;
   if (!again) await loadFolderSettings(path, mine);
@@ -271,8 +310,12 @@ export async function openFolder(path: string, options: { keepSelection?: boolea
         folder.videos = message.data.videos;
         folder.folders = message.data.folders;
         folder.status = "done";
-        if (keep?.selected && collected.some((e) => e.name === keep.selected)) {
-          setSelection({ selected: keep.selected, chosen: new Set([keep.selected]), anchor: keep.selected });
+        {
+          // The photo kept, or the one asked for ("Show in Folder", #31).
+          const chosen = keep?.selected ?? options.select;
+          if (chosen && collected.some((e) => e.name === chosen)) {
+            setSelection({ selected: chosen, chosen: new Set([chosen]), anchor: chosen });
+          }
         }
         break;
       case "failed":
@@ -313,6 +356,7 @@ let refreshAgain = false;
 export async function refreshFolder(): Promise<void> {
   if (folder.status !== "done" || !isTauri()) return;
   if (folder.album) return refreshAlbum();
+  if (folder.collection) return refreshCollection();
   if (refreshing) {
     refreshAgain = true;
     return;
@@ -368,7 +412,15 @@ function rescan(): Promise<void> {
 export function closeFolder(): void {
   generation++;
   if (isTauri()) void invoke("cancel_scan");
-  Object.assign(folder, { status: "idle", path: "", name: "", entries: [], reason: null, album: null });
+  Object.assign(folder, {
+    status: "idle",
+    path: "",
+    name: "",
+    entries: [],
+    reason: null,
+    album: null,
+    collection: null,
+  });
 }
 
 /** Why a move to the Trash or its undo failed (src-tauri/src/trash.rs). */
@@ -790,8 +842,8 @@ export async function movePhotos(names: string[], target: string): Promise<MoveR
     .filter((r) => r.error !== null)
     .map((r) => ({ name: byPath.get(r.from) ?? r.from, error: r.error as FileError }));
   if (done.length > 0) remember({ kind: "move", moves: done.map((r) => ({ from: r.from, to: r.to as string })) });
-  if (folder.album && folder.path === path && done.length > 0) {
-    // In an album the photos stay; only their place changes.
+  if (isVirtual() && folder.path === path && done.length > 0) {
+    // In an album or the timeline the photos stay; only their place changes.
     for (const r of done) renameLocally(byPath.get(r.from) ?? r.from, (r.to as string).replace(/^\/+/, ""));
     return { moved, failed };
   }
@@ -839,6 +891,7 @@ export async function openAlbum(album: { id: string; name: string }): Promise<vo
     query: "",
     deep: true,
     album,
+    collection: null,
   });
   const entries = isTauri() ? await invoke<Entry[]>("album_entries", { id: album.id }) : [];
   if (mine !== generation) return;
@@ -853,6 +906,67 @@ async function refreshAlbum(): Promise<void> {
   const mine = generation;
   const entries = await invoke<Entry[]>("album_entries", { id: album.id });
   if (mine !== generation || folder.album?.id !== album.id) return;
+  const before = visibleNames();
+  const merged = mergeEntries(folder.entries, sortByName(entries));
+  if (merged.same) return;
+  folder.entries = merged.entries;
+  countKinds(merged.entries);
+  setSelection(folder.selected === null ? EMPTY : afterRemoval(selection(), before, visibleNames()));
+}
+
+// --- Collections (#31, #29, #28) ----------------------------------------
+
+/** Where the timeline starts: newest first, by month. */
+const TIMELINE_SORT: SortOrder = { key: "taken", desc: true };
+
+function collectionEntries(collection: Collection): Promise<Entry[]> {
+  if (!isTauri()) return Promise.resolve([]);
+  return collection.kind === "timeline"
+    ? invoke<Entry[]>("timeline_entries")
+    : invoke<Entry[]>("collection_entries", { paths: collection.paths ?? [] });
+}
+
+/**
+ * Shows a collection. The timeline is sorted by date with a heading per
+ * month; a place or a person is grouped by folder, as an album is.
+ */
+export async function openCollection(collection: Collection): Promise<void> {
+  const mine = ++generation;
+  if (isTauri()) void invoke("cancel_scan");
+  const timeline = collection.kind === "timeline";
+  Object.assign(folder, {
+    status: "loading",
+    path: "/",
+    name: collection.name,
+    writable: true,
+    entries: [],
+    images: 0,
+    videos: 0,
+    folders: 0,
+    reason: null,
+    selected: null,
+    chosen: new Set<string>(),
+    anchor: null,
+    pending: new Set<string>(),
+    sort: sessionSorts.get(`${collection.kind}:`) ?? (timeline ? TIMELINE_SORT : DEFAULT_SORT),
+    query: "",
+    deep: !timeline,
+    album: null,
+    collection,
+  });
+  const entries = await collectionEntries(collection);
+  if (mine !== generation) return;
+  folder.entries = sortByName(entries);
+  countKinds(entries);
+  folder.status = "done";
+}
+
+async function refreshCollection(): Promise<void> {
+  const collection = folder.collection;
+  if (!collection) return;
+  const mine = generation;
+  const entries = await collectionEntries(collection);
+  if (mine !== generation || folder.collection !== collection) return;
   const before = visibleNames();
   const merged = mergeEntries(folder.entries, sortByName(entries));
   if (merged.same) return;

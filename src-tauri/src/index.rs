@@ -27,17 +27,38 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
 /// What the index knows about one photo's file (not its sidecar).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Header {
     pub size: u64,
     pub mtime: u64,
     /// `2023-08-12T14:32:10`, as the camera's clock said.
     pub taken: Option<String>,
+    /// Where it was taken (#29), degrees.
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+}
+
+/// What the worker reads from a photo's file.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Meta {
+    pub taken: Option<String>,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+}
+
+/// A photo of the saved folders, for the timeline (#31) and the map (#29).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Indexed {
+    pub path: PathBuf,
+    pub mtime: u64,
+    pub taken: Option<String>,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
 }
 
 /// A capture date for the open folder's grid.
@@ -100,14 +121,21 @@ impl Index {
     pub fn headers(&self, folder: &Path) -> HashMap<String, Header> {
         let db = self.db.lock().unwrap();
         let mut out = HashMap::new();
-        let Ok(mut statement) = db.prepare_cached("SELECT name, size, mtime, taken FROM photos WHERE folder = ?1")
+        let Ok(mut statement) =
+            db.prepare_cached("SELECT name, size, mtime, taken, lat, lon FROM photos WHERE folder = ?1")
         else {
             return out;
         };
         let rows = statement.query_map(params![folder.to_string_lossy()], |row| {
             Ok((
                 row.get::<_, String>(0)?,
-                Header { size: row.get::<_, i64>(1)? as u64, mtime: row.get::<_, i64>(2)? as u64, taken: row.get(3)? },
+                Header {
+                    size: row.get::<_, i64>(1)? as u64,
+                    mtime: row.get::<_, i64>(2)? as u64,
+                    taken: row.get(3)?,
+                    lat: row.get(4)?,
+                    lon: row.get(5)?,
+                },
             ))
         });
         if let Ok(rows) = rows {
@@ -119,10 +147,52 @@ impl Index {
     fn put_header(&self, folder: &Path, name: &str, header: &Header) {
         let db = self.db.lock().unwrap();
         let _ = db.execute(
-            "INSERT INTO photos (folder, name, size, mtime, taken) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5",
-            params![folder.to_string_lossy(), name, header.size as i64, header.mtime as i64, header.taken],
+            "INSERT INTO photos (folder, name, size, mtime, taken, lat, lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5, lat = ?6, lon = ?7",
+            params![
+                folder.to_string_lossy(),
+                name,
+                header.size as i64,
+                header.mtime as i64,
+                header.taken,
+                header.lat,
+                header.lon
+            ],
         );
+    }
+
+    /// The photos and videos in `roots` and every folder below them that
+    /// the index has read (the timeline, #31, and the map, #29).
+    pub fn photos_under(&self, roots: &[PathBuf]) -> Vec<Indexed> {
+        let db = self.db.lock().unwrap();
+        let Ok(mut statement) = db.prepare_cached(
+            "SELECT folder, name, mtime, taken, lat, lon FROM photos
+             WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
+        ) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        for root in roots {
+            let root_text = root.to_string_lossy().trim_end_matches('/').to_owned();
+            let below = format!("{root_text}/");
+            let rows = statement.query_map(params![root_text, below], |row| {
+                let folder: String = row.get(0)?;
+                let name: String = row.get(1)?;
+                Ok(Indexed {
+                    path: Path::new(&folder).join(name),
+                    mtime: row.get::<_, i64>(2)? as u64,
+                    taken: row.get(3)?,
+                    lat: row.get(4)?,
+                    lon: row.get(5)?,
+                })
+            });
+            if let Ok(rows) = rows {
+                // Nested saved folders: each photo once.
+                out.extend(rows.flatten().filter(|p| seen.insert(p.path.clone())));
+            }
+        }
+        out
     }
 
     /// What "Tidy Up" measured for `path`, if still valid for this size,
@@ -257,6 +327,24 @@ impl Index {
     }
 
     /// (folder, name, JSON list) of the rows whose `column` is not empty.
+    /// The dates the index knows for these photos.
+    pub fn taken_of(&self, paths: &[PathBuf]) -> std::collections::HashMap<PathBuf, String> {
+        let db = self.db.lock().unwrap();
+        let Ok(mut statement) = db.prepare_cached("SELECT taken FROM photos WHERE folder = ?1 AND name = ?2") else {
+            return Default::default();
+        };
+        paths
+            .iter()
+            .filter_map(|path| {
+                let folder = path.parent()?.to_string_lossy().into_owned();
+                let name = path.file_name()?.to_str()?;
+                let taken: Option<String> =
+                    statement.query_row(params![folder, name], |row| row.get(0)).optional().ok()??;
+                Some((path.clone(), taken?))
+            })
+            .collect()
+    }
+
     fn with_lists(&self, column: &str) -> Vec<(String, String, String)> {
         let db = self.db.lock().unwrap();
         let sql = format!("SELECT folder, name, {column} FROM photos WHERE {column} != '[]'");
@@ -295,11 +383,11 @@ impl Index {
     }
 
     /// Brings `folder` up to date: capture dates of new or changed photos,
-    /// tags and albums of changed sidecars. `taken` reads a photo's date.
+    /// tags and albums of changed sidecars. `read_meta` reads a photo's date and place.
     pub fn refresh(
         &self,
         folder: &Path,
-        taken: &dyn Fn(&Path) -> Option<String>,
+        read_meta: &dyn Fn(&Path) -> Meta,
         mut emit: impl FnMut(Vec<Taken>),
     ) -> bool {
         let read = match std::fs::read_dir(folder) {
@@ -335,9 +423,10 @@ impl Index {
         for (name, kind, size, mtime) in &photos {
             let current = known.get(name).filter(|h| h.size == *size && h.mtime == *mtime);
             if current.is_none() {
-                let date = if kind.is_video() { None } else { taken(&folder.join(name)) };
-                self.put_header(folder, name, &Header { size: *size, mtime: *mtime, taken: date.clone() });
-                batch.push(Taken { name: name.clone(), taken: date });
+                let meta = if kind.is_video() { Meta::default() } else { read_meta(&folder.join(name)) };
+                let header = Header { size: *size, mtime: *mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon };
+                self.put_header(folder, name, &header);
+                batch.push(Taken { name: name.clone(), taken: header.taken });
                 if batch.len() == BATCH {
                     emit(std::mem::take(&mut batch));
                 }
@@ -388,6 +477,9 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
         db.query_row("SELECT count(*) FROM photos", [], |row| row.get::<_, i64>(0)).optional()?;
         return Ok(());
     }
+    if version > SCHEMA_VERSION {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
     if version == 0 {
         db.execute_batch(
             "CREATE TABLE photos (
@@ -399,32 +491,43 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
                 tags TEXT NOT NULL DEFAULT '[]',
                 albums TEXT NOT NULL DEFAULT '[]',
                 sidecar_mtime INTEGER,
+                lat REAL,
+                lon REAL,
                 PRIMARY KEY (folder, name)
             );",
         )?;
-    } else if version != 1 {
-        return Err(rusqlite::Error::InvalidQuery);
     }
-    // Version 2: what "Tidy Up" measured (#42, #43, cleanup/mod.rs).
-    db.execute_batch(
-        "CREATE TABLE analysis (
-            folder TEXT NOT NULL,
-            name TEXT NOT NULL,
-            size INTEGER NOT NULL,
-            mtime INTEGER NOT NULL,
-            version INTEGER NOT NULL,
-            sharpness REAL NOT NULL,
-            brightness REAL NOT NULL,
-            dark REAL NOT NULL,
-            bright REAL NOT NULL,
-            faces REAL,
-            aesthetics REAL,
-            utility INTEGER NOT NULL,
-            print BLOB NOT NULL,
-            PRIMARY KEY (folder, name)
-        );
-        PRAGMA user_version = 2;",
-    )
+    if version <= 1 {
+        // Version 2: what "Tidy Up" measured (#42, #43, cleanup/mod.rs).
+        db.execute_batch(
+            "CREATE TABLE analysis (
+                folder TEXT NOT NULL,
+                name TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                mtime INTEGER NOT NULL,
+                version INTEGER NOT NULL,
+                sharpness REAL NOT NULL,
+                brightness REAL NOT NULL,
+                dark REAL NOT NULL,
+                bright REAL NOT NULL,
+                faces REAL,
+                aesthetics REAL,
+                utility INTEGER NOT NULL,
+                print BLOB NOT NULL,
+                PRIMARY KEY (folder, name)
+            );",
+        )?;
+    }
+    if (1..=2).contains(&version) {
+        // Version 3: where photos were taken (#29). Known photos are read
+        // once more for it; a cache, it only costs time.
+        db.execute_batch(
+            "ALTER TABLE photos ADD COLUMN lat REAL;
+             ALTER TABLE photos ADD COLUMN lon REAL;
+             UPDATE photos SET mtime = 0;",
+        )?;
+    }
+    db.execute_batch("PRAGMA user_version = 3;")
 }
 
 fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -449,11 +552,16 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Index>> {
     let handle = app.clone();
     std::thread::Builder::new().name("index".into()).spawn(move || {
         let backend = crate::thumbs::backend::system();
-        let taken = |path: &Path| backend.info(path).and_then(|i| i.taken);
+        let read = |path: &Path| {
+            backend
+                .info(path)
+                .map(|i| Meta { taken: i.taken, lat: i.latitude, lon: i.longitude })
+                .unwrap_or_default()
+        };
         loop {
             let folder = worker.next();
             let name = folder.to_string_lossy().into_owned();
-            let albums = worker.refresh(&folder, &taken, |entries| {
+            let albums = worker.refresh(&folder, &read, |entries| {
                 let _ = handle.emit_to("main", UPDATED_EVENT, Updated { folder: name.clone(), entries });
             });
             if albums {
@@ -464,12 +572,60 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Index>> {
     Ok(index)
 }
 
-/// Queues the saved and recent folders, to know their albums and tags.
+/// Queues the saved and recent folders, to know their albums and tags; the
+/// saved ones with every folder below, for the timeline (#31) and the map
+/// (#29). Walking the folders happens on a thread of its own.
 pub fn read_known(app: &AppHandle) {
     let Some(index) = app.try_state::<Arc<Index>>() else { return };
-    for path in crate::saved::load(app).into_iter().chain(crate::recent::load(app)) {
-        index.read_later(PathBuf::from(path));
+    let index = Arc::clone(&index);
+    let saved = crate::saved::load(app);
+    let recent = crate::recent::load(app);
+    let _ = std::thread::Builder::new().name("index-walk".into()).spawn(move || {
+        for path in &recent {
+            index.read_later(PathBuf::from(path));
+        }
+        for root in &saved {
+            for dir in folders_below(Path::new(root)) {
+                index.read_later(dir);
+            }
+        }
+    });
+}
+
+/// Queues a folder that was just saved, with every folder below it.
+pub fn read_tree(app: &AppHandle, root: PathBuf) {
+    let Some(index) = app.try_state::<Arc<Index>>() else { return };
+    let index = Arc::clone(&index);
+    let _ = std::thread::Builder::new().name("index-walk".into()).spawn(move || {
+        for dir in folders_below(&root) {
+            index.read_later(dir);
+        }
+    });
+}
+
+/// `root` and the folders below it as the folder tree shows them (no
+/// hidden ones, packages or links), at most 20 levels deep.
+pub fn folders_below(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![(root.to_path_buf(), 0)];
+    while let Some((dir, depth)) = stack.pop() {
+        out.push(dir.clone());
+        if depth >= 20 {
+            continue;
+        }
+        let Ok(read) = std::fs::read_dir(&dir) else { continue };
+        let mut subs: Vec<PathBuf> = read
+            .flatten()
+            .filter(|e| {
+                let (Ok(t), Some(n)) = (e.file_type(), e.file_name().to_str().map(str::to_owned)) else { return false };
+                crate::folder::is_listed_folder(&n, t)
+            })
+            .map(|e| e.path())
+            .collect();
+        subs.sort();
+        stack.extend(subs.into_iter().rev().map(|d| (d, depth + 1)));
     }
+    out
 }
 
 /// After Lichtkasten changed sidecars: store what they say now.
@@ -509,7 +665,42 @@ mod tests {
         let photos: i64 = db.query_row("SELECT count(*) FROM photos", [], |r| r.get(0)).unwrap();
         let analysis: i64 = db.query_row("SELECT count(*) FROM analysis", [], |r| r.get(0)).unwrap();
         assert_eq!((photos, analysis), (1, 0), "dates kept, new table empty");
+        let (mtime, lat): (i64, Option<f64>) =
+            db.query_row("SELECT mtime, lat FROM photos", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((mtime, lat), (0, None), "read again for the place");
         migrate(&db).unwrap();
+    }
+
+    #[test]
+    fn knows_the_photos_below_saved_folders_with_their_place() {
+        let root = tempfile::tempdir().unwrap();
+        let sub = root.path().join("2024 07 Urlaub.Teil 1");
+        std::fs::create_dir(&sub).unwrap();
+        let hidden = root.path().join(".hidden");
+        std::fs::create_dir(&hidden).unwrap();
+        let package = root.path().join("Bilder.photoslibrary");
+        std::fs::create_dir(&package).unwrap();
+        photo(root.path(), "a.jpg");
+        photo(&sub, "b.jpg");
+        let other = tempfile::tempdir().unwrap();
+        photo(other.path(), "c.jpg");
+
+        let folders = folders_below(root.path());
+        assert_eq!(folders, [root.path().to_path_buf(), sub.clone()], "no hidden folders and no packages");
+
+        let index = Index::in_memory();
+        let place = |_: &Path| Meta { taken: None, lat: Some(52.5), lon: Some(13.4) };
+        for folder in folders.iter().chain([&other.path().to_path_buf()]) {
+            index.refresh(folder, &place, |_| {});
+        }
+        let mut found = index.photos_under(&[root.path().to_path_buf(), sub.clone()]);
+        found.sort_by(|a, b| a.path.cmp(&b.path));
+        let paths: Vec<PathBuf> = found.iter().map(|p| p.path.clone()).collect();
+        let mut want = vec![root.path().join("a.jpg"), sub.join("b.jpg")];
+        want.sort();
+        assert_eq!(paths, want, "each once, nothing from elsewhere");
+        assert_eq!((found[0].lat, found[0].lon), (Some(52.5), Some(13.4)));
+        assert_eq!(index.taken_of(&paths).len(), 0);
     }
 
     fn photo(dir: &Path, name: &str) {
@@ -525,7 +716,7 @@ mod tests {
         let reads = std::cell::Cell::new(0);
         let taken = |_: &Path| {
             reads.set(reads.get() + 1);
-            Some("2023-08-12T14:32:10".to_owned())
+            Meta { taken: Some("2023-08-12T14:32:10".to_owned()), lat: Some(52.5), lon: Some(13.4) }
         };
         let mut sent = Vec::new();
         index.refresh(dir.path(), &taken, |batch| sent.extend(batch));
@@ -545,9 +736,9 @@ mod tests {
         photo(dir.path(), "a.jpg");
         photo(dir.path(), "b.jpg");
         let index = Index::in_memory();
-        index.refresh(dir.path(), &|_| None, |_| {});
+        index.refresh(dir.path(), &|_| Meta::default(), |_| {});
         std::fs::remove_file(dir.path().join("b.jpg")).unwrap();
-        index.refresh(dir.path(), &|_| None, |_| {});
+        index.refresh(dir.path(), &|_| Meta::default(), |_| {});
         assert_eq!(index.headers(dir.path()).into_keys().collect::<Vec<_>>(), ["a.jpg"]);
     }
 
@@ -562,8 +753,8 @@ mod tests {
         crate::sidecar::apply(two.path(), "b.jpg", &crate::sidecar::Change::AddAlbum { album: summer }).unwrap();
         crate::sidecar::apply(two.path(), "b.jpg", &crate::sidecar::Change::AddTag { tag: "Meer".into() }).unwrap();
         let index = Index::in_memory();
-        index.refresh(one.path(), &|_| None, |_| {});
-        index.refresh(two.path(), &|_| None, |_| {});
+        index.refresh(one.path(), &|_| Meta::default(), |_| {});
+        index.refresh(two.path(), &|_| Meta::default(), |_| {});
         assert_eq!(index.albums(), [AlbumInfo { id: "s1".into(), name: "Sommer".into(), count: 2 }]);
         let mut members = index.album_members("s1");
         members.sort();
@@ -580,7 +771,7 @@ mod tests {
         std::fs::write(&file, b"this is not a database").unwrap();
         let index = Index::open(&file);
         photo(dir.path(), "a.jpg");
-        index.refresh(dir.path(), &|_| Some("2020-01-01T00:00:00".into()), |_| {});
+        index.refresh(dir.path(), &|_| Meta { taken: Some("2020-01-01T00:00:00".into()), ..Meta::default() }, |_| {});
         assert_eq!(index.headers(dir.path()).len(), 1);
         drop(index);
         let again = Index::open(&file);

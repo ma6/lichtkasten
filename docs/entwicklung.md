@@ -104,6 +104,7 @@ src-tauri/               Rust-Kern
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
   src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
+  src/collections.rs     Sammlungen aus vielen Ordnern: Zeitleiste, Fotos eines Orts oder einer Person
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
@@ -448,12 +449,16 @@ Der Schalter steht als `subfolders` in `.lichtkasten`; `watch_folder` mit
 
 **Index:** `index.rs` hält in `~/Library/Caches/<identifier>/index.sqlite`
 (rusqlite mit gebündeltem SQLite, WAL), was aus Dateien und Begleitdateien
-gelesen wurde: je Foto Größe, mtime, Aufnahmedatum, Tags, Alben und die
-mtime der Begleitdatei (`PRAGMA user_version` 1). Er ist nur Cache: Ist die
+gelesen wurde: je Foto Größe, mtime, Aufnahmedatum, Ort (`lat`, `lon`),
+Tags, Alben und die mtime der Begleitdatei, dazu die Messwerte von
+„Aufräumen“ (`PRAGMA user_version` 3; die Migration von 2 setzt die mtime
+zurück, damit bekannte Fotos ihren Ort bekommen). Er ist nur Cache: Ist die
 Datei kaputt oder von einer anderen Version, wird sie gelöscht und neu
 aufgebaut. Ein Hintergrund-Thread arbeitet eine Warteschlange von Ordnern ab:
 `scan_folder` stellt den offenen Ordner nach vorn (`read_first`), beim Start
-kommen gemerkte und zuletzt geöffnete dazu, `fs://changed` stößt die Nachlese
+kommen zuletzt geöffnete und gemerkte dazu, gemerkte samt allen
+Unterordnern (`read_known`, `folders_below` in einem eigenen Thread; ebenso
+`read_tree` beim Merken), `fs://changed` stößt die Nachlese
 an (`read_later`). Gelesen wird nur, was sich geändert hat: der Dateikopf
 über `ImageBackend::info` bei neuer Größe oder mtime, die Begleitdatei bei
 neuer mtime. Verschwundene Fotos fliegen raus. Aufnahmedaten gehen in Paketen
@@ -462,7 +467,25 @@ und werden mit `onIndexUpdated` eingepflegt; was der Index schon weiß,
 liefert `scan_folder` gleich im `Entry`. Ändert Lichtkasten Begleitdateien,
 liest `sidecars_changed` sie neu ein und schickt `index://albums`. Abfragen:
 `known_albums` (ID, Name, Anzahl), `album_photos` (Pfade), `known_tags`
-(Tag, Anzahl, häufigste zuerst).
+(Tag, Anzahl, häufigste zuerst), `photos_under` (alle Fotos unter den
+gemerkten Ordnern mit Datum und Ort), `taken_of`.
+
+**Sammlungen (#31):** Zeitleiste, später Ort (#29) und Person (#28) sind
+wie ein Album ein virtueller Ordner „/“ mit Namen relativ dazu
+(`folder.collection`, `openCollection`, `isVirtual()` für alles, was Album
+und Sammlung gemeinsam haben). `timeline_entries` holt die Pfade aus
+`photos_under` und die Einträge über `folder::entries_at`, das jeden Ordner
+nur einmal liest (auch für Alben); `collection_entries` nimmt Pfade. Bei
+18.000 Fotos braucht `timeline_entries` warm etwa 60 ms; den Index füllen
+dauert beim ersten Mal etwa 20 s im Hintergrund
+(`LK_TIMELINE=<dir> cargo test --release timeline_timing -- --ignored --nocapture`).
+Neue Daten des Index lesen die Zeitleiste nach `TIMELINE_CALM_MS` neu.
+`PhotoGrid` gruppiert dort mit `groupOf` (`monthKey` aus `timeline.ts`)
+statt nach Ordner, solange nach Datum sortiert ist, und zeigt mit
+`scrubber` die Jahre am rechten Rand (`yearMarks`, `markAt`). „Im Ordner
+zeigen“ öffnet den echten Ordner mit `openFolder(dir, { select })`. Die
+Seitenleiste hat oben den Abschnitt „Übersicht“ (`OverviewList`), das Menü
+Darstellung den Eintrag „Zeitleiste“ (`menu://timeline`).
 
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft

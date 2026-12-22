@@ -31,6 +31,8 @@
     baseName,
     changeTags,
     openAlbum,
+    openCollection,
+    isVirtual,
     commonTags,
     movePhotos,
     renamePhoto,
@@ -65,6 +67,8 @@
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
+  import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
+  import { monthKey, monthLabel } from "$lib/timeline";
   import {
     addToAlbum,
     albums,
@@ -200,7 +204,7 @@
 
   /** File › Save Folder: the folder the content shows. */
   function toggleSaved() {
-    if (folder.status === "idle" || folder.album) return;
+    if (folder.status === "idle" || isVirtual()) return;
     const path = folder.path;
     void invoke(isSaved(path) ? "unsave_folder" : "save_folder", { path });
   }
@@ -372,7 +376,7 @@
         folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
       infoShown: settings.showInfo,
       folderOpen: folder.status !== "idle",
-      folderSaved: folder.status !== "idle" && !folder.album && isSaved(folder.path),
+      folderSaved: folder.status !== "idle" && !isVirtual() && isSaved(folder.path),
       albumOpen: folder.album !== null,
       sortKey: folder.sort.key,
       sortDesc: folder.sort.desc,
@@ -391,7 +395,7 @@
   /** The open folder as FSEvents names it (links resolved). */
   let watchedPath = "";
   $effect(() => {
-    const path = folder.status === "idle" || folder.album ? null : folder.path;
+    const path = folder.status === "idle" || isVirtual() ? null : folder.path;
     const deep = folder.deep;
     if (!isTauri()) return;
     void invoke<string | null>("watch_folder", { path, deep }).then((real) => {
@@ -526,6 +530,31 @@
     } else {
       void openFolder(dir);
     }
+  }
+
+  // --- Overviews (#31) -----------------------------------------------------
+
+  /** The overview shown in the grid, if any. */
+  const overview = $derived<Overview | null>(folder.collection?.kind === "timeline" ? "timeline" : null);
+
+  function openOverview(which: Overview) {
+    if (viewing) closeView();
+    if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
+  }
+
+  /** In the timeline, an album and the like: the photo's own folder, with it selected. */
+  function showInFolder(path: string) {
+    if (viewing) closeView();
+    const dir = path.slice(0, path.lastIndexOf("/")) || "/";
+    void openFolder(dir, { select: path.slice(path.lastIndexOf("/") + 1) });
+  }
+
+  /** Month headings in the timeline while it is sorted by date. */
+  const byMonth = $derived(folder.collection?.kind === "timeline" && folder.sort.key === "taken");
+
+  /** The heading of a month in the timeline. */
+  function monthHeading(key: string): string {
+    return monthLabel(key, i18n.locale, t("timeline.noDate"));
   }
 
   // --- Rename and move (#27) ---------------------------------------------
@@ -957,6 +986,7 @@
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
       SEPARATOR,
+      ...(isVirtual() && one ? [{ text: t("menu.showInFolder"), action: () => showInFolder(paths[0]) }] : []),
       { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
       { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
       { text: one ? t("menu.copyPath") : t("menu.copyPaths"), action: () => void onPaths("copy_paths", paths) },
@@ -981,7 +1011,7 @@
           { text: t("menu.larger"), accelerator: "CmdOrCtrl+=", action: () => onZoom("in") },
           { text: t("menu.smaller"), accelerator: "CmdOrCtrl+-", action: () => onZoom("out") },
           { text: t("menu.defaultSize"), accelerator: "CmdOrCtrl+0", action: () => onZoom("actual") },
-          ...(folder.album
+          ...(isVirtual()
             ? []
             : [
                 SEPARATOR,
@@ -1127,7 +1157,11 @@
       listen("menu://open-about", openAbout),
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadSidebar()),
-      listen("saved://changed", () => void loadSidebar()),
+      listen("saved://changed", () => {
+        void loadSidebar();
+        // A folder more or less in the timeline (#31).
+        if (overview !== null) void refreshFolder();
+      }),
       listen("menu://save-folder", toggleSaved),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
@@ -1138,6 +1172,7 @@
       listen("menu://info", toggleInfo),
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
+      listen("menu://timeline", () => openOverview("timeline")),
       listen("index://albums", () => {
         void loadAlbums();
         if (folder.album) void refreshFolder();
@@ -1183,6 +1218,13 @@
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")}>
     <div class="titlebar" data-tauri-drag-region></div>
+    <section class="sidebar-section" aria-labelledby="overview-title">
+      <h2 id="overview-title">{t("overview.title")}</h2>
+      <OverviewList current={overview} onopen={openOverview} />
+      {#if tree.saved.length === 0}
+        <p class="sidebar-hint text-secondary">{t("overview.noSaved")}</p>
+      {/if}
+    </section>
     {#if tree.saved.length > 0}
       <section class="sidebar-section" aria-labelledby="saved-title">
         <h2 id="saved-title">{t("sidebar.saved")}</h2>
@@ -1330,7 +1372,9 @@
     {:else}
       <header class="folder-head">
         <h1>{folder.name}</h1>
-        <p class="text-secondary path selectable">{folder.album ? t("albums.note") : folder.path}</p>
+        <p class="text-secondary path selectable">
+          {folder.album ? t("albums.note") : overview === "timeline" ? t("timeline.note") : folder.path}
+        </p>
         <div class="toolbar">
           {#if folder.status === "loading"}
             <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
@@ -1351,7 +1395,7 @@
             oninput={(event) => setQuery(event.currentTarget.value)}
             onkeydown={onSearchKey}
           />
-          {#if !folder.album}
+          {#if !isVirtual()}
           <label class="deep" title={t("grid.subfoldersHint")}>
             <input
               type="checkbox"
@@ -1396,7 +1440,11 @@
           <p class="text-secondary">
             {folder.album
               ? t("albums.empty")
-              : folder.folders > 0
+              : overview === "timeline"
+                ? tree.saved.length === 0
+                  ? t("timeline.noSaved")
+                  : t("timeline.empty")
+                : folder.folders > 0
                 ? t("folder.emptyWithFolders", { count: folder.folders, n: formatNumber(folder.folders, i18n.locale) })
                 : t("folder.empty")}
           </p>
@@ -1427,6 +1475,9 @@
             onmenu={onGridMenu}
             headings={folder.deep}
             rootLabel={folder.name}
+            groupOf={byMonth ? monthKey : undefined}
+            groupLabel={monthHeading}
+            scrubber={byMonth}
             {renaming}
             onrenamed={(name, stem) => void onRenamed(name, stem)}
             ondropfolder={(names, target) => void moveAndTell(names, target)}
@@ -1574,6 +1625,12 @@
   .sidebar-section {
     display: grid;
     gap: var(--space-1);
+  }
+
+  .sidebar-hint {
+    margin: 0;
+    padding: 0 var(--space-2);
+    font-size: var(--font-size-sm);
   }
 
   .section-head {

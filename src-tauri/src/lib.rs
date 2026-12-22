@@ -2,6 +2,7 @@ mod ai;
 mod albums;
 mod awake;
 mod cleanup;
+mod collections;
 mod edit;
 mod folder;
 mod files;
@@ -460,6 +461,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://slideshow", ());
             } else if id == menu::CLEANUP_ID {
                 let _ = app.emit_to("main", "menu://cleanup", ());
+            } else if id == menu::TIMELINE_ID {
+                let _ = app.emit_to("main", "menu://timeline", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
@@ -546,6 +549,8 @@ pub fn run() {
             albums::albums,
             albums::create_album,
             albums::album_entries,
+            collections::timeline_entries,
+            collections::collection_entries,
             albums::change_album,
             albums::rename_album,
             albums::dissolve_album,
