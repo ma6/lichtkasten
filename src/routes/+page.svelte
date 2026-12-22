@@ -1664,7 +1664,7 @@
   .controls {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-5);
     flex: none;
   }
 
@@ -1677,7 +1677,8 @@
   }
 
   .labelled {
-    gap: var(--space-2);
+    gap: var(--space-1);
+    color: var(--text-secondary);
   }
 
   .search {
