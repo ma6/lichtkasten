@@ -248,6 +248,17 @@ person’s photos, **Not This Person** in the right-click menu takes a photo
 out. The names show in the details beside a photo, and the search field
 finds photos by them.
 
+A face changes over the years, so one person often shows up as several
+groups. ⌘-click to pick several people, then choose **Merge … People** in
+the right-click menu. While naming, the field suggests the names you
+already gave; picking one merges the group into that person. A named
+person shows **… suggestions** below it when other groups look alike;
+**Is This Also …?** in its right-click menu does the same. Answer **Yes**
+or **No** for each; a No is not asked again (until the cache is deleted).
+Lichtkasten compares a new face with the nearest part of a person, say
+you as a child or as a grown-up, not with an average over all the years:
+the more ages you name, the more faces find you by themselves.
+
 Honestly: macOS gives apps no face recognition like Apple Photos has.
 Lichtkasten compares how alike faces look, which is often right but not
 always; names and **Not This Person** correct it. Names are written into

@@ -572,7 +572,9 @@ ruft `reject_faces` (nur Cache, keine Namen im Sidecar). Kalibrieren:
 `LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=0.6 cargo test --release face_sheets -- --ignored --nocapture`
 schreibt einen Kontaktbogen der Gruppen (nur lesend). Frontend:
 `PeopleView.svelte` (runde Gesichter mit `FaceThumb`, Namen geben,
-Zusammenlegen per Ziehen; ohne Namen fragt das Ziel nach einem), eine
+Zusammenlegen per Ziehen oder ⌘-Klick-Auswahl und „Zusammenlegen …“;
+ohne Namen fragt das Ziel nach einem; das Namensfeld schlägt vorhandene
+Namen über eine `datalist` vor; `SuggestionsDialog` für „Ist das auch …?“), eine
 Person öffnet sich als Sammlung `person` mit ihren Gesichtern, für „Nicht
 diese Person“ im Kontextmenü. Einstellungen › Datenschutz schaltet `faces`
 und ruft `faces_enable`. `Entry.people` kommt aus dem Sidecar; die Suche
