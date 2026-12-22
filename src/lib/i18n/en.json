@@ -553,5 +553,51 @@
       "label": "Load map",
       "hint": "The map loads tiles from OpenFreeMap. The service sees your IP address and the part of the map, no photos."
     }
+  },
+  "collage": {
+    "title": "Collage of {n} Photos",
+    "title_one": "Collage of 1 Photo",
+    "menu": "Collage…",
+    "trayAction": "Collage",
+    "preview": "Preview of the collage",
+    "photo": "Photo {n}: {name}",
+    "swapHint": "Drag a photo onto another to swap them.",
+    "layout": "Layout",
+    "layouts": {
+      "grid": "Grid",
+      "row": "Side by Side",
+      "column": "Stacked",
+      "bigLeft": "Large Left",
+      "bigTop": "Large Top",
+      "mosaic": "Mosaic"
+    },
+    "format": "Format",
+    "formats": {
+      "square": "Square",
+      "4_3": "4:3",
+      "3_2": "3:2",
+      "16_9": "16:9",
+      "4_5": "Portrait 4:5"
+    },
+    "gap": "Spacing",
+    "background": "Background",
+    "white": "White",
+    "black": "Black",
+    "custom": "Colour",
+    "customColour": "Background colour",
+    "size": "Size",
+    "edge": "{n} pixels",
+    "cancel": "Cancel",
+    "save": "Save…",
+    "saveTitle": "Save Collage",
+    "saved": "Collage saved as “{name}”",
+    "tooMany": "A collage needs 2 to 9 photos.",
+    "error": {
+      "exists": "There’s already a file with this name. Lichtkasten never replaces files; choose another name.",
+      "notFound": "A photo of the collage is gone. Maybe it was moved in the Finder.",
+      "readOnly": "Lichtkasten can’t create a new file in this folder. Choose another folder.",
+      "unreadable": "Lichtkasten couldn’t read a photo of the collage.",
+      "other": "The collage couldn’t be saved. Try again."
+    }
   }
 }

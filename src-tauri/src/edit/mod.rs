@@ -14,6 +14,7 @@
 //!
 //! src/lib/edit/geometry.ts mirrors the maths for the crop and red-eye tools.
 
+pub mod collage;
 pub mod export;
 #[cfg(target_os = "macos")]
 mod macos;

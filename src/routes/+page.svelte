@@ -69,6 +69,9 @@
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
+  import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
+  import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
+  import { convertFileSrc } from "@tauri-apps/api/core";
   import { monthKey, monthLabel } from "$lib/timeline";
   import {
     addToAlbum,
@@ -903,6 +906,45 @@
     return editedEntry(folder.selected) !== null ? folder.selected : null;
   }
 
+  // --- Collage (#30) ----------------------------------------------------------
+
+  /** The photos of the collage dialog, while it is open. */
+  let collaging = $state<CollagePhoto[] | null>(null);
+
+  function thumbOf(path: string, modified: number | null, edit?: string | null): string {
+    if (!isTauri()) return "";
+    return `${convertFileSrc(path, "lk-thumb")}?s=640&m=${modified ?? 0}${edit ? `&e=${edit}` : ""}`;
+  }
+
+  function startCollage(photos: CollagePhoto[]) {
+    if (collaging) return;
+    if (photos.length < COLLAGE_MIN || photos.length > COLLAGE_MAX) {
+      showNotice(t("collage.tooMany"));
+      return;
+    }
+    collaging = photos;
+  }
+
+  /** The photos (not videos) of these names in the open folder, as the collage wants them. */
+  function collageOf(names: string[]): CollagePhoto[] {
+    return names
+      .map((n) => folder.entries.find((e) => e.name === n))
+      .filter((e): e is Entry => e !== undefined && e.kind !== "video")
+      .map((e) => ({ path: pathOf(e.name), src: thumbOf(pathOf(e.name), e.modified, e.edit) }));
+  }
+
+  function collageSaved(path: string) {
+    collaging = null;
+    void refreshFolder();
+    const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [path]) };
+    showNotice(t("collage.saved", { name: baseName(path) }), [reveal]);
+  }
+
+  function collageFailed(error: string) {
+    const known = ["notFound", "readOnly", "unreadable", "exists"].includes(error);
+    showNotice(t(`collage.error.${known ? error : "other"}`));
+  }
+
   async function saveCopyAndTell(name = copyTarget()) {
     if (name === null || !isTauri()) return;
     try {
@@ -998,6 +1040,9 @@
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
+      ...(names.length >= COLLAGE_MIN && names.length <= COLLAGE_MAX
+        ? [{ text: t("collage.menu"), enabled: collageOf(names).length >= COLLAGE_MIN, action: () => startCollage(collageOf(names)) }]
+        : []),
       { text: t("export.menu"), enabled: photos, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport(names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video")).map(pathOf)) },
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
@@ -1537,6 +1582,15 @@
             run: () => startExport(tray.items.filter((i) => i.exists && !i.video).map((i) => i.path)),
           },
           {
+            label: t("collage.trayAction"),
+            run: () =>
+              startCollage(
+                tray.items
+                  .filter((i) => i.exists && !i.video)
+                  .map((i) => ({ path: i.path, src: thumbOf(i.path, i.modified, i.edit) })),
+              ),
+          },
+          {
             label: t("albums.trayAction"),
             run: (event) =>
               void popup(
@@ -1554,6 +1608,9 @@
         onexport={(choice) => void runExport(choice)}
         oncancel={() => (exporting = null)}
       />
+    {/if}
+    {#if collaging}
+      <CollageDialog photos={collaging} onsaved={collageSaved} onerror={collageFailed} oncancel={() => (collaging = null)} />
     {/if}
   </main>
 

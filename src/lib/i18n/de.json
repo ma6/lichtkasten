@@ -553,5 +553,51 @@
       "label": "Karte laden",
       "hint": "Die Karte lädt Kacheln von OpenFreeMap. Der Dienst sieht deine IP-Adresse und den Kartenausschnitt, keine Fotos."
     }
+  },
+  "collage": {
+    "title": "Collage aus {n} Fotos",
+    "title_one": "Collage aus 1 Foto",
+    "menu": "Collage …",
+    "trayAction": "Collage",
+    "preview": "Vorschau der Collage",
+    "photo": "Foto {n}: {name}",
+    "swapHint": "Zieh ein Foto auf ein anderes, um sie zu tauschen.",
+    "layout": "Anordnung",
+    "layouts": {
+      "grid": "Raster",
+      "row": "Nebeneinander",
+      "column": "Untereinander",
+      "bigLeft": "Groß links",
+      "bigTop": "Groß oben",
+      "mosaic": "Mosaik"
+    },
+    "format": "Format",
+    "formats": {
+      "square": "Quadrat",
+      "4_3": "4:3",
+      "3_2": "3:2",
+      "16_9": "16:9",
+      "4_5": "Hochkant 4:5"
+    },
+    "gap": "Abstand",
+    "background": "Hintergrund",
+    "white": "Weiß",
+    "black": "Schwarz",
+    "custom": "Farbe",
+    "customColour": "Farbe des Hintergrunds",
+    "size": "Größe",
+    "edge": "{n} Pixel",
+    "cancel": "Abbrechen",
+    "save": "Sichern …",
+    "saveTitle": "Collage sichern",
+    "saved": "Collage gesichert als „{name}“",
+    "tooMany": "Eine Collage braucht 2 bis 9 Fotos.",
+    "error": {
+      "exists": "Eine Datei mit diesem Namen gibt es schon. Lichtkasten ersetzt keine vorhandenen Dateien, wähl einen anderen Namen.",
+      "notFound": "Ein Foto der Collage ist nicht mehr da. Vielleicht wurde es im Finder verschoben.",
+      "readOnly": "In diesem Ordner kann Lichtkasten keine neue Datei anlegen. Wähl einen anderen Ordner.",
+      "unreadable": "Lichtkasten konnte ein Foto der Collage nicht lesen.",
+      "other": "Die Collage konnte nicht gesichert werden. Versuch es noch einmal."
+    }
   }
 }

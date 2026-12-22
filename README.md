@@ -337,6 +337,18 @@ gets a number, so nothing is overwritten. The notice at the bottom shows
 the progress and lets you cancel. Lichtkasten remembers your choice for
 the next export.
 
+### Collage
+
+Select 2 to 9 photos and choose **Collage…** in the right-click menu, or
+**Collage** in the tray. Pick a layout, a format (square, 4:3, 3:2, 16:9 or
+portrait 4:5), the spacing, the background colour and the size; the
+preview shows the result. Drag a photo onto another to swap them (or press
+⌥ with an arrow key). Each photo fills its place and is cut in the middle,
+with its edits applied. **Save…** asks where to put the new JPEG,
+proposing “Collage” with today’s date next to the first photo. An existing
+file is never replaced, and the collage carries no metadata of the photos,
+so no place either.
+
 ### Slideshow
 
 **View → Slideshow** (⌥⌘P) shows the photos one after another in full

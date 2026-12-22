@@ -502,6 +502,19 @@ auch ohne Netz. „Im Raster zeigen“ öffnet sie als Sammlung `place`
 (`collection_entries`). Die Karte ersetzt den Inhalt (`showingMap`), bis
 etwas anderes geöffnet wird.
 
+**Collage (#30):** `CollageDialog.svelte` baut die Vorschau aus
+Vorschaubildern mit `collageCells` (`src/lib/edit/collage.ts`); dieselbe
+Rechnung steht in `src-tauri/src/edit/collage.rs` (`cells`), die Tests auf
+beiden Seiten prüfen dieselben Zahlen. Halber Abstand um die Fläche und
+halber um jede Zelle ergibt überall denselben Abstand. `save_collage` fragt
+mit dem Sichern-Dialog nach dem Ziel und zeichnet mit Core Graphics in
+sRGB: je Foto erst ein winziger Blick auf die Form nach der Bearbeitung,
+dann `edit::macos::rendered` in genau der Größe, die die Zelle füllt
+(`cover_edge`), mittig beschnitten. Geschrieben wird ein JPEG mit 92 % über
+`thumbs::macos::jpeg`, also ohne Metadaten der Fotos, mit
+`write_new_file` (nie ersetzen). Echte Fotos ansehen:
+`LK_COLLAGE=<dir> LK_COLLAGE_OUT=<file.jpg> cargo test collage_look -- --ignored`.
+
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft
 vorher `preventDefault()` auf (Svelte delegiert `contextmenu` an die Wurzel,

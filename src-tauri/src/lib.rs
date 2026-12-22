@@ -523,6 +523,7 @@ pub fn run() {
             edit::edit_recipe,
             edit::rotate_photos,
             edit::export::save_copy,
+            edit::collage::save_collage,
             edit::export::export_photos,
             edit::export::cancel_export,
             cleanup::analyze_photos,

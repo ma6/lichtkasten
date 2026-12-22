@@ -110,6 +110,13 @@ fn write_new(dir: &Path, names: impl Iterator<Item = String>, bytes: &[u8]) -> i
     Err(io::Error::new(io::ErrorKind::AlreadyExists, "no free name"))
 }
 
+/// Writes `bytes` as the new file `target`; `Exists` if it is taken.
+pub(crate) fn write_new_file(target: &Path, bytes: &[u8]) -> Result<PathBuf, ExportError> {
+    let dir = target.parent().ok_or(ExportError::Other)?;
+    let name = target.file_name().and_then(|n| n.to_str()).ok_or(ExportError::Other)?.to_owned();
+    Ok(write_new(dir, std::iter::once(name), bytes)?)
+}
+
 fn stem_and_extension(path: &Path) -> Option<(String, String)> {
     let name = path.file_name()?.to_str()?;
     let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
@@ -208,7 +215,7 @@ pub async fn save_copy(
     .await
 }
 
-fn reindex(app: &tauri::AppHandle, file: &Path) {
+pub(crate) fn reindex(app: &tauri::AppHandle, file: &Path) {
     use tauri::Manager;
     if let (Some(index), Some(dir)) = (app.try_state::<std::sync::Arc<crate::index::Index>>(), file.parent()) {
         index.read_first(dir.to_path_buf());

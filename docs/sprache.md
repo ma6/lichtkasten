@@ -159,6 +159,7 @@ auftauchen.
 | bearbeitet | edited | kleiner Stift oben im Vorschaubild |
 | Original | original | die Bilddatei, wie sie im Ordner liegt |
 | Als Kopie speichern … | Save as Copy… | bearbeitetes Bild als neue Datei, ⇧⌘S; Sichern-Dialog mit Vorschlag „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“ neben dem Original, sonst mit Zahl; ersetzt nie eine Datei |
+| Collage | Collage | „Collage …“ im Kontextmenü, „Collage“ in der Ablage; „Anordnung“ (Layout) mit „Raster“, „Nebeneinander“, „Untereinander“, „Groß links“, „Groß oben“, „Mosaik“; „Abstand“ (Spacing), „Hintergrund“ (Background), „Sichern …“ (Save…) |
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
 | Zeitleiste | Timeline | alle Fotos der gemerkten Ordner nach Monaten, im Abschnitt „Übersicht“ (Overview) der Seitenleiste; „Ohne Datum“ (No Date), „Im Ordner zeigen“ (Show in Folder) |
 | Karte | Map | Fotos mit Ort auf der Karte; „Karte laden“ (Load Map) als Zustimmung, „Im Raster zeigen“ (Show in Grid); Einstellungen › „Datenschutz“ (Privacy) |
