@@ -1,6 +1,7 @@
 mod ai;
 mod albums;
 mod awake;
+mod cleanup;
 mod edit;
 mod folder;
 mod files;
@@ -167,6 +168,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::SAVE_COPY_ID, state.copy_enabled),
             (menu::EXPORT_ID, state.export_enabled),
             (menu::SLIDESHOW_ID, state.slideshow_enabled),
+            (menu::CLEANUP_ID, state.cleanup_enabled && cfg!(target_os = "macos")),
         ] {
             if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
                 let _ = item.set_enabled(enabled);
@@ -456,6 +458,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://export", ());
             } else if id == menu::SLIDESHOW_ID {
                 let _ = app.emit_to("main", "menu://slideshow", ());
+            } else if id == menu::CLEANUP_ID {
+                let _ = app.emit_to("main", "menu://cleanup", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
@@ -516,6 +520,9 @@ pub fn run() {
             edit::export::save_copy,
             edit::export::export_photos,
             edit::export::cancel_export,
+            cleanup::analyze_photos,
+            cleanup::cancel_analysis,
+            cleanup::cleanup_plan,
             awake::keep_awake,
             set_photo_menu,
             trash::trash_photos,

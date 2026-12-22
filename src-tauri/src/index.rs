@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -122,6 +122,58 @@ impl Index {
             "INSERT INTO photos (folder, name, size, mtime, taken) VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5",
             params![folder.to_string_lossy(), name, header.size as i64, header.mtime as i64, header.taken],
+        );
+    }
+
+    /// What "Tidy Up" measured for `path`, if still valid for this size,
+    /// modification time and way of measuring.
+    pub fn analysis(&self, path: &Path, size: u64, mtime: u64, version: i64) -> Option<crate::cleanup::measure::Analysis> {
+        let (folder, name) = (path.parent()?.to_string_lossy(), path.file_name()?.to_string_lossy());
+        let db = self.db.lock().unwrap();
+        db.query_row(
+            "SELECT sharpness, brightness, dark, bright, faces, aesthetics, utility, print FROM analysis
+             WHERE folder = ?1 AND name = ?2 AND size = ?3 AND mtime = ?4 AND version = ?5",
+            params![folder, name, size as i64, mtime as i64, version],
+            |row| {
+                Ok(crate::cleanup::measure::Analysis {
+                    sharpness: row.get(0)?,
+                    brightness: row.get(1)?,
+                    dark: row.get(2)?,
+                    bright: row.get(3)?,
+                    faces: row.get(4)?,
+                    aesthetics: row.get(5)?,
+                    utility: row.get(6)?,
+                    print: crate::cleanup::print_of(&row.get::<_, Vec<u8>>(7)?),
+                })
+            },
+        )
+        .optional()
+        .ok()
+        .flatten()
+    }
+
+    pub fn put_analysis(&self, path: &Path, size: u64, mtime: u64, version: i64, a: &crate::cleanup::measure::Analysis) {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return };
+        let db = self.db.lock().unwrap();
+        let _ = db.execute(
+            "INSERT OR REPLACE INTO analysis
+             (folder, name, size, mtime, version, sharpness, brightness, dark, bright, faces, aesthetics, utility, print)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                folder.to_string_lossy(),
+                name.to_string_lossy(),
+                size as i64,
+                mtime as i64,
+                version,
+                a.sharpness,
+                a.brightness,
+                a.dark,
+                a.bright,
+                a.faces,
+                a.aesthetics,
+                a.utility,
+                crate::cleanup::print_bytes(&a.print)
+            ],
         );
     }
 
@@ -336,22 +388,42 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
         db.query_row("SELECT count(*) FROM photos", [], |row| row.get::<_, i64>(0)).optional()?;
         return Ok(());
     }
-    if version != 0 {
+    if version == 0 {
+        db.execute_batch(
+            "CREATE TABLE photos (
+                folder TEXT NOT NULL,
+                name TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                mtime INTEGER NOT NULL,
+                taken TEXT,
+                tags TEXT NOT NULL DEFAULT '[]',
+                albums TEXT NOT NULL DEFAULT '[]',
+                sidecar_mtime INTEGER,
+                PRIMARY KEY (folder, name)
+            );",
+        )?;
+    } else if version != 1 {
         return Err(rusqlite::Error::InvalidQuery);
     }
+    // Version 2: what "Tidy Up" measured (#42, #43, cleanup/mod.rs).
     db.execute_batch(
-        "CREATE TABLE photos (
+        "CREATE TABLE analysis (
             folder TEXT NOT NULL,
             name TEXT NOT NULL,
             size INTEGER NOT NULL,
             mtime INTEGER NOT NULL,
-            taken TEXT,
-            tags TEXT NOT NULL DEFAULT '[]',
-            albums TEXT NOT NULL DEFAULT '[]',
-            sidecar_mtime INTEGER,
+            version INTEGER NOT NULL,
+            sharpness REAL NOT NULL,
+            brightness REAL NOT NULL,
+            dark REAL NOT NULL,
+            bright REAL NOT NULL,
+            faces REAL,
+            aesthetics REAL,
+            utility INTEGER NOT NULL,
+            print BLOB NOT NULL,
             PRIMARY KEY (folder, name)
         );
-        PRAGMA user_version = 1;",
+        PRAGMA user_version = 2;",
     )
 }
 
@@ -421,6 +493,24 @@ pub fn known_tags(index: tauri::State<'_, Arc<Index>>) -> Vec<TagInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_index_of_version_1_gains_the_tidy_up_table() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE photos (folder TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL,
+             mtime INTEGER NOT NULL, taken TEXT, tags TEXT NOT NULL DEFAULT '[]',
+             albums TEXT NOT NULL DEFAULT '[]', sidecar_mtime INTEGER, PRIMARY KEY (folder, name));
+             INSERT INTO photos (folder, name, size, mtime) VALUES ('/a', '1.jpg', 1, 2);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+        migrate(&db).unwrap();
+        let photos: i64 = db.query_row("SELECT count(*) FROM photos", [], |r| r.get(0)).unwrap();
+        let analysis: i64 = db.query_row("SELECT count(*) FROM analysis", [], |r| r.get(0)).unwrap();
+        assert_eq!((photos, analysis), (1, 0), "dates kept, new table empty");
+        migrate(&db).unwrap();
+    }
 
     fn photo(dir: &Path, name: &str) {
         std::fs::write(dir.join(name), b"photo").unwrap();
