@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY, afterRemoval, all, chosenInOrder, click, moveTo, only, type Selection } from "./selection";
+import { EMPTY, afterRemoval, all, chosenInOrder, click, forMenu, moveTo, only, type Selection } from "./selection";
 
 const names = ["a", "b", "c", "d", "e"];
 const chosen = (s: Selection) => chosenInOrder(s, names);
@@ -80,5 +80,17 @@ describe("selection", () => {
     const t = afterRemoval(s, names, ["a", "b", "e"]);
     expect(chosenInOrder(t, names)).toEqual(["b"]);
     expect(t.selected).toBe("b");
+  });
+
+  it("a right-click inside the selection keeps it", () => {
+    const s = forMenu(click(only("a"), names, 2, { extend: true }), "b");
+    expect(chosen(s)).toEqual(["a", "b", "c"]);
+    expect(s.selected).toBe("b");
+  });
+
+  it("a right-click outside the selection selects only that photo", () => {
+    const s = forMenu(only("a"), "d");
+    expect(chosen(s)).toEqual(["d"]);
+    expect(s.selected).toBe("d");
   });
 });

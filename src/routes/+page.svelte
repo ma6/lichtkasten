@@ -34,7 +34,8 @@
   import PhotoGrid from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
-  import { all, only } from "$lib/grid/selection";
+  import { all, chosenInOrder, only } from "$lib/grid/selection";
+  import { SEPARATOR, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
 
   /** Something is being dragged over the window. */
   let dropping = $state(false);
@@ -279,6 +280,139 @@
     void setSetting("showInfo", !settings.showInfo);
   }
 
+  // --- Context menus (#38) ---------------------------------------------
+
+  function pathOf(name: string): string {
+    return folder.path.endsWith("/") ? folder.path + name : `${folder.path}/${name}`;
+  }
+
+  /** Reveal, open or copy; a file gone in the meantime gets a calm notice. */
+  async function onPaths(command: "reveal_paths" | "open_with_default_app" | "copy_paths", paths: string[]) {
+    try {
+      await invoke(command, { paths });
+    } catch (error) {
+      const gone = (error as { kind?: string; path?: string }).kind === "gone";
+      const path = (error as { path?: string }).path ?? paths[0];
+      if (gone) showNotice(t("menu.gone", { name: path.split("/").pop() ?? path }));
+      else console.error(command, error);
+    }
+  }
+
+  /** Stars ›, with the value all `names` share ticked. */
+  function starsMenu(names: string[]): MenuEntry {
+    const ratings = new Set(folder.entries.filter((e) => names.includes(e.name)).map((e) => e.rating));
+    const shared = ratings.size === 1 ? [...ratings][0] : -1;
+    const enabled = folder.writable && names.length > 0;
+    return {
+      text: t("menu.stars"),
+      enabled,
+      items: [0, 1, 2, 3, 4, 5].map((n) => ({
+        text: n === 0 ? t("menu.noStars") : t("stars.label", { count: n, n }),
+        checked: n === shared,
+        enabled,
+        accelerator: String(n),
+        action: () => void rateAndTell(n, names),
+      })),
+    };
+  }
+
+  /** What every photo menu has: stars, Finder, default app, path, Trash. */
+  function photoEntries(names: string[]): MenuEntry[] {
+    const paths = names.map(pathOf);
+    const one = names.length === 1;
+    return [
+      starsMenu(names),
+      SEPARATOR,
+      { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
+      { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
+      { text: one ? t("menu.copyPath") : t("menu.copyPaths"), action: () => void onPaths("copy_paths", paths) },
+      SEPARATOR,
+      {
+        text: t("menu.trash"),
+        enabled: folder.writable,
+        accelerator: "CmdOrCtrl+Backspace",
+        action: () => void moveToTrash(),
+      },
+    ];
+  }
+
+  function onGridMenu(menu: GridMenu) {
+    if (folder.status === "idle") return;
+    if (menu.on === "empty") {
+      const saved = isSaved(folder.path);
+      void popup(
+        [
+          { text: t("menu.selectAll"), enabled: folder.entries.length > 0, accelerator: "CmdOrCtrl+A", action: onSelectAll },
+          SEPARATOR,
+          { text: t("menu.larger"), accelerator: "CmdOrCtrl+=", action: () => onZoom("in") },
+          { text: t("menu.smaller"), accelerator: "CmdOrCtrl+-", action: () => onZoom("out") },
+          { text: t("menu.defaultSize"), accelerator: "CmdOrCtrl+0", action: () => onZoom("actual") },
+          SEPARATOR,
+          { text: saved ? t("sidebar.unsave") : t("sidebar.save"), action: toggleSaved },
+          { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
+        ],
+        menu.anchor,
+      );
+      return;
+    }
+    const names = chosenInOrder(selection(), folder.entries.map((e) => e.name));
+    if (names.length === 0) return;
+    const current = folder.selected;
+    void popup(
+      [
+        { text: t("menu.open"), enabled: names.length === 1, action: () => current && openView(current) },
+        {
+          text: t("menu.showInfo"),
+          enabled: names.length === 1,
+          accelerator: "CmdOrCtrl+I",
+          action: () => {
+            if (!settings.showInfo) toggleInfo();
+            if (current) openView(current);
+          },
+        },
+        SEPARATOR,
+        ...photoEntries(names),
+        SEPARATOR,
+        { text: t("menu.selectAll"), accelerator: "CmdOrCtrl+A", action: onSelectAll },
+      ],
+      menu.anchor,
+    );
+  }
+
+  function onViewMenu(menu: ViewMenu) {
+    const name = folder.selected;
+    if (!name) return;
+    const view = singleView;
+    void popup(
+      [
+        { text: t("menu.back"), action: closeView },
+        {
+          text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"),
+          accelerator: "CmdOrCtrl+I",
+          action: toggleInfo,
+        },
+        SEPARATOR,
+        { text: t("view.zoomIn"), enabled: menu.zoomable, accelerator: "CmdOrCtrl+=", action: () => view?.zoomStep("in") },
+        {
+          text: t("view.zoomOut"),
+          enabled: menu.zoomable && !menu.fitted,
+          accelerator: "CmdOrCtrl+-",
+          action: () => view?.zoomStep("out"),
+        },
+        { text: t("view.actualSize"), enabled: menu.zoomable, accelerator: "CmdOrCtrl+0", action: () => view?.zoomStep("actual") },
+        {
+          text: t("view.zoomToFit"),
+          enabled: menu.zoomable && !menu.fitted,
+          accelerator: "CmdOrCtrl+9",
+          action: () => view?.zoomStep("fit"),
+        },
+        SEPARATOR,
+        ...photoEntries([name]),
+      ],
+      menu.anchor,
+    );
+  }
+
   function summary(): string {
     const parts: string[] = [];
     const count = (key: string, n: number) => t(key, { count: n, n: formatNumber(n, i18n.locale) });
@@ -488,6 +622,7 @@
         onrate={(stars) => void rateAndTell(stars)}
         onshow={(name) => setSelection(only(name))}
         onclose={closeView}
+        onmenu={onViewMenu}
       />
     {:else}
       <header class="folder-head">
@@ -540,6 +675,7 @@
           pending={folder.pending}
           writable={folder.writable}
           onrate={(stars, names) => void rateAndTell(stars, names)}
+          onmenu={onGridMenu}
         />
       {/if}
     {/if}

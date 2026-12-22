@@ -13,7 +13,8 @@
   import { t } from "$lib/i18n/index.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
   import { cachedSize, gridLayout, moveSelection, scrollTopFor, visibleRows } from "$lib/grid/layout";
-  import { EMPTY, click, moveTo, type Selection } from "$lib/grid/selection";
+  import { EMPTY, click, forMenu, moveTo, type Selection } from "$lib/grid/selection";
+  import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
 
   interface Props {
     /** Folder path the entries are in. */
@@ -33,9 +34,11 @@
     writable: boolean;
     /** Keys 0–5 (the selection) or a click on a cell's stars (`names`). */
     onrate: (stars: number, names?: string[]) => void;
+    /** Right-click or ⇧F10 (#38); the page builds the menu. */
+    onmenu: (menu: GridMenu) => void;
   }
 
-  let { path, entries, selection, cell, label, onselect, onopen, pending, writable, onrate }: Props = $props();
+  let { path, entries, selection, cell, label, onselect, onopen, pending, writable, onrate, onmenu }: Props = $props();
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
@@ -174,7 +177,23 @@
     if (cell?.dataset.name && !event.metaKey && !event.shiftKey) onopen(cell.dataset.name);
   }
 
+  /** A right-click on a photo outside the selection selects it first, as
+   * in the Finder; beside the photos the selection stays. */
+  function oncontextmenu(event: MouseEvent) {
+    event.preventDefault();
+    scroller?.focus({ preventScroll: true });
+    const name = (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.name;
+    if (name) onselect(forMenu(selection, name));
+    onmenu({ on: name ? "photos" : "empty", anchor: anchorOf(event) });
+  }
+
   function onkeydown(event: KeyboardEvent) {
+    if (isMenuKey(event)) {
+      event.preventDefault();
+      const cell = selectedIndex >= 0 ? document.getElementById(`photo-${selectedIndex}`) : null;
+      onmenu({ on: selected !== null ? "photos" : "empty", anchor: anchorOf(event, cell ?? scroller) });
+      return;
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (/^[0-5]$/.test(event.key)) {
       event.preventDefault();
@@ -209,6 +228,7 @@
   onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
   {onclick}
   {ondblclick}
+  {oncontextmenu}
   {onkeydown}
 >
   <div class="canvas" style:height="{layout.height + 2 * PADDING}px">

@@ -12,6 +12,7 @@
   import type { Entry } from "$lib/folder/folder.svelte";
   import PhotoInfo from "$lib/components/PhotoInfo.svelte";
   import StarRating from "$lib/components/StarRating.svelte";
+  import { anchorOf, isMenuKey, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
     displaySize,
@@ -41,9 +42,11 @@
     onclose: () => void;
     /** Stars for the photo shown (#12). */
     onrate: (stars: number) => void;
+    /** Right-click or ⇧F10 on the photo (#38); the page builds the menu. */
+    onmenu: (menu: ViewMenu) => void;
   }
 
-  let { path, entries, name, showInfo, writable, onshow, onclose, onrate }: Props = $props();
+  let { path, entries, name, showInfo, writable, onshow, onclose, onrate, onmenu }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
   const WEB = /\.(jpe?g|png|gif|webp)$/i;
@@ -168,7 +171,16 @@
     return { x: event.clientX - box.left - box.width / 2, y: event.clientY - box.top - box.height / 2 };
   }
 
+  function openMenu(event: MouseEvent | KeyboardEvent) {
+    event.preventDefault();
+    onmenu({ anchor: anchorOf(event, stage), zoomable: !isVideo && !!entry, fitted: zoom === "fit" });
+  }
+
   function onkeydown(event: KeyboardEvent) {
+    if (isMenuKey(event)) {
+      openMenu(event);
+      return;
+    }
     if (event.metaKey && (event.key === "+" || event.key === "=")) {
       // ⌘+ on keyboards where + is not on the = key (the menu has ⌘=).
       event.preventDefault();
@@ -226,7 +238,7 @@
 
   let dragFrom = { x: 0, y: 0, panX: 0, panY: 0 };
   function onpointerdown(event: PointerEvent) {
-    if (!zoomed || event.button !== 0) return;
+    if (!zoomed || event.button !== 0 || event.ctrlKey) return;
     dragging = true;
     dragFrom = { x: event.clientX, y: event.clientY, panX, panY };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -315,6 +327,7 @@
     bind:clientWidth={viewWidth}
     bind:clientHeight={viewHeight}
     {ondblclick}
+    oncontextmenu={openMenu}
     {onpointerdown}
     {onpointermove}
     {onpointerup}

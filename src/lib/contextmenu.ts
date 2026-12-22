@@ -15,6 +15,21 @@ import type {
 
 export type MenuEntry = MenuItemOptions | CheckMenuItemOptions | SubmenuOptions | PredefinedMenuItemOptions;
 
+/** What the single view tells the page when its menu opens. */
+export interface ViewMenu {
+  anchor?: LogicalPosition;
+  /** A photo that zooms (not a video). */
+  zoomable: boolean;
+  /** Shown whole, so "Zoom to Fit" has nothing to do. */
+  fitted: boolean;
+}
+
+/** What the grid tells the page: a menu for the chosen photos or the empty area. */
+export interface GridMenu {
+  anchor?: LogicalPosition;
+  on: "photos" | "empty";
+}
+
 export const SEPARATOR: PredefinedMenuItemOptions = { item: "Separator" };
 
 /** ⇧F10 or the context-menu key: the keyboard's right-click. */

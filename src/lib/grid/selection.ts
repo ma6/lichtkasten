@@ -92,3 +92,13 @@ export function afterRemoval(selection: Selection, before: readonly string[], af
   const next = before.slice(lastGone + 1).find((n) => kept.has(n)) ?? after.at(-1) ?? null;
   return only(next);
 }
+
+/**
+ * A right-click on `name` (#38): inside the selection it keeps the
+ * selection and makes `name` the current photo; outside it selects only
+ * `name`, as in the Finder. The menu then acts on everything chosen.
+ */
+export function forMenu(selection: Selection, name: string): Selection {
+  if (!selection.chosen.has(name)) return only(name);
+  return { ...selection, selected: name };
+}
