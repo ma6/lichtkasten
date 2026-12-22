@@ -105,6 +105,7 @@ src-tauri/               Rust-Kern
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
   src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
   src/collections.rs     Sammlungen aus vielen Ordnern: Zeitleiste, Fotos eines Orts oder einer Person
+  src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs)
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
@@ -514,6 +515,32 @@ dann `edit::macos::rendered` in genau der Größe, die die Zelle füllt
 `thumbs::macos::jpeg`, also ohne Metadaten der Fotos, mit
 `write_new_file` (nie ersetzen). Echte Fotos ansehen:
 `LK_COLLAGE=<dir> LK_COLLAGE_OUT=<file.jpg> cargo test collage_look -- --ignored`.
+
+**Personen (#28):** Aus, bis die Einstellung `faces` an ist (Rust liest sie
+beim Start aus `settings.json`, `faces_enable` schaltet um; aus löscht alle
+Gesichtsdaten im Cache). Ein eigener Thread mit niedriger Priorität
+(`QOS_CLASS_UTILITY`) geht die Fotos der gemerkten Ordner durch, die noch
+nicht angesehen oder seither geändert sind (`store::pending`, Tabelle
+`face_scans`), angestoßen von `faces::kick` nach jedem gelesenen Ordner und
+beim Merken. `faces/macos.rs`: `VNDetectFaceCaptureQualityRequest` auf der
+1280-px-Fassung findet Gesichter mit Güte; Gesichter unter 4 % der Bildhöhe
+fallen weg; ein quadratischer Ausschnitt mit Rand bekommt einen
+`VNGenerateImageFeaturePrintRequest`. Tabelle `faces` (Bereich von oben
+links, Güte, Merkmale), `face_rejects` für „Nicht diese Person“ (nur Cache).
+Etwa 55 ms je Foto. macOS bietet Apps keine echte Gesichtserkennung; die
+allgemeinen Merkmale gruppieren ordentlich, nicht perfekt.
+`people::people`: Namen aus den Sidecars (`mwg-rs:Regions`, Index-Spalte
+`regions`, Schema 4) sind die Wahrheit und werden Gesichtern mit Überlappung
+≥ `SAME_FACE` zugeordnet; Gesichter, die der Mitte einer benannten Person
+näher als `SAME_PERSON` (0,6, an Kontaktbögen echter Fotos gewählt) sind,
+kommen dazu; der Rest wird mit `groups` gruppiert, ab `GROUP_MIN` (3)
+Gesichtern eine „Unbenannte Person“. 9.000 Gesichter brauchen im Release-Build
+etwa 0,4 s (`people_timing`). `name_faces` schreibt Namen als Region (Typ
+Face, MWG-Mitte, `AppliedToDimensions` aus den Pixeln des Fotos) in die
+Sidecars (`Change::Face`), `reject_face` nimmt den Namen dort weg und merkt
+sich die Ablehnung. Kalibrieren:
+`LK_FACES=<dir> LK_FACES_OUT=<dir> LK_FACES_T=0.6 cargo test --release face_sheets -- --ignored --nocapture`
+schreibt einen Kontaktbogen der Gruppen (nur lesend).
 
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft

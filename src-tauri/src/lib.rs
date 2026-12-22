@@ -4,6 +4,7 @@ mod awake;
 mod cleanup;
 mod collections;
 mod edit;
+mod faces;
 mod folder;
 mod files;
 mod folderfile;
@@ -391,6 +392,7 @@ pub fn run() {
             app.manage(watch::Watch::start(app.handle().clone()));
             app.manage(index::start(app.handle())?);
             index::read_known(app.handle());
+            app.manage(faces::start(app.handle())?);
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -555,6 +557,11 @@ pub fn run() {
             collections::timeline_entries,
             collections::collection_entries,
             collections::map_points,
+            faces::faces_enable,
+            faces::faces_status,
+            faces::people_list,
+            faces::name_faces,
+            faces::reject_face,
             albums::change_album,
             albums::rename_album,
             albums::dissolve_album,

@@ -6,6 +6,8 @@
 //! - `dc:subject`: tags as an `rdf:Bag` (#16), the field every program uses
 //! - `lichtkasten:albums`: album membership as a bag of "id name" (#19)
 //! - `lichtkasten:edit`: the edit recipe as JSON in an attribute (#20)
+//! - `mwg-rs:Regions`: named faces (#28), as the Metadata Working Group
+//!   describes them and Lightroom, digiKam and others write them
 //!
 //! Other programs put a lot into sidecars (Lightroom's develop settings,
 //! darktable's history). Instead of parsing and writing the whole file
@@ -29,6 +31,9 @@ use serde::{Deserialize, Serialize};
 const RDF_NS: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const XMP_NS: &str = "http://ns.adobe.com/xap/1.0/";
 const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
+const MWG_RS_NS: &str = "http://www.metadataworkinggroup.com/schemas/regions/";
+const ST_DIM_NS: &str = "http://ns.adobe.com/xap/1.0/sType/Dimensions#";
+const ST_AREA_NS: &str = "http://ns.adobe.com/xmp/sType/Area#";
 /// Lichtkasten's own properties; other programs leave them alone.
 pub const LK_NS: &str = "https://github.com/ma6/lichtkasten/ns/1.0/";
 
@@ -45,16 +50,19 @@ pub enum Prop {
     Tags,
     Albums,
     Edit,
+    /// Written whole: Lichtkasten owns the element when it changes it.
+    Regions,
 }
 
 impl Prop {
-    const ALL: [Prop; 4] = [Prop::Rating, Prop::Tags, Prop::Albums, Prop::Edit];
+    const ALL: [Prop; 5] = [Prop::Rating, Prop::Tags, Prop::Albums, Prop::Edit, Prop::Regions];
 
     fn ns(self) -> &'static str {
         match self {
             Prop::Rating => XMP_NS,
             Prop::Tags => DC_NS,
             Prop::Albums | Prop::Edit => LK_NS,
+            Prop::Regions => MWG_RS_NS,
         }
     }
 
@@ -64,6 +72,7 @@ impl Prop {
             Prop::Tags => "subject",
             Prop::Albums => "albums",
             Prop::Edit => "edit",
+            Prop::Regions => "Regions",
         }
     }
 
@@ -73,11 +82,17 @@ impl Prop {
             Prop::Rating => "xmp",
             Prop::Tags => "dc",
             Prop::Albums | Prop::Edit => "lichtkasten",
+            Prop::Regions => "mwg-rs",
         }
     }
 
     fn is_bag(self) -> bool {
         matches!(self, Prop::Tags | Prop::Albums)
+    }
+
+    /// A structure Lichtkasten writes as a whole element.
+    fn is_whole(self) -> bool {
+        self == Prop::Regions
     }
 
     fn of(ns: &str, local: &str) -> Option<Prop> {
@@ -92,8 +107,20 @@ pub struct Album {
     pub name: String,
 }
 
+/// A named area of a photo (#28): MWG's centre, width and height, 0 to 1.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Region {
+    pub name: String,
+    /// `Face`, `Pet`, `Focus` …
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// What a sidecar says, as far as Lichtkasten cares.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fields {
     /// 1 to 5, 0, or -1 (Lightroom's "rejected").
     pub rating: Option<i8>,
@@ -101,15 +128,34 @@ pub struct Fields {
     pub albums: Vec<Album>,
     /// The edit recipe as JSON (edit/recipe.rs reads it).
     pub edit: Option<String>,
+    /// Named areas, faces among them (#28).
+    pub regions: Vec<Region>,
+    /// The size the regions were set for, pixels.
+    pub region_size: Option<(u32, u32)>,
+}
+
+impl Fields {
+    /// The names of the people in the photo, each once, as they come.
+    pub fn people(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for r in self.regions.iter().filter(|r| r.kind == "Face" && !r.name.trim().is_empty()) {
+            if !names.contains(&r.name) {
+                names.push(r.name.clone());
+            }
+        }
+        names
+    }
 }
 
 /// A new value for one property.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     /// A simple property; None removes it.
     Simple(Option<String>),
     /// A bag; an empty list removes it.
     Bag(Vec<String>),
+    /// The regions, with the size they were set for; none removes them.
+    Regions(Vec<Region>, Option<(u32, u32)>),
 }
 
 /// Everything Lichtkasten reads from a sidecar; nothing for what is not XMP.
@@ -132,7 +178,160 @@ pub fn read(xml: &[u8]) -> Fields {
             Some(Album { id: id.to_owned(), name: name.to_owned() })
         })
         .collect();
-    Fields { rating, tags: items(Prop::Tags), albums, edit: text(Prop::Edit).filter(|e| !e.is_empty()) }
+    let (regions, region_size) = if found.whole.contains_key(&Prop::Regions) { read_regions(xml) } else { (Vec::new(), None) };
+    Fields {
+        rating,
+        tags: items(Prop::Tags),
+        albums,
+        edit: text(Prop::Edit).filter(|e| !e.is_empty()),
+        regions,
+        region_size,
+    }
+}
+
+/// The regions of a sidecar. Tolerant of how a program writes them:
+/// attributes or elements, any prefixes.
+fn read_regions(xml: &[u8]) -> (Vec<Region>, Option<(u32, u32)>) {
+    let Ok(text) = std::str::from_utf8(xml) else { return (Vec::new(), None) };
+    let mut reader = Reader::from_str(text);
+    let local = |name: &str| -> String { name.rsplit(':').next().unwrap_or_default().to_owned() };
+    let mut regions = Vec::new();
+    let mut size: (Option<u32>, Option<u32>) = (None, None);
+    // Depth inside mwg-rs:Regions (0: outside), inside AppliedToDimensions, and the region being read.
+    let mut depth = 0usize;
+    let mut in_dims = false;
+    let mut li_depth: Option<usize> = None;
+    let mut current: Option<std::collections::HashMap<String, String>> = None;
+    let mut element: Vec<String> = Vec::new();
+    loop {
+        let Ok(event) = reader.read_event() else { return (Vec::new(), None) };
+        match event {
+            Event::Start(ref tag) | Event::Empty(ref tag) => {
+                let empty = matches!(event, Event::Empty(_));
+                let name = local(tag.name().as_ref());
+                if depth == 0 && name == "Regions" {
+                    depth = 1;
+                    if empty {
+                        depth = 0;
+                    }
+                    continue;
+                }
+                if depth == 0 {
+                    continue;
+                }
+                let mut values = std::collections::HashMap::new();
+                for attribute in tag.attributes().flatten() {
+                    let key = local(attribute.key.as_ref());
+                    let raw: &str = &attribute.value;
+                    let value = unescape(raw).map(|v| v.into_owned()).unwrap_or_default();
+                    values.insert(key, value);
+                }
+                if name == "AppliedToDimensions" {
+                    in_dims = !empty;
+                    size.0 = size.0.or(values.get("w").and_then(|v| v.parse::<f64>().ok()).map(|v| v as u32));
+                    size.1 = size.1.or(values.get("h").and_then(|v| v.parse::<f64>().ok()).map(|v| v as u32));
+                } else if name == "li" && li_depth.is_none() {
+                    li_depth = Some(depth);
+                    current = Some(std::collections::HashMap::new());
+                }
+                if let Some(c) = current.as_mut() {
+                    for key in ["Name", "Type", "x", "y", "w", "h"] {
+                        if let Some(v) = values.get(key) {
+                            c.entry(key.to_owned()).or_insert_with(|| v.clone());
+                        }
+                    }
+                }
+                if !empty {
+                    depth += 1;
+                    element.push(name);
+                }
+            }
+            Event::Text(ref t) if depth > 0 => {
+                let raw: &str = t.as_ref();
+                let value = unescape(raw).map(|v| v.trim().to_owned()).unwrap_or_default();
+                if value.is_empty() {
+                    continue;
+                }
+                let Some(name) = element.last() else { continue };
+                if let Some(c) = current.as_mut() {
+                    if ["Name", "Type", "x", "y", "w", "h"].contains(&name.as_str()) {
+                        c.entry(name.clone()).or_insert(value);
+                    }
+                } else if in_dims {
+                    match name.as_str() {
+                        "w" => size.0 = size.0.or(value.parse::<f64>().ok().map(|v| v as u32)),
+                        "h" => size.1 = size.1.or(value.parse::<f64>().ok().map(|v| v as u32)),
+                        _ => {}
+                    }
+                }
+            }
+            Event::End(_) if depth > 0 => {
+                depth -= 1;
+                let closed = element.pop();
+                if depth == 0 {
+                    break;
+                }
+                if closed.as_deref() == Some("AppliedToDimensions") {
+                    in_dims = false;
+                }
+                if li_depth == Some(depth) {
+                    li_depth = None;
+                    if let Some(c) = current.take() {
+                        let number = |k: &str| c.get(k).and_then(|v| v.trim().parse::<f64>().ok());
+                        if let (Some(x), Some(y), Some(w), Some(h)) = (number("x"), number("y"), number("w"), number("h")) {
+                            regions.push(Region {
+                                name: c.get("Name").cloned().unwrap_or_default(),
+                                kind: c.get("Type").cloned().unwrap_or_default(),
+                                x,
+                                y,
+                                w,
+                                h,
+                            });
+                        }
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    let size = match size {
+        (Some(w), Some(h)) if w > 0 && h > 0 => Some((w, h)),
+        _ => None,
+    };
+    (regions, size)
+}
+
+/// The `mwg-rs:Regions` element for `regions`.
+fn regions_element(qname: &str, p: &RegionPrefixes, regions: &[Region], size: Option<(u32, u32)>, indent: &str) -> String {
+    let RegionPrefixes { rdf, mwg, dim, area } = p;
+    let i = indent;
+    let mut out = format!("\n{i}<{qname} {rdf}:parseType=\"Resource\">");
+    if let Some((w, h)) = size {
+        out.push_str(&format!("\n{i} <{mwg}:AppliedToDimensions {dim}:w=\"{w}\" {dim}:h=\"{h}\" {dim}:unit=\"pixel\"/>"));
+    }
+    out.push_str(&format!("\n{i} <{mwg}:RegionList>\n{i}  <{rdf}:Bag>"));
+    let n = |v: f64| format!("{:.5}", v.clamp(0.0, 1.0)).trim_end_matches('0').trim_end_matches('.').to_owned();
+    for r in regions {
+        out.push_str(&format!(
+            "\n{i}   <{rdf}:li>\n{i}    <{rdf}:Description {mwg}:Name=\"{}\" {mwg}:Type=\"{}\">\n{i}     <{mwg}:Area {area}:x=\"{}\" {area}:y=\"{}\" {area}:w=\"{}\" {area}:h=\"{}\" {area}:unit=\"normalized\"/>\n{i}    </{rdf}:Description>\n{i}   </{rdf}:li>",
+            escape(r.name.as_str()),
+            escape(r.kind.as_str()),
+            n(r.x),
+            n(r.y),
+            n(r.w),
+            n(r.h),
+        ));
+    }
+    out.push_str(&format!("\n{i}  </{rdf}:Bag>\n{i} </{mwg}:RegionList>\n{i}</{qname}>"));
+    out
+}
+
+struct RegionPrefixes {
+    rdf: String,
+    mwg: String,
+    dim: String,
+    area: String,
 }
 
 /// Stars in this sidecar: 1 to 5, 0 or -1, or None if it has no rating.
@@ -188,6 +387,54 @@ pub fn with(xml: &[u8], prop: Prop, value: &Value) -> Result<Vec<u8>, XmpError> 
                 None => Ok(splice(
                     xml,
                     vec![(at..at + 2, format!("{declare}>{element}\n{}</{rdf}:Description>", description.indent))],
+                )),
+            }
+        }
+        (false, Value::Regions(regions, size)) if prop.is_whole() => {
+            let existing = found.whole.get(&prop);
+            if regions.is_empty() {
+                return Ok(match existing {
+                    Some(place) => splice(xml, vec![(place.whole.clone(), String::new())]),
+                    None => xml.to_vec(),
+                });
+            }
+            if existing.is_some() && read_regions(xml) == (regions.clone(), *size) {
+                return Ok(xml.to_vec());
+            }
+            let mut declare = String::new();
+            // The usual prefixes differ, so new ones never clash with each other.
+            let prefix = |ns: &str, usual: &str, declare: &mut String| {
+                let (p, d) = description.prefix(ns, usual);
+                declare.push_str(&d);
+                p
+            };
+            let prefixes = RegionPrefixes {
+                rdf: description.rdf_prefix.clone(),
+                mwg: prefix(MWG_RS_NS, "mwg-rs", &mut declare),
+                dim: prefix(ST_DIM_NS, "stDim", &mut declare),
+                area: prefix(ST_AREA_NS, "stArea", &mut declare),
+            };
+            let qname = format!("{}:Regions", prefixes.mwg);
+            let at = description.attributes_end;
+            if let Some(place) = existing {
+                let element = regions_element(&qname, &prefixes, regions, *size, &place.indent);
+                // New prefixes go on the description; the element keeps its place.
+                let mut edits = vec![(place.whole.clone(), element)];
+                if !declare.is_empty() {
+                    edits.push((at..at, declare));
+                }
+                return Ok(splice(xml, edits));
+            }
+            let child_indent = format!("{} ", description.indent);
+            let element = regions_element(&qname, &prefixes, regions, *size, &child_indent);
+            match description.end_tag {
+                Some(end) => {
+                    let before_end = trim_back(xml, end);
+                    Ok(splice(xml, vec![(at..at, declare), (before_end..before_end, element)]))
+                }
+                None => Ok(splice(
+                    xml,
+                    vec![(at..at + 2, format!("{declare}>{element}\n{}</{}:Description>", description.indent, description.rdf_prefix))],
                 )),
             }
         }
@@ -292,10 +539,18 @@ impl Description {
     }
 }
 
+/// Where a structure written as a whole is.
+#[derive(Clone, Debug)]
+struct WholePlace {
+    whole: Range<usize>,
+    indent: String,
+}
+
 #[derive(Default)]
 struct Found {
     simple: HashMap<Prop, Place>,
     bags: HashMap<Prop, BagPlace>,
+    whole: HashMap<Prop, WholePlace>,
     first_description: Option<Description>,
 }
 
@@ -376,6 +631,7 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                     && let Some(prop) = Prop::of(&ns, &local)
                     && !found.simple.contains_key(&prop)
                     && !found.bags.contains_key(&prop)
+                    && !found.whole.contains_key(&prop)
                 {
                     let qname_raw = tag.name();
                     let qname_str: &str = qname_raw.as_ref();
@@ -470,7 +726,9 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
 
 fn record(found: &mut Found, xml: &[u8], c: Capture, end: usize) {
     let whole = trim_back(xml, c.began)..end;
-    if c.prop.is_bag() {
+    if c.prop.is_whole() {
+        found.whole.insert(c.prop, WholePlace { whole, indent: indent_at(xml, c.began) });
+    } else if c.prop.is_bag() {
         found.bags.insert(c.prop, BagPlace { whole, items: c.items, qname: c.qname, indent: indent_at(xml, c.began) });
     } else {
         found.simple.insert(c.prop, Place { value: c.value.unwrap_or(end..end), whole });
@@ -479,7 +737,7 @@ fn record(found: &mut Found, xml: &[u8], c: Capture, end: usize) {
 
 fn describe(xml: &[u8], start: usize, end: usize, empty: bool, stack: &[Open], own: &Bindings) -> Description {
     let mut prefixes = HashMap::new();
-    for ns in [XMP_NS, DC_NS, LK_NS] {
+    for ns in [XMP_NS, DC_NS, LK_NS, MWG_RS_NS, ST_DIM_NS, ST_AREA_NS] {
         if let Some(prefix) = prefix_for(ns, stack, own) {
             prefixes.insert(ns.to_owned(), prefix);
         }
@@ -507,7 +765,7 @@ fn attributes(
     for attribute in tag.attributes() {
         let attribute = attribute.map_err(|_| XmpError::Malformed)?;
         let (ns, local) = resolve(attribute.key.as_ref(), stack, own, false);
-        let Some(prop) = Prop::of(&ns, &local).filter(|p| !p.is_bag()) else { continue };
+        let Some(prop) = Prop::of(&ns, &local).filter(|p| !p.is_bag() && !p.is_whole()) else { continue };
         if found.simple.contains_key(&prop) {
             continue;
         }
@@ -792,5 +1050,77 @@ mod tests {
         assert_eq!(fields.tags, ["Hund"]);
         assert_eq!(fields.rating, Some(4));
         assert_eq!(read(&empty_sidecar()), Fields::default());
+    }
+
+    /// As digiKam writes faces (shortened, made up for the test).
+    const DIGIKAM_FACES: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:mwg-rs="http://www.metadataworkinggroup.com/schemas/regions/"
+    xmlns:stDim="http://ns.adobe.com/xap/1.0/sType/Dimensions#"
+    xmlns:stArea="http://ns.adobe.com/xmp/sType/Area#"
+    xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+   xmp:Rating="3">
+   <mwg-rs:Regions rdf:parseType="Resource">
+    <mwg-rs:AppliedToDimensions stDim:w="4000" stDim:h="3000" stDim:unit="pixel"/>
+    <mwg-rs:RegionList>
+     <rdf:Bag>
+      <rdf:li>
+       <rdf:Description mwg-rs:Name="Anna &amp; Co" mwg-rs:Type="Face">
+        <mwg-rs:Area stArea:x="0.25" stArea:y="0.4" stArea:w="0.1" stArea:h="0.15" stArea:unit="normalized"/>
+       </rdf:Description>
+      </rdf:li>
+      <rdf:li>
+       <rdf:Description>
+        <mwg-rs:Name>Ben</mwg-rs:Name>
+        <mwg-rs:Type>Face</mwg-rs:Type>
+        <mwg-rs:Area rdf:parseType="Resource">
+         <stArea:x>0.7</stArea:x><stArea:y>0.5</stArea:y><stArea:w>0.08</stArea:w><stArea:h>0.1</stArea:h>
+        </mwg-rs:Area>
+       </rdf:Description>
+      </rdf:li>
+     </rdf:Bag>
+    </mwg-rs:RegionList>
+   </mwg-rs:Regions>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>"#;
+
+    #[test]
+    fn reads_faces_other_programs_named() {
+        let fields = read(DIGIKAM_FACES.as_bytes());
+        assert_eq!(fields.rating, Some(3));
+        assert_eq!(fields.region_size, Some((4000, 3000)));
+        assert_eq!(fields.people(), ["Anna & Co", "Ben"]);
+        assert_eq!(
+            fields.regions[1],
+            Region { name: "Ben".into(), kind: "Face".into(), x: 0.7, y: 0.5, w: 0.08, h: 0.1 }
+        );
+    }
+
+    #[test]
+    fn writes_faces_that_read_back_and_keep_the_rest() {
+        let anna = Region { name: "Anna".into(), kind: "Face".into(), x: 0.25, y: 0.4, w: 0.1, h: 0.15 };
+        // Into a sidecar without regions.
+        let start = with(&empty_sidecar(), Prop::Rating, &Value::Simple(Some("4".into()))).unwrap();
+        let next = with(&start, Prop::Regions, &Value::Regions(vec![anna.clone()], Some((4032, 3024)))).unwrap();
+        let fields = read(&next);
+        assert_eq!(fields.regions, std::slice::from_ref(&anna));
+        assert_eq!(fields.region_size, Some((4032, 3024)));
+        assert_eq!(fields.rating, Some(4), "the stars stay");
+        // The same again changes no byte.
+        assert_eq!(with(&next, Prop::Regions, &Value::Regions(vec![anna.clone()], Some((4032, 3024)))).unwrap(), next);
+        // Replacing digiKam's regions keeps everything else as it was.
+        let mut renamed = read(DIGIKAM_FACES.as_bytes()).regions;
+        renamed[1].name = "Benjamin".into();
+        let out = with(DIGIKAM_FACES.as_bytes(), Prop::Regions, &Value::Regions(renamed.clone(), Some((4000, 3000)))).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert!(text.starts_with(&DIGIKAM_FACES[..DIGIKAM_FACES.find("<mwg-rs:Regions").unwrap()]));
+        assert_eq!(read(&out).people(), ["Anna & Co", "Benjamin"]);
+        assert_eq!(read(&out).rating, Some(3));
+        // No regions left: the element goes.
+        let gone = with(&out, Prop::Regions, &Value::Regions(Vec::new(), None)).unwrap();
+        assert!(!String::from_utf8(gone.clone()).unwrap().contains("Regions"));
+        assert_eq!(read(&gone).rating, Some(3));
     }
 }

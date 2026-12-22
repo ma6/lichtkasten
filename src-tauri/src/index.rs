@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -247,16 +247,51 @@ impl Index {
         );
     }
 
-    /// Stores what a photo's sidecar says (tags and albums).
-    pub fn put_sidecar(&self, folder: &Path, name: &str, tags: &[String], albums: &[Album], sidecar_mtime: Option<u64>) {
+    /// Stores what a photo's sidecar says (tags, albums, named faces).
+    pub fn put_sidecar(&self, folder: &Path, name: &str, fields: &crate::xmp::Fields, sidecar_mtime: Option<u64>) {
         let db = self.db.lock().unwrap();
-        let tags = serde_json::to_string(tags).unwrap_or_else(|_| "[]".into());
-        let albums = serde_json::to_string(albums).unwrap_or_else(|_| "[]".into());
+        let tags = serde_json::to_string(&fields.tags).unwrap_or_else(|_| "[]".into());
+        let albums = serde_json::to_string(&fields.albums).unwrap_or_else(|_| "[]".into());
+        let faces: Vec<&crate::xmp::Region> =
+            fields.regions.iter().filter(|r| r.kind == "Face" && !r.name.trim().is_empty()).collect();
+        let regions = serde_json::to_string(&faces).unwrap_or_else(|_| "[]".into());
         let _ = db.execute(
-            "INSERT INTO photos (folder, name, size, mtime, tags, albums, sidecar_mtime) VALUES (?1, ?2, -1, -1, ?3, ?4, ?5)
-             ON CONFLICT (folder, name) DO UPDATE SET tags = ?3, albums = ?4, sidecar_mtime = ?5",
-            params![folder.to_string_lossy(), name, tags, albums, sidecar_mtime.map(|m| m as i64)],
+            "INSERT INTO photos (folder, name, size, mtime, tags, albums, regions, sidecar_mtime)
+             VALUES (?1, ?2, -1, -1, ?3, ?4, ?5, ?6)
+             ON CONFLICT (folder, name) DO UPDATE SET tags = ?3, albums = ?4, regions = ?5, sidecar_mtime = ?6",
+            params![folder.to_string_lossy(), name, tags, albums, regions, sidecar_mtime.map(|m| m as i64)],
         );
+    }
+
+    /// The named faces of the photos in `roots` and below (#28).
+    pub fn regions_under(&self, roots: &[PathBuf]) -> Vec<(PathBuf, Vec<crate::xmp::Region>)> {
+        let db = self.db.lock().unwrap();
+        let Ok(mut statement) = db.prepare_cached(
+            "SELECT folder, name, regions FROM photos WHERE regions != '[]'
+             AND (folder = ?1 OR substr(folder, 1, length(?2)) = ?2)",
+        ) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        for root in roots {
+            let root_text = root.to_string_lossy().trim_end_matches('/').to_owned();
+            let rows = statement.query_map(params![root_text, format!("{root_text}/")], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+            });
+            for (folder, name, regions) in rows.into_iter().flatten().flatten() {
+                let path = Path::new(&folder).join(name);
+                if seen.insert(path.clone()) {
+                    out.push((path, serde_json::from_str(&regions).unwrap_or_default()));
+                }
+            }
+        }
+        out
+    }
+
+    /// The database, for the faces (#28, faces/store.rs).
+    pub(crate) fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.db.lock().unwrap()
     }
 
     fn sidecar_mtimes(&self, folder: &Path) -> HashMap<String, Option<u64>> {
@@ -440,7 +475,7 @@ impl Index {
             if sidecars.get(name).copied().flatten() != sidecar_mtime {
                 let fields = crate::sidecar::fields_of(folder, name);
                 albums_changed |= !fields.albums.is_empty() || !fields.tags.is_empty();
-                self.put_sidecar(folder, name, &fields.tags, &fields.albums, sidecar_mtime);
+                self.put_sidecar(folder, name, &fields, sidecar_mtime);
             }
         }
         if !batch.is_empty() {
@@ -493,6 +528,7 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
                 sidecar_mtime INTEGER,
                 lat REAL,
                 lon REAL,
+                regions TEXT NOT NULL DEFAULT '[]',
                 PRIMARY KEY (folder, name)
             );",
         )?;
@@ -527,7 +563,43 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
              UPDATE photos SET mtime = 0;",
         )?;
     }
-    db.execute_batch("PRAGMA user_version = 3;")
+    if (1..=3).contains(&version) {
+        // Version 4: named faces from the sidecars (#28), read once more.
+        db.execute_batch(
+            "ALTER TABLE photos ADD COLUMN regions TEXT NOT NULL DEFAULT '[]';
+             UPDATE photos SET sidecar_mtime = -1 WHERE sidecar_mtime IS NOT NULL;",
+        )?;
+    }
+    // Faces found on the device (#28, faces/store.rs).
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS face_scans (
+            folder TEXT NOT NULL,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            mtime INTEGER NOT NULL,
+            PRIMARY KEY (folder, name)
+        );
+        CREATE TABLE IF NOT EXISTS faces (
+            folder TEXT NOT NULL,
+            name TEXT NOT NULL,
+            idx INTEGER NOT NULL,
+            x REAL NOT NULL,
+            y REAL NOT NULL,
+            w REAL NOT NULL,
+            h REAL NOT NULL,
+            quality REAL NOT NULL,
+            print BLOB NOT NULL,
+            PRIMARY KEY (folder, name, idx)
+        );
+        CREATE TABLE IF NOT EXISTS face_rejects (
+            folder TEXT NOT NULL,
+            name TEXT NOT NULL,
+            idx INTEGER NOT NULL,
+            person TEXT NOT NULL,
+            PRIMARY KEY (folder, name, idx, person)
+        );
+        PRAGMA user_version = 4;",
+    )
 }
 
 fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -567,6 +639,8 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Index>> {
             if albums {
                 let _ = handle.emit_to("main", ALBUMS_EVENT, ());
             }
+            // New photos may have faces (#28).
+            crate::faces::kick(&handle);
         }
     })?;
     Ok(index)
@@ -636,7 +710,7 @@ pub fn sidecars_changed<'a>(app: &AppHandle, folder: &Path, names: impl Iterator
         let (dir, file) = crate::folder::split_name(folder, name);
         let fields = crate::sidecar::fields_of(&dir, &file);
         let mtime = std::fs::metadata(crate::sidecar::own_path(&dir, &file)).ok().map(|m| mtime_of(&m));
-        index.put_sidecar(&dir, &file, &fields.tags, &fields.albums, mtime);
+        index.put_sidecar(&dir, &file, &fields, mtime);
     }
     let _ = app.emit_to("main", ALBUMS_EVENT, ());
 }

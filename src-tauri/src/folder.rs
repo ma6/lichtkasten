@@ -98,6 +98,8 @@ pub struct Entry {
     /// The hash of the edit recipe in the sidecar (#20), None if unedited.
     /// The frontend puts it into the image URLs.
     pub edit: Option<String>,
+    /// The names of the people in it, from the sidecar (#28).
+    pub people: Vec<String>,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -438,12 +440,14 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
     let has_sidecar = !kind.is_video() && has_sidecar(&name, lower_names);
     // Only photos with a sidecar cost a read, and those are few.
     let fields = if has_sidecar { crate::sidecar::fields_of(dir, &name) } else { Default::default() };
+    let people = fields.people();
     Entry {
+        people,
         rating: crate::sidecar::stars(&fields),
         taken: None,
         albums: fields.albums.into_iter().map(|a| a.id).collect(),
         edit: crate::edit::tag_of(fields.edit.as_deref()),
-        tags: fields.tags,
+        tags: fields.tags.clone(),
         name,
         kind,
         size: meta.len(),

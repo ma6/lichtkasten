@@ -60,7 +60,7 @@ pub fn stars(fields: &Fields) -> u8 {
 
 /// One change to the sidecars of some photos. Additions and removals work
 /// on each photo's own list, so several photos keep their other tags.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Change {
     Rating { stars: u8 },
@@ -73,7 +73,24 @@ pub enum Change {
     SetAlbums { albums: Vec<Album> },
     /// The edit recipe as JSON; None goes back to the original.
     Edit { recipe: Option<String> },
+    /// Names the face in this area (#28), MWG's centre and size from 0 to
+    /// 1; None takes the name away. `size`: the photo's pixels, for a
+    /// sidecar that has no regions yet.
+    Face { x: f64, y: f64, w: f64, h: f64, name: Option<String>, size: Option<(u32, u32)> },
 }
+
+/// How much two areas overlap: the shared part of the smaller one, 0 to 1.
+pub fn overlap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> f64 {
+    let (ax0, ay0, ax1, ay1) = (a.0 - a.2 / 2.0, a.1 - a.3 / 2.0, a.0 + a.2 / 2.0, a.1 + a.3 / 2.0);
+    let (bx0, by0, bx1, by1) = (b.0 - b.2 / 2.0, b.1 - b.3 / 2.0, b.0 + b.2 / 2.0, b.1 + b.3 / 2.0);
+    let w = (ax1.min(bx1) - ax0.max(bx0)).max(0.0);
+    let h = (ay1.min(by1) - ay0.max(by0)).max(0.0);
+    let smaller = (a.2 * a.3).min(b.2 * b.3);
+    if smaller <= 0.0 { 0.0 } else { (w * h / smaller).min(1.0) }
+}
+
+/// Two areas show the same face when they overlap this much.
+pub const SAME_FACE: f64 = 0.4;
 
 impl Change {
     fn prop(&self) -> Prop {
@@ -85,6 +102,7 @@ impl Change {
             | Change::RenameAlbum { .. }
             | Change::SetAlbums { .. } => Prop::Albums,
             Change::Edit { .. } => Prop::Edit,
+            Change::Face { .. } => Prop::Regions,
         }
     }
 
@@ -98,6 +116,30 @@ impl Change {
                 return Value::Simple((stars > 0).then(|| stars.to_string()));
             }
             Change::Edit { recipe } => return Value::Simple(recipe.clone().filter(|r| !r.is_empty())),
+            Change::Face { x, y, w, h, name, size } => {
+                let area = (*x, *y, *w, *h);
+                let mut regions = now.regions.clone();
+                let same = regions
+                    .iter()
+                    .position(|r| r.kind == "Face" && overlap((r.x, r.y, r.w, r.h), area) >= SAME_FACE);
+                let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+                match (same, name) {
+                    (Some(i), Some(name)) => regions[i].name = name.to_owned(),
+                    (Some(i), None) => {
+                        regions.remove(i);
+                    }
+                    (None, Some(name)) => regions.push(xmp::Region {
+                        name: name.to_owned(),
+                        kind: "Face".to_owned(),
+                        x: *x,
+                        y: *y,
+                        w: *w,
+                        h: *h,
+                    }),
+                    (None, None) => {}
+                }
+                return Value::Regions(regions, now.region_size.or(*size));
+            }
             Change::AddTag { tag } => {
                 let tag = tag.trim();
                 if !tag.is_empty() && !tags.iter().any(|t| same_tag(t, tag)) {
@@ -138,6 +180,7 @@ fn current(prop: Prop, now: &Fields) -> Value {
         Prop::Edit => Value::Simple(now.edit.clone()),
         Prop::Tags => Value::Bag(now.tags.clone()),
         Prop::Albums => Value::Bag(xmp::album_items(&now.albums)),
+        Prop::Regions => Value::Regions(now.regions.clone(), now.region_size),
     }
 }
 
@@ -145,6 +188,7 @@ fn is_empty(value: &Value) -> bool {
     match value {
         Value::Simple(v) => v.is_none(),
         Value::Bag(items) => items.is_empty(),
+        Value::Regions(regions, _) => regions.is_empty(),
     }
 }
 
@@ -397,5 +441,29 @@ mod tests {
         assert_eq!(change, Change::AddAlbum { album: Album { id: "x".into(), name: "Y".into() } });
         let change: Change = serde_json::from_str(r#"{"kind":"rating","stars":3}"#).unwrap();
         assert_eq!(change, Change::Rating { stars: 3 });
+    }
+
+    #[test]
+    fn names_a_face_renames_it_and_takes_the_name_away() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.jpg"), b"photo").unwrap();
+        let name = |n: Option<&str>, x: f64| Change::Face { x, y: 0.3, w: 0.1, h: 0.1, name: n.map(str::to_owned), size: Some((400, 300)) };
+        assert!(apply(dir.path(), "a.jpg", &name(Some("Anna"), 0.5)).unwrap());
+        assert!(apply(dir.path(), "a.jpg", &name(Some("Ben"), 0.2)).unwrap());
+        assert_eq!(fields_of(dir.path(), "a.jpg").people(), ["Anna", "Ben"]);
+        // Nearly the same area: the same face, a new name.
+        assert!(apply(dir.path(), "a.jpg", &name(Some("Anne"), 0.51)).unwrap());
+        assert_eq!(fields_of(dir.path(), "a.jpg").people(), ["Anne", "Ben"]);
+        assert_eq!(fields_of(dir.path(), "a.jpg").region_size, Some((400, 300)));
+        assert!(apply(dir.path(), "a.jpg", &name(None, 0.2)).unwrap());
+        assert_eq!(fields_of(dir.path(), "a.jpg").people(), ["Anne"]);
+        assert!(!apply(dir.path(), "a.jpg", &name(None, 0.8)).unwrap(), "no face there: nothing to change");
+    }
+
+    #[test]
+    fn areas_overlap() {
+        assert!((overlap((0.5, 0.5, 0.2, 0.2), (0.5, 0.5, 0.2, 0.2)) - 1.0).abs() < 1e-9);
+        assert_eq!(overlap((0.2, 0.5, 0.1, 0.1), (0.8, 0.5, 0.1, 0.1)), 0.0);
+        assert!((overlap((0.5, 0.5, 0.2, 0.2), (0.55, 0.5, 0.2, 0.2)) - 0.75).abs() < 1e-9);
     }
 }
