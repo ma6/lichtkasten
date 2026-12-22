@@ -254,6 +254,15 @@ Ortszeit der Kamera (`2023-08-12T14:32:10`) und wird nie umgerechnet
 (`formatDateTime`). Ob die Leiste offen ist, steht in der Einstellung
 `showInfo`. Das Menü bekommt seinen Zustand über `set_photo_menu` als
 `MenuState` (Papierkorb an/aus, „Informationen einblenden/ausblenden“).
+Der KI-Hinweis (`ai.rs`, #39) kommt im selben Aufruf: eine Bytesuche (memchr)
+nach der IPTC-URL `digitalsourcetype/trainedAlgorithmicMedia` bzw.
+`compositeWithTrainedAlgorithmicMedia`, die in XMP und als CBOR-Text in
+C2PA-Manifesten gleich aussieht, und nach den PNG-Textchunks von Stable
+Diffusion (`parameters`) und ComfyUI (`prompt`, `workflow`). Das Programm
+kommt aus `claim_generator_info`/`claim_generator`, sonst aus
+`photoshop:Credit` oder `xmp:CreatorTool`. Gelesen wird in Blöcken von 1 MB,
+höchstens 64 MB (ohne Treffer etwa 40 ms), danach die Begleitdateien.
+Signaturen werden nicht geprüft.
 
 **Sterne:** `xmp.rs` liest und ändert `xmp:Rating` (Attribut oder Element)
 mit quick-xml, ohne Dateizugriff. Geändert werden nur die Bytes des Werts,

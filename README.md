@@ -181,6 +181,15 @@ fold out aperture, exposure time, ISO and focal length. All of this comes
 from the EXIF data, the details a camera writes into each photo;
 Lichtkasten only reads it.
 
+If a file says it was made or edited with AI, the info shows that on top
+with a small sparkle symbol, and names the app if the file does (ChatGPT,
+Firefly, Google AI, Stable Diffusion …). Lichtkasten looks for the labels
+generators write: the IPTC "digital source type" in the photo's metadata
+or sidecar, C2PA Content Credentials and the settings Stable Diffusion
+leaves in PNG files. It does not check signatures, and the labels are often
+lost when an image is saved again or sent through a messenger: an image
+without the note may still have been made with AI.
+
 ### Give stars
 
 Press 1 to 5 to give the selected photos that many stars, and 0 to take

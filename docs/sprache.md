@@ -122,6 +122,7 @@ auftauchen.
 | Originalgröße | Actual Size | 100 %: ein Bildpixel auf einem Bildschirmpixel, ⌘0 |
 | Einpassen | Zoom to Fit (Menü), Fit (Button) | das ganze Foto im Fenster, ⌘9 |
 | Informationen einblenden/ausblenden | Show Info, Hide Info | Menü „Darstellung“, ⌘I; Leiste rechts in der Einzelansicht |
+| Mit KI erstellt, Mit KI bearbeitet | Made with AI, Edited with AI | Hinweis oben in der Infoleiste, wenn die Datei es sagt; „KI“ bzw. „AI“, nie „künstliche Intelligenz“ ausgeschrieben |
 | Aufgenommen, Kamera, Objektiv, Maße, Ort | Taken, Camera, Lens, Dimensions, Location | Angaben in der Leiste; Fachangaben (Blende, Belichtungszeit, ISO, Brennweite) unter „Details“ |
 | Im Finder zeigen | Show in Finder | Kontextmenü; markiert Fotos oder Ordner im Finder |
 | Mit Standardprogramm öffnen | Open with Default App | Kontextmenü; das Programm, das macOS für den Dateityp nimmt |
