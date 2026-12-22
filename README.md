@@ -160,6 +160,18 @@ back at once.
 Network drives without a Trash keep their photos: delete them in the Finder
 if you really want them gone.
 
+### Rename and move
+
+**File → Rename…** (also in the right-click menu) puts the name of the
+selected photo in a field under its thumbnail. Type the new name and press
+Return; Esc keeps the old one. The extension stays as it is.
+
+**File → Move To…** asks for a folder and moves the selected photos there.
+You can also drag photos from the grid onto a folder in the sidebar.
+Lichtkasten never overwrites a file: if the name is taken, the photo stays
+where it is and you are told why. Sidecar files go along in both cases, and
+**Edit → Undo** (⌘Z) or **Undo** in the notice puts everything back.
+
 ### Sort and search
 
 The menu above the grid (or **View → Sort By**) sorts by name, by the date

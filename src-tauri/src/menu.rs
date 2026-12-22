@@ -24,6 +24,9 @@ pub const RECENT_PREFIX: &str = "recent:";
 pub const CLEAR_RECENT_ID: &str = "clear-recent";
 /// Move the selected photo to the Trash (#36); the frontend does it.
 pub const TRASH_ID: &str = "trash";
+/// Rename the selected photo, move the selected photos (#27); the frontend does it.
+pub const RENAME_ID: &str = "rename";
+pub const MOVE_ID: &str = "move";
 /// Our own Undo, so ⌘Z can also take a move to the Trash back.
 pub const UNDO_ID: &str = "undo";
 /// Our own Select All: all photos in the grid, text in a text field (#37).
@@ -75,6 +78,8 @@ pub const SORT_DESC_ID: &str = "sort:desc";
 pub struct MenuState {
     /// A photo is selected in a folder that may be changed.
     pub trash_enabled: bool,
+    /// Exactly one photo is selected there (Rename works).
+    pub rename_enabled: bool,
     /// The details panel is shown.
     pub info_shown: bool,
     /// A folder is shown in the content (Save Folder works).
@@ -123,6 +128,8 @@ pub struct Labels {
     pub clear_recent: &'static str,
     pub close_window: &'static str,
     pub trash: &'static str,
+    pub rename: &'static str,
+    pub move_to: &'static str,
     pub save_folder: &'static str,
     pub unsave_folder: &'static str,
     pub edit: &'static str,
@@ -168,6 +175,8 @@ pub fn labels(lang: Lang) -> Labels {
             clear_recent: "Liste leeren",
             close_window: "Fenster schließen",
             trash: "In den Papierkorb legen",
+            rename: "Umbenennen\u{202f}…",
+            move_to: "Verschieben nach\u{202f}…",
             save_folder: "Ordner merken",
             unsave_folder: "Nicht mehr merken",
             edit: "Bearbeiten",
@@ -210,6 +219,8 @@ pub fn labels(lang: Lang) -> Labels {
             clear_recent: "Clear Menu",
             close_window: "Close Window",
             trash: "Move to Trash",
+            rename: "Rename…",
+            move_to: "Move To…",
             save_folder: "Save Folder",
             unsave_folder: "Remove from Saved",
             edit: "Edit",
@@ -296,6 +307,8 @@ pub fn build<R: Runtime>(
     )?;
     // ⌘⌫ as in the Finder.
     let trash = MenuItem::with_id(app, TRASH_ID, l.trash, state.trash_enabled, Some("CmdOrCtrl+Backspace"))?;
+    let rename = MenuItem::with_id(app, RENAME_ID, l.rename, state.rename_enabled, None::<&str>)?;
+    let move_to = MenuItem::with_id(app, MOVE_ID, l.move_to, state.trash_enabled, None::<&str>)?;
     // Not the predefined item: that goes to the WebView's text editing
     // only. The frontend undoes text in a field and photo moves elsewhere.
     let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
@@ -392,6 +405,9 @@ pub fn build<R: Runtime>(
                 &PredefinedMenuItem::separator(app)?,
                 &save_folder,
                 &PredefinedMenuItem::separator(app)?,
+                &rename,
+                &move_to,
+                &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,
                 &close_window,
@@ -411,6 +427,9 @@ pub fn build<R: Runtime>(
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
                 &save_folder,
+                &PredefinedMenuItem::separator(app)?,
+                &rename,
+                &move_to,
                 &PredefinedMenuItem::separator(app)?,
                 &trash,
                 &PredefinedMenuItem::separator(app)?,
@@ -458,11 +477,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

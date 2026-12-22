@@ -103,6 +103,7 @@ src-tauri/               Rust-Kern
   src/folder.rs          Ordner einlesen, Unterordner und Zählung für den Baum, Schreibrecht prüfen (öffnet nie eine Datei)
   src/recent.rs          zuletzt geöffnete Ordner (Pfade in state.json)
   src/saved.rs           gemerkte Ordner (Pfade in state.json, eigene Reihenfolge)
+  src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
@@ -311,6 +312,24 @@ nach jedem Klick auf den gemeldeten Stand zurücksetzt (`check_sort`), weil
 macOS sie sonst selbst umschaltet; der Klick geht als `menu://sort` mit
 `name`, `taken`, `size`, `asc` oder `desc` ans Fenster. ⌘F schickt
 `menu://find`.
+
+**Umbenennen und Verschieben (#27):** `files.rs` mit `rename_photo`
+(`folder`, `name`, `newName`; gleiche Endung, kein Punkt am Anfang, kein
+`/` oder `:`) und `move_photos` (volle Pfade, Zielordner). Beide nehmen die
+eigenen Begleitdateien mit (`own_sidecars` aus `trash.rs`: `name.xmp`
+immer, `stem.xmp` nur, wenn kein anderes Foto den Stamm teilt), prüfen
+erst alle Ziele und überschreiben nie (`occupied`). Auf eine andere Platte
+wird kopiert, die mtime übernommen und erst dann gelöscht. Die
+Rückgängig-Schritte `rename` und `move` liegen im Frontend
+(`folder.svelte.ts`) und benennen bzw. verschieben zurück, gruppiert nach
+altem Ordner. Den Zielordner wählt `choose_target_folder` (Dialog aus
+Rust, damit die Capability ohne `dialog:allow-open` auskommt). Ziehen auf
+die Seitenleiste läuft über Pointer-Events in `PhotoGrid` (HTML5-Drag fängt
+Tauri für Dateien von außen ab): ab 6 px Bewegung ein Schild am Zeiger,
+Ziel ist das Element mit `data-drop-folder` unter dem Zeiger
+(`FolderTree`), markiert mit `.drop-target`. Das Namensfeld ist ein
+`<input>` in der Zelle (`renaming`), Return übernimmt, Esc bricht ab,
+Wegklicken übernimmt wie im Finder.
 
 **Tags (#16):** `TagField.svelte` in `PhotoInfo` bekommt ein `Tagging`
 (gemeinsame Tags, `partial`, Schreibrecht, Rückrufe) von `+page.svelte`:

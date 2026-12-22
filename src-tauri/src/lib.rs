@@ -1,5 +1,6 @@
 mod ai;
 mod folder;
+mod files;
 mod folderfile;
 mod index;
 mod menu;
@@ -143,6 +144,12 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
     for submenu in items.iter().filter_map(|i| i.as_submenu()) {
         if let Some(item) = submenu.get(menu::TRASH_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_enabled(state.trash_enabled);
+        }
+        if let Some(item) = submenu.get(menu::MOVE_ID).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_enabled(state.trash_enabled);
+        }
+        if let Some(item) = submenu.get(menu::RENAME_ID).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_enabled(state.rename_enabled);
         }
         if let Some(item) = submenu.get(menu::INFO_ID).as_ref().and_then(|i| i.as_menuitem()) {
             let _ = item.set_text(menu::info_label(&labels, state.info_shown));
@@ -392,6 +399,10 @@ pub fn run() {
                 let _ = app.emit_to("main", recent::CHANGED_EVENT, ());
             } else if id == menu::TRASH_ID {
                 let _ = app.emit_to("main", "menu://trash", ());
+            } else if id == menu::RENAME_ID {
+                let _ = app.emit_to("main", "menu://rename", ());
+            } else if id == menu::MOVE_ID {
+                let _ = app.emit_to("main", "menu://move", ());
             } else if id == menu::SAVE_FOLDER_ID {
                 let _ = app.emit_to("main", "menu://save-folder", ());
             } else if id == menu::INFO_ID {
@@ -462,6 +473,9 @@ pub fn run() {
             thumbs::photo_info,
             set_photo_menu,
             trash::trash_photos,
+            files::rename_photo,
+            files::move_photos,
+            files::choose_target_folder,
             trash::undo_trash,
             recent::recent_folders,
             recent::remove_recent_folder,

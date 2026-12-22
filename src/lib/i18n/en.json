@@ -266,5 +266,28 @@
     "undone": "Tags taken back",
     "added": "Tag “{tag}” added",
     "removed": "Tag “{tag}” removed"
+  },
+  "files": {
+    "rename": "Rename…",
+    "move": "Move To…",
+    "renameLabel": "New name for “{name}”",
+    "chooseTarget": "Where should the photos go?",
+    "dragMany": "{n} photos",
+    "renamedTo": "Renamed to “{name}”",
+    "moved": "Moved {n} photos to “{folder}”.",
+    "moved_one": "Moved “{name}” to “{folder}”.",
+    "movedSome": "Moved {n} photos; {failed} stayed because files with those names are already there or they’re gone.",
+    "showInFinder": "Show in Finder",
+    "undoneRename": "Back to “{name}”",
+    "undoneMove": "{n} photos are back where they were.",
+    "undoneMove_one": "The photo is back where it was.",
+    "undoFailed": "That couldn’t be taken back: a file with the same name is in the old place now.",
+    "error": {
+      "occupied": "A file with this name is already there. Lichtkasten never overwrites; choose another name.",
+      "invalidName": "This name won’t work. It can’t be empty, start with a full stop or contain a slash or colon.",
+      "readOnly": "This folder is read-only, so Lichtkasten can’t rename or move anything in it.",
+      "notFound": "The photo is no longer there. Maybe it was moved or deleted in the Finder.",
+      "other": "That didn’t work. Try again."
+    }
   }
 }

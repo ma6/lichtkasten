@@ -464,7 +464,9 @@ export type RateResult =
 type Step =
   | { kind: "trash" }
   | { kind: "stars"; folder: string; previous: [string, number][] }
-  | { kind: "tags"; folder: string; previous: [string, string[]][] };
+  | { kind: "tags"; folder: string; previous: [string, string[]][] }
+  | { kind: "rename"; folder: string; from: string; to: string }
+  | { kind: "move"; moves: { from: string; to: string }[] };
 
 const history: Step[] = [];
 /** As many steps as Rust keeps for the Trash (trash.rs). */
@@ -557,6 +559,8 @@ export type UndoResult =
   | { kind: "trash"; result: TrashResult }
   | { kind: "stars"; names: string[] }
   | { kind: "tags"; names: string[] }
+  | { kind: "rename"; ok: boolean; name: string }
+  | { kind: "move"; back: number; failed: number }
   | { kind: "nothing" };
 
 /** ⌘Z: takes back the newest move to the Trash or change of stars. */
@@ -568,6 +572,33 @@ export async function undoLast(): Promise<UndoResult> {
     return result.ok ? { kind: "trash", result } : { kind: "nothing" };
   }
   if (step.kind === "trash") return { kind: "trash", result: await undoTrash() };
+  if (step.kind === "rename") {
+    const back = baseName(step.from);
+    if (!isTauri()) return { kind: "rename", ok: true, name: back };
+    try {
+      await invoke("rename_photo", { folder: step.folder, name: step.to, newName: back });
+    } catch {
+      return { kind: "rename", ok: false, name: back };
+    }
+    if (folder.path === step.folder) renameLocally(step.to, step.from);
+    return { kind: "rename", ok: true, name: back };
+  }
+  if (step.kind === "move") {
+    let back = 0;
+    let failed = 0;
+    const byDir = new Map<string, string[]>();
+    for (const move of step.moves) {
+      const dir = parentOf(move.from);
+      byDir.set(dir, [...(byDir.get(dir) ?? []), move.to]);
+    }
+    for (const [dir, paths] of byDir) {
+      const results = isTauri() ? await invoke<Moved[]>("move_photos", { paths, target: dir }) : [];
+      back += results.filter((r) => r.to !== null).length;
+      failed += results.filter((r) => r.to === null).length;
+    }
+    await refreshFolder();
+    return { kind: "move", back, failed };
+  }
   if (step.kind === "tags") {
     const names = step.previous.map(([n]) => n);
     if (folder.path === step.folder) setTagsLocally(step.previous);
@@ -658,4 +689,94 @@ export async function changeTags(change: TagChange, names: string[]): Promise<Ta
   if (failed.length > 0) await reloadFields(path, failed.map((f) => f.name));
   remember({ kind: "tags", folder: path, previous });
   return { ok: true, names: targets, failed: failed.map((f) => f.name) };
+}
+
+// --- Rename and move (#27) ----------------------------------------------
+
+/** Why a rename or move failed (src-tauri/src/files.rs). */
+export type FileError = "notFound" | "occupied" | "readOnly" | "invalidName" | "other";
+
+interface Moved {
+  from: string;
+  to: string | null;
+  error: FileError | null;
+}
+
+/** The last part of a name or path: `IMG_1.jpg` of `2023/IMG_1.jpg`. */
+export function baseName(name: string): string {
+  return name.slice(name.lastIndexOf("/") + 1);
+}
+
+/** The folder part of a path: `/Fotos/2023` of `/Fotos/2023/IMG_1.jpg`. */
+export function parentOf(path: string): string {
+  const i = path.lastIndexOf("/");
+  return i <= 0 ? "/" : path.slice(0, i);
+}
+
+/** The full path of a photo of the open folder. */
+export function pathIn(root: string, name: string): string {
+  return root.endsWith("/") ? root + name : `${root}/${name}`;
+}
+
+/** `Strand.jpg` for `IMG_1.jpg` and the stem `Strand`; the extension stays. */
+export function renamed(name: string, stem: string): string {
+  const base = baseName(name);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? `${stem}${base.slice(dot)}` : stem;
+}
+
+function renameLocally(from: string, to: string) {
+  folder.entries = folder.entries.map((e) => (e.name === from ? { ...e, name: to } : e));
+  const swap = (n: string | null) => (n === from ? to : n);
+  setSelection({
+    selected: swap(folder.selected),
+    chosen: new Set([...folder.chosen].map((n) => swap(n) as string)),
+    anchor: swap(folder.anchor),
+  });
+  folder.pending = new Set([...folder.pending].map((n) => swap(n) as string));
+}
+
+/** Gives photo `name` the file name `newName` (same extension); ⌘Z takes it back. */
+export async function renamePhoto(name: string, newName: string): Promise<{ ok: true } | { ok: false; error: FileError }> {
+  const path = folder.path;
+  if (baseName(name) === newName) return { ok: true };
+  if (!folder.writable) return { ok: false, error: "readOnly" };
+  const dir = name.includes("/") ? name.slice(0, name.lastIndexOf("/") + 1) : "";
+  const to = dir + newName;
+  if (isTauri()) {
+    try {
+      await invoke("rename_photo", { folder: path, name, newName });
+    } catch (error) {
+      return { ok: false, error: (typeof error === "string" ? error : "other") as FileError };
+    }
+  }
+  if (folder.path === path) renameLocally(name, to);
+  remember({ kind: "rename", folder: path, from: name, to });
+  return { ok: true };
+}
+
+export type MoveResult = { moved: string[]; failed: { name: string; error: FileError }[] };
+
+/** Moves photos of the open folder into `target`; ⌘Z brings them back. */
+export async function movePhotos(names: string[], target: string): Promise<MoveResult> {
+  const path = folder.path;
+  if (names.length === 0 || !isTauri()) return { moved: [], failed: [] };
+  const byPath = new Map(names.map((n) => [pathIn(path, n), n]));
+  const results = await invoke<Moved[]>("move_photos", { paths: [...byPath.keys()], target });
+  const done = results.filter((r) => r.to !== null && r.to !== r.from);
+  const moved = done.map((r) => byPath.get(r.from) ?? r.from);
+  const failed = results
+    .filter((r) => r.error !== null)
+    .map((r) => ({ name: byPath.get(r.from) ?? r.from, error: r.error as FileError }));
+  if (done.length > 0) remember({ kind: "move", moves: done.map((r) => ({ from: r.from, to: r.to as string })) });
+  if (folder.path === path && moved.length > 0) {
+    const gone = new Set(moved);
+    const before = visibleNames();
+    for (const entry of folder.entries) if (gone.has(entry.name)) count(entry.kind, -1);
+    folder.entries = folder.entries.filter((e) => !gone.has(e.name));
+    setSelection(afterRemoval(selection(), before, visibleNames()));
+    // Into a subfolder that is shown (#14): they come back under it.
+    if (folder.deep && subfolderPrefix(path, target) !== null) void refreshFolder();
+  }
+  return { moved, failed };
 }

@@ -246,6 +246,7 @@
       title={node.level === 1 ? node.path : undefined}
       data-path={node.path}
       data-root={node.level === 1 ? "" : undefined}
+      data-drop-folder={node.available ? node.path : undefined}
       style:--level={node.level - 1}
       onclick={() => onclick(node)}
       onkeydown={(e) => onKeydown(e, node)}
@@ -300,6 +301,12 @@
   .row:focus-visible {
     outline: var(--focus-width) solid var(--focus-ring);
     outline-offset: -1px;
+  }
+
+  /* Photos dragged from the grid onto this folder (#27). */
+  .row:global(.drop-target) {
+    background: var(--selection);
+    box-shadow: inset 0 0 0 var(--focus-width) var(--accent);
   }
 
   .row.selected {

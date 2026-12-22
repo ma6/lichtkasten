@@ -266,5 +266,28 @@
     "undone": "Tags zurückgenommen",
     "added": "Tag „{tag}“ hinzugefügt",
     "removed": "Tag „{tag}“ entfernt"
+  },
+  "files": {
+    "rename": "Umbenennen …",
+    "move": "Verschieben nach …",
+    "renameLabel": "Neuer Name für „{name}“",
+    "chooseTarget": "Wohin sollen die Fotos?",
+    "dragMany": "{n} Fotos",
+    "renamedTo": "Umbenannt in „{name}“",
+    "moved": "{n} Fotos nach „{folder}“ verschoben.",
+    "moved_one": "„{name}“ nach „{folder}“ verschoben.",
+    "movedSome": "{n} Fotos verschoben, {failed} nicht: Dort gibt es schon Dateien mit diesen Namen, oder sie sind nicht mehr da.",
+    "showInFinder": "Im Finder zeigen",
+    "undoneRename": "Wieder „{name}“",
+    "undoneMove": "{n} Fotos sind zurück am alten Platz.",
+    "undoneMove_one": "Das Foto ist zurück am alten Platz.",
+    "undoFailed": "Das ließ sich nicht zurücknehmen: Am alten Platz liegt schon eine Datei mit demselben Namen.",
+    "error": {
+      "occupied": "Es gibt dort schon eine Datei mit diesem Namen. Lichtkasten überschreibt nichts; wähl einen anderen Namen.",
+      "invalidName": "Dieser Name geht nicht. Er darf nicht leer sein, nicht mit einem Punkt beginnen und keinen Schrägstrich oder Doppelpunkt enthalten.",
+      "readOnly": "Dieser Ordner ist schreibgeschützt. Lichtkasten kann darin nichts umbenennen oder verschieben.",
+      "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
+      "other": "Das hat nicht geklappt. Versuch es noch einmal."
+    }
   }
 }

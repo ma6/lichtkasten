@@ -26,8 +26,13 @@
     retryPending,
     discardPending,
     onIndexUpdated,
+    baseName,
     changeTags,
     commonTags,
+    movePhotos,
+    renamePhoto,
+    renamed,
+    type FileError,
     setDeep,
     setQuery,
     setSort,
@@ -211,6 +216,16 @@
     if (done.kind === "trash") afterTrash(done.result, "restored");
     else if (done.kind === "stars") showNotice(t("stars.undone"));
     else if (done.kind === "tags") showNotice(t("tags.undone"));
+    else if (done.kind === "rename")
+      showNotice(done.ok ? t("files.undoneRename", { name: done.name }) : t("files.undoFailed"));
+    else if (done.kind === "move") {
+      refreshStats(folder.path);
+      showNotice(
+        done.failed > 0 && done.back === 0
+          ? t("files.undoFailed")
+          : t("files.undoneMove", { count: done.back, n: formatNumber(done.back, i18n.locale) }),
+      );
+    }
     else showNotice(t("trash.error.nothingToUndo"));
   }
 
@@ -305,6 +320,8 @@
   $effect(() => {
     const state = {
       trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
+      renameEnabled:
+        folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
       infoShown: settings.showInfo,
       folderOpen: folder.status !== "idle",
       folderSaved: folder.status !== "idle" && isSaved(folder.path),
@@ -336,6 +353,82 @@
         (subfolderPrefix(folder.path, dir) !== null || (watchedPath !== "" && subfolderPrefix(watchedPath, dir) !== null)));
     if (dirs.some(mine)) void refreshFolder();
     void refreshTree(dirs);
+  }
+
+  // --- Rename and move (#27) ---------------------------------------------
+
+  /** The photo whose name is being edited under its thumbnail. */
+  let renaming = $state<string | null>(null);
+
+  /** File › Rename…: one photo, in the grid. */
+  function startRename() {
+    if (folder.status !== "done" || !folder.writable || folder.selected === null) return;
+    if (folder.chosen.size > 1 && !viewing) return;
+    if (viewing) closeView();
+    setSelection(only(folder.selected));
+    renaming = folder.selected;
+  }
+
+  async function onRenamed(name: string, stem: string | null) {
+    renaming = null;
+    if (stem === null || stem === "") return;
+    const next = renamed(name, stem);
+    if (next === baseName(name)) return;
+    const result = await renamePhoto(name, next);
+    if (result.ok) announce(t("files.renamedTo", { name: next }));
+    else showNotice(t(`files.error.${result.error}`));
+  }
+
+  /** The photos a move works on: the one in the single view, else the selection. */
+  function moveTargets(): string[] {
+    if (viewing) return folder.selected ? [folder.selected] : [];
+    const names = chosenInOrder(selection(), visible().map((e) => e.name));
+    return names.length > 0 ? names : folder.selected ? [folder.selected] : [];
+  }
+
+  /** File › Move To…: the system dialog, then the move. */
+  async function chooseAndMove() {
+    const names = moveTargets();
+    if (names.length === 0 || !folder.writable || !isTauri()) return;
+    const target = await invoke<string | null>("choose_target_folder", {
+      title: t("files.chooseTarget"),
+      start: folder.path,
+    });
+    if (target) await moveAndTell(names, target);
+  }
+
+  async function moveAndTell(names: string[], target: string) {
+    if (!folder.writable) {
+      showNotice(t("files.error.readOnly"));
+      return;
+    }
+    if (viewing && names.includes(folder.selected ?? "")) closeView();
+    const result = await movePhotos(names, target);
+    refreshStats(folder.path);
+    refreshStats(target);
+    const where = target.slice(target.lastIndexOf("/") + 1) || target;
+    const n = result.moved.length;
+    if (n === 0 && result.failed.length === 0) return;
+    if (n === 0) {
+      const error: FileError = result.failed[0]?.error ?? "other";
+      showNotice(t(`files.error.${error}`));
+      return;
+    }
+    const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [target]) };
+    if (result.failed.length > 0) {
+      showNotice(
+        t("files.movedSome", {
+          n: formatNumber(n, i18n.locale),
+          failed: formatNumber(result.failed.length, i18n.locale),
+        }),
+        [undoAction(), reveal],
+      );
+    } else {
+      showNotice(
+        t("files.moved", { count: n, n: formatNumber(n, i18n.locale), name: baseName(result.moved[0]), folder: where }),
+        [undoAction(), reveal],
+      );
+    }
   }
 
   // --- Tags (#16) -------------------------------------------------------
@@ -430,6 +523,9 @@
     return [
       starsMenu(names),
       { text: t("menu.tags"), enabled: photos && folder.writable, action: focusTags },
+      SEPARATOR,
+      { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
+      { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
       SEPARATOR,
       { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
       { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
@@ -604,6 +700,8 @@
       listen("menu://info", toggleInfo),
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
+      listen("menu://rename", startRename),
+      listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (drag.type === "enter" || drag.type === "over") dropping = true;
@@ -826,6 +924,9 @@
             onmenu={onGridMenu}
             headings={folder.deep}
             rootLabel={folder.name}
+            {renaming}
+            onrenamed={(name, stem) => void onRenamed(name, stem)}
+            ondropfolder={(names, target) => void moveAndTell(names, target)}
           />
           {#if settings.showInfo}
             <PhotoInfo

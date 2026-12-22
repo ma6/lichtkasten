@@ -49,6 +49,12 @@
     headings?: boolean;
     /** The heading of the folder itself. */
     rootLabel?: string;
+    /** The photo whose name is being edited under its thumbnail (#27). */
+    renaming?: string | null;
+    /** The new stem, or null when renaming was cancelled. */
+    onrenamed?: (name: string, stem: string | null) => void;
+    /** Photos dropped on a folder in the sidebar (#27). */
+    ondropfolder?: (names: string[], folder: string) => void;
   }
 
   let {
@@ -65,7 +71,104 @@
     onmenu,
     headings = false,
     rootLabel = "",
+    renaming = null,
+    onrenamed = () => {},
+    ondropfolder = () => {},
   }: Props = $props();
+
+  // --- Renaming (#27) -----------------------------------------------------
+
+  /** The stem of a name, which is all the field shows: the extension stays. */
+  function stemOf(name: string): string {
+    const base = name.slice(name.lastIndexOf("/") + 1);
+    const dot = base.lastIndexOf(".");
+    return dot > 0 ? base.slice(0, dot) : base;
+  }
+
+  /** Focus and select the whole stem when the field appears. */
+  function startRename(input: HTMLInputElement) {
+    input.focus();
+    input.select();
+  }
+
+  let renameDone = false;
+  function onRenameKey(event: KeyboardEvent, name: string) {
+    event.stopPropagation();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      renameDone = true;
+      onrenamed(name, (event.currentTarget as HTMLInputElement).value.trim());
+      scroller?.focus({ preventScroll: true });
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      renameDone = true;
+      onrenamed(name, null);
+      scroller?.focus({ preventScroll: true });
+    }
+  }
+
+  function onRenameBlur(event: FocusEvent, name: string) {
+    if (renameDone) {
+      renameDone = false;
+      return;
+    }
+    // Clicking elsewhere keeps what was typed, as in the Finder.
+    onrenamed(name, (event.currentTarget as HTMLInputElement).value.trim());
+  }
+
+  // --- Dragging onto a sidebar folder (#27) ----------------------------
+
+  /** Pointer events, not HTML drag and drop: Tauri takes that for files from outside. */
+  const DRAG_AFTER_PX = 6;
+  let press: { x: number; y: number; name: string; id: number } | null = null;
+  let drag = $state<{ names: string[]; x: number; y: number } | null>(null);
+  let dropTarget: HTMLElement | null = null;
+  let suppressClick = false;
+
+  function folderAt(x: number, y: number): HTMLElement | null {
+    const element = document.elementFromPoint(x, y);
+    const row = element?.closest<HTMLElement>("[data-drop-folder]");
+    return row ?? null;
+  }
+
+  function onpointerdown(event: PointerEvent) {
+    if (event.button !== 0 || !writable || renaming) return;
+    const name = (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.name;
+    if (!name || (event.target as Element).closest("[data-star]")) return;
+    press = { x: event.clientX, y: event.clientY, name, id: event.pointerId };
+  }
+
+  function onpointermove(event: PointerEvent) {
+    if (!press || event.pointerId !== press.id) return;
+    if (!drag) {
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_AFTER_PX) return;
+      const dragged = selection.chosen.has(press.name) ? names.filter((n) => selection.chosen.has(n)) : [press.name];
+      if (!selection.chosen.has(press.name)) onselect(click(selection, names, names.indexOf(press.name), {}));
+      drag = { names: dragged, x: event.clientX, y: event.clientY };
+      scroller?.setPointerCapture(event.pointerId);
+    }
+    drag = { ...drag, x: event.clientX, y: event.clientY };
+    const target = folderAt(event.clientX, event.clientY);
+    if (target !== dropTarget) {
+      dropTarget?.classList.remove("drop-target");
+      target?.classList.add("drop-target");
+      dropTarget = target;
+    }
+  }
+
+  function endDrag(event: PointerEvent, drop: boolean) {
+    if (press && event.pointerId === press.id && drag) {
+      suppressClick = true;
+      const folder = dropTarget?.dataset.dropFolder;
+      if (drop && folder) ondropfolder(drag.names, folder);
+      if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
+    }
+    dropTarget?.classList.remove("drop-target");
+    dropTarget = null;
+    drag = null;
+    press = null;
+  }
+
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
@@ -202,6 +305,10 @@
   /** One listener for all cells: they come and go while scrolling. A
    * click beside the photos clears the selection, as in the Finder. */
   function onclick(event: MouseEvent) {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
     const star = (event.target as Element).closest<HTMLElement>("[data-star]");
     const cell = (event.target as Element).closest<HTMLElement>("[data-name]");
     if (star && cell?.dataset.name) {
@@ -278,6 +385,10 @@
   onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
   {onclick}
   {ondblclick}
+  {onpointerdown}
+  {onpointermove}
+  onpointerup={(e) => endDrag(e, true)}
+  onpointercancel={(e) => endDrag(e, false)}
   {oncontextmenu}
   {onkeydown}
 >
@@ -328,6 +439,21 @@
                 {/if}
               </span>
             {/if}
+            {#if renaming === entry.name}
+              <input
+                class="rename"
+                type="text"
+                value={stemOf(entry.name)}
+                aria-label={t("files.renameLabel", { name: entry.name })}
+                spellcheck="false"
+                autocomplete="off"
+                {@attach startRename}
+                onkeydown={(e) => onRenameKey(e, entry.name)}
+                onblur={(e) => onRenameBlur(e, entry.name)}
+                onclick={(e) => e.stopPropagation()}
+                ondblclick={(e) => e.stopPropagation()}
+              />
+            {/if}
             {#if entry.kind === "video"}
               <span class="video" aria-label={t("grid.video")} role="img">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor" /></svg>
@@ -340,6 +466,12 @@
     {/each}
   </div>
 </div>
+
+{#if drag}
+  <div class="drag-ghost" style:transform="translate({drag.x + 12}px, {drag.y + 12}px)" aria-hidden="true">
+    {drag.names.length === 1 ? drag.names[0].slice(drag.names[0].lastIndexOf("/") + 1) : t("files.dragMany", { n: drag.names.length })}
+  </div>
+{/if}
 
 <style>
   .grid {
@@ -438,6 +570,41 @@
 
   .cell.selected img {
     padding: calc(var(--focus-width) + var(--space-1));
+  }
+
+  .rename {
+    position: absolute;
+    left: var(--space-1);
+    right: var(--space-1);
+    bottom: var(--space-1);
+    z-index: 1;
+    min-height: var(--control-height);
+    padding: 0 var(--space-2);
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-raised);
+    border: var(--border-width) solid var(--accent);
+    border-radius: var(--radius-sm);
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    max-width: 240px;
+    padding: var(--space-1) var(--space-2);
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
   }
 
   .unreadable {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, byStars, commonTags, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, baseName, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -87,5 +87,13 @@ describe("folder", () => {
     expect(subfolderPrefix("/Fotos", "/Fotos")).toBe("");
     expect(subfolderPrefix("/Fotos", "/Fotos/2023/Urlaub")).toBe("2023/Urlaub/");
     expect(subfolderPrefix("/Fotos", "/Fotos2")).toBeNull();
+  });
+
+  it("keeps the extension and the subfolder when renaming", () => {
+    expect(renamed("IMG_1.JPG", "Strand")).toBe("Strand.JPG");
+    expect(renamed("2023/IMG_1.jpg", "Strand")).toBe("Strand.jpg");
+    expect(baseName("2023/IMG_1.jpg")).toBe("IMG_1.jpg");
+    expect(parentOf("/Fotos/2023/IMG_1.jpg")).toBe("/Fotos/2023");
+    expect(parentOf("/a.jpg")).toBe("/");
   });
 });

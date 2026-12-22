@@ -56,7 +56,7 @@ pub struct Restored {
 /// only if no other photo or video shares the stem (IMG_1.jpg and
 /// IMG_1.dng share IMG_1.xmp, which must then stay). Case is ignored, as
 /// on the Mac's disks.
-fn own_sidecars(names: &[String], name: &str) -> Vec<String> {
+pub(crate) fn own_sidecars(names: &[String], name: &str) -> Vec<String> {
     let lower = name.to_lowercase();
     let stem = lower.rsplit_once('.').map(|(stem, _)| stem.to_owned());
     let stem_of = |n: &str| n.to_lowercase().rsplit_once('.').map(|(s, _)| s.to_owned());

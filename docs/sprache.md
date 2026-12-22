@@ -131,6 +131,8 @@ auftauchen.
 | Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
 | Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
+| Umbenennen … | Rename… | Menü „Datei“ und Kontextmenü; Feld unter dem Vorschaubild, die Endung bleibt |
+| Verschieben nach … | Move To… | Menü „Datei“ und Kontextmenü; oder Fotos auf einen Ordner der Seitenleiste ziehen; überschreibt nie |
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“; Tasten 0–5, „3 Sterne“, „1 Stern“, „keine Sterne“ |
 | nicht gespeichert | not saved | Sterne, die sich nicht schreiben ließen; Hinweis mit „Erneut versuchen“ (Try Again) und „Verwerfen“ (Discard) |
