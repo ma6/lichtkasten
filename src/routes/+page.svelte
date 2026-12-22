@@ -55,6 +55,7 @@
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
   import ExportDialog from "$lib/components/ExportDialog.svelte";
+  import Slideshow, { type Slide } from "$lib/components/Slideshow.svelte";
   import { Channel } from "@tauri-apps/api/core";
   import type { ExportChoice } from "$lib/settings.svelte";
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
@@ -101,6 +102,8 @@
   let editView = $state<ReturnType<typeof EditView>>();
   /** The photos the export dialog (#25) is open for, as full paths. */
   let exporting = $state<string[] | null>(null);
+  /** The slideshow (#26) and where it starts. */
+  let slideshow = $state<{ slides: Slide[]; start: number } | null>(null);
   let searchField = $state<HTMLInputElement>();
 
   /** The six orders of the dropdown, as `key` or `key-desc`. */
@@ -373,6 +376,7 @@
       revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
       copyEnabled: editing === null && copyTarget() !== null,
       exportEnabled: editing === null && exportTargets().length > 0,
+      slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -719,6 +723,31 @@
     return rotateTargets();
   }
 
+  // --- Slideshow (#26) -------------------------------------------------------
+
+  function slideOf(entry: Entry): Slide {
+    return { path: pathOf(entry.name), video: entry.kind === "video", modified: entry.modified, edit: entry.edit };
+  }
+
+  /** ⌥⌘P: the chosen photos, else the whole folder (filtered and sorted) from the current photo on. */
+  function startSlideshow() {
+    if (editing || folder.status !== "done") return;
+    const shown = visible();
+    const chosen = new Set(folder.chosen);
+    const several = !viewing && chosen.size > 1;
+    const list = several ? shown.filter((e) => chosen.has(e.name)) : shown;
+    if (list.length === 0) return;
+    const start = several ? 0 : Math.max(0, list.findIndex((e) => e.name === folder.selected));
+    slideshow = { slides: list.map(slideOf), start };
+  }
+
+  function trayShow() {
+    const slides = tray.items
+      .filter((i) => i.exists)
+      .map((i) => ({ path: i.path, video: i.video, modified: i.modified, edit: i.edit ?? null }));
+    if (slides.length > 0) slideshow = { slides, start: 0 };
+  }
+
   // --- Export (#25) -----------------------------------------------------------
 
   /** ⇧⌘E, the context menu, the tray: opens the dialog for these photos. */
@@ -920,6 +949,7 @@
     void popup(
       [
         { text: t("menu.open"), enabled: names.length === 1, action: () => current && openView(current) },
+        { text: t("slideshow.menu"), accelerator: "CmdOrCtrl+Alt+P", action: startSlideshow },
         {
           text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"),
           accelerator: "CmdOrCtrl+I",
@@ -1069,6 +1099,7 @@
       listen("menu://revert", () => void revertAndTell()),
       listen("menu://save-copy", () => void saveCopyAndTell()),
       listen("menu://export", () => startExport()),
+      listen("menu://slideshow", startSlideshow),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
@@ -1356,6 +1387,10 @@
         onshow={showFromTray}
         actions={[
           {
+            label: t("slideshow.trayAction"),
+            run: trayShow,
+          },
+          {
             label: t("export.trayAction"),
             run: () => startExport(tray.items.filter((i) => i.exists && !i.video).map((i) => i.path)),
           },
@@ -1387,6 +1422,16 @@
         <button class="button" type="button" onclick={action.run}>{action.label}</button>
       {/each}
     </div>
+  {/if}
+
+  {#if slideshow}
+    <Slideshow
+      slides={slideshow.slides}
+      start={slideshow.start}
+      interval={settings.slideInterval}
+      oninterval={(seconds) => void setSetting("slideInterval", seconds)}
+      onclose={() => (slideshow = null)}
+    />
   {/if}
 
   {#if dropping}

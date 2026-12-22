@@ -304,6 +304,17 @@ gets a number, so nothing is overwritten. The notice at the bottom shows
 the progress and lets you cancel. Lichtkasten remembers your choice for
 the next export.
 
+### Slideshow
+
+**View → Slideshow** (⌥⌘P) shows the photos one after another in full
+screen, fading from one to the next: the selected photos, or else the
+whole folder or album as the grid shows it (sorted and searched), from the
+current photo on. **Slideshow** in the tray shows the tray. The left and
+right arrow keys leaf, Space pauses, Esc ends. Move the pointer to see the
+controls, where you can also choose 3, 5 or 10 seconds per photo. Videos
+play to their end. Edits show, and your Mac neither dims the screen nor
+starts the screen saver while the slideshow runs.
+
 ### Give stars
 
 Press 1 to 5 to give the selected photos that many stars, and 0 to take

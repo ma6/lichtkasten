@@ -111,7 +111,9 @@ src-tauri/               Rust-Kern
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
   src/xmp.rs, sidecar.rs Begleitdateien lesen und schreiben (Sterne, Tags, Alben, Bearbeitung)
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
-  src/edit/              Bearbeiten: Rezept (mod.rs), Rendern mit Core Image (macos.rs), Vorschau, Drehen
+  src/edit/              Bearbeiten: Rezept (mod.rs), Rendern mit Core Image (macos.rs), Vorschau, Drehen, neue Dateien (export.rs)
+  src/video.rs           Videos über lk-video mit HTTP-Range
+  src/awake.rs           Bildschirm wach halten während der Diashow
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
   tauri.conf.json        gemeinsame Konfiguration
   tauri.macos.conf.json  macOS: Overlay-Titelleiste, Transparenz für Vibrancy
@@ -328,6 +330,14 @@ Größe, `macos::encode` schreibt sie mit den Metadaten des Originals
 (Ausrichtung auf 1, Pixelmaße aus `{Exif}` entfernt, `{GPS}` auf Wunsch weg).
 Angelegt wird nur mit `create_new`: ein belegter Name bekommt eine Zahl,
 überschrieben wird nie.
+
+**Diashow (#26):** `Slideshow.svelte` liegt als festes Overlay über dem
+Fenster und schaltet es mit `setFullscreen` in den Vollbildmodus (zurück nur,
+wenn es vorher keiner war). Bilder kommen über lk-image in Bildschirmgröße
+mit `e=`, Videos über lk-video und laufen bis `ended`. Überblendet wird mit
+CSS (`--duration-slide`, bei reduzierter Bewegung 0). `awake.rs` hält
+währenddessen eine `NSProcessInfo`-Aktivität (`IdleDisplaySleepDisabled`).
+Die Farben `--slideshow` und `--slideshow-text` sind in beiden Schemata dunkel.
 
 **Sortieren und Suchen (#13, #17):** `folder.entries` bleibt nach Namen
 sortiert; was das Raster zeigt, ist `visible()` in `folder.svelte.ts`, ein

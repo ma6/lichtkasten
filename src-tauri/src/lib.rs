@@ -1,5 +1,6 @@
 mod ai;
 mod albums;
+mod awake;
 mod edit;
 mod folder;
 mod files;
@@ -165,6 +166,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::REVERT_ID, state.revert_enabled),
             (menu::SAVE_COPY_ID, state.copy_enabled),
             (menu::EXPORT_ID, state.export_enabled),
+            (menu::SLIDESHOW_ID, state.slideshow_enabled),
         ] {
             if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
                 let _ = item.set_enabled(enabled);
@@ -452,6 +454,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://save-copy", ());
             } else if id == menu::EXPORT_ID {
                 let _ = app.emit_to("main", "menu://export", ());
+            } else if id == menu::SLIDESHOW_ID {
+                let _ = app.emit_to("main", "menu://slideshow", ());
             } else if let Some(step) = id.strip_prefix(menu::ZOOM_PREFIX) {
                 let _ = app.emit_to("main", "menu://zoom", step);
             } else if id == menu::UNDO_ID || id == menu::REDO_ID || id == menu::SELECT_ALL_ID {
@@ -512,6 +516,7 @@ pub fn run() {
             edit::export::save_copy,
             edit::export::export_photos,
             edit::export::cancel_export,
+            awake::keep_awake,
             set_photo_menu,
             trash::trash_photos,
             tray::tray_items,

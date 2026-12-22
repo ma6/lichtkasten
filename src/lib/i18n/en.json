@@ -445,5 +445,19 @@
     "pause": "Pause",
     "position": "Position in the video",
     "unplayable": "Lichtkasten can’t play this video. The app your Mac uses for it may be able to."
+  },
+  "slideshow": {
+    "label": "Slideshow",
+    "controls": "Slideshow controls",
+    "play": "Resume",
+    "pause": "Pause",
+    "paused": "Slideshow paused",
+    "playing": "Slideshow resumed",
+    "interval": "Time per photo",
+    "seconds": "{n} seconds",
+    "end": "End",
+    "started": "Slideshow of {n} pictures. Space pauses, Esc ends.",
+    "trayAction": "Slideshow",
+    "menu": "Slideshow"
   }
 }

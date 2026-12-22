@@ -445,5 +445,19 @@
     "pause": "Anhalten",
     "position": "Stelle im Video",
     "unplayable": "Dieses Video kann Lichtkasten nicht abspielen. Das Programm, das dein Mac dafür nutzt, kann es vielleicht."
+  },
+  "slideshow": {
+    "label": "Diashow",
+    "controls": "Steuerung der Diashow",
+    "play": "Weiter abspielen",
+    "pause": "Anhalten",
+    "paused": "Diashow angehalten",
+    "playing": "Diashow läuft weiter",
+    "interval": "Dauer je Foto",
+    "seconds": "{n} Sekunden",
+    "end": "Beenden",
+    "started": "Diashow mit {n} Bildern. Leertaste hält an, Esc beendet.",
+    "trayAction": "Diashow",
+    "menu": "Diashow"
   }
 }

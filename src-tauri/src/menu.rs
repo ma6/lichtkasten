@@ -57,6 +57,8 @@ pub const REVERT_ID: &str = "revert";
 /// File › Save as Copy, Export… (#24, #25); the frontend does it.
 pub const SAVE_COPY_ID: &str = "save-copy";
 pub const EXPORT_ID: &str = "export";
+/// View › Slideshow (#26); the frontend shows it.
+pub const SLIDESHOW_ID: &str = "slideshow";
 
 /// What the grid is sorted by, as the frontend reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
@@ -113,6 +115,8 @@ pub struct MenuState {
     pub copy_enabled: bool,
     /// Photos are chosen that may be exported.
     pub export_enabled: bool,
+    /// There are photos to show in a slideshow.
+    pub slideshow_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -180,6 +184,7 @@ pub struct Labels {
     pub ascending: &'static str,
     pub descending: &'static str,
     pub find: &'static str,
+    pub slideshow: &'static str,
     pub image: &'static str,
     pub edit_photo: &'static str,
     pub rotate_right: &'static str,
@@ -234,6 +239,7 @@ pub fn labels(lang: Lang) -> Labels {
             ascending: "Aufsteigend",
             descending: "Absteigend",
             find: "Suchen",
+            slideshow: "Diashow",
             image: "Bild",
             edit_photo: "Foto bearbeiten",
             rotate_right: "Nach rechts drehen",
@@ -285,6 +291,7 @@ pub fn labels(lang: Lang) -> Labels {
             ascending: "Ascending",
             descending: "Descending",
             find: "Find",
+            slideshow: "Slideshow",
             image: "Image",
             edit_photo: "Edit Photo",
             rotate_right: "Rotate Clockwise",
@@ -405,6 +412,9 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, format!("{ZOOM_PREFIX}fit"), l.zoom_to_fit, true, Some("CmdOrCtrl+9"))?,
             &PredefinedMenuItem::separator(app)?,
             &sort,
+            &PredefinedMenuItem::separator(app)?,
+            // ⌥⌘P as in Apple Photos.
+            &MenuItem::with_id(app, SLIDESHOW_ID, l.slideshow, state.slideshow_enabled, Some("CmdOrCtrl+Alt+P"))?,
             &PredefinedMenuItem::separator(app)?,
             // ⌘I as in Apple Photos.
             &MenuItem::with_id(app, INFO_ID, info_label(&l, state.info_shown), true, Some("CmdOrCtrl+I"))?,

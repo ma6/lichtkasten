@@ -55,6 +55,8 @@
   /* A page sliding in, e.g. a subpage in Settings. */
   --duration-page: 320ms;
   --easing: cubic-bezier(0.2, 0, 0, 1);
+  /* The crossfade between two photos of the slideshow. */
+  --duration-slide: 800ms;
 
   /* Colour: light */
   --window: #f3f3f3;
@@ -76,6 +78,9 @@
   --status-warning: #8a5a00;
   --status-error: #c0262d;
   --status-info: #00708a;
+  /* The slideshow is dark in both schemes, like a cinema. */
+  --slideshow: #000000;
+  --slideshow-text: #f2f2f2;
 }
 
 :root[data-theme="dark"] {
@@ -97,6 +102,8 @@
   --status-warning: #f2b544;
   --status-error: #ff7a73;
   --status-info: #5ec8e0;
+  --slideshow: #000000;
+  --slideshow-text: #f2f2f2;
 }
 
 @media (prefers-contrast: more) {
@@ -117,5 +124,6 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-page: 0ms;
+    --duration-slide: 0ms;
   }
 }
