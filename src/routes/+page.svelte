@@ -307,7 +307,8 @@
       text: t("menu.stars"),
       enabled,
       items: [0, 1, 2, 3, 4, 5].map((n) => ({
-        text: n === 0 ? t("menu.noStars") : t("stars.label", { count: n, n }),
+        // Stars as stars, filled and empty, so every row is as wide.
+        text: n === 0 ? t("menu.noStars") : "★".repeat(n) + "☆".repeat(5 - n),
         checked: n === shared,
         enabled,
         accelerator: String(n),
