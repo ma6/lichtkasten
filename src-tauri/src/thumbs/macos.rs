@@ -9,7 +9,7 @@ use std::time::Duration;
 use block2::RcBlock;
 use objc2_av_foundation::{AVAssetImageGenerator, AVURLAsset};
 use objc2_core_foundation::{
-    CFBoolean, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString, CFType, CGSize, CFURL,
+    CFArray, CFBoolean, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString, CFType, CGSize, CFURL,
 };
 use objc2_core_graphics::CGImage;
 use objc2_core_media::CMTime;
@@ -17,11 +17,17 @@ use objc2_foundation::{NSError, NSString, NSURL};
 use objc2_image_io::{
     kCGImageDestinationLossyCompressionQuality, kCGImageSourceCreateThumbnailFromImageAlways,
     kCGImageSourceCreateThumbnailFromImageIfAbsent, kCGImageSourceCreateThumbnailWithTransform,
-    kCGImagePropertyOrientation, kCGImagePropertyPixelHeight, kCGImagePropertyPixelWidth,
+    kCGImagePropertyExifAuxDictionary, kCGImagePropertyExifAuxLensModel, kCGImagePropertyExifDateTimeOriginal,
+    kCGImagePropertyExifDictionary, kCGImagePropertyExifExposureTime, kCGImagePropertyExifFNumber,
+    kCGImagePropertyExifFocalLenIn35mmFilm, kCGImagePropertyExifFocalLength, kCGImagePropertyExifISOSpeedRatings,
+    kCGImagePropertyExifLensModel, kCGImagePropertyExifOffsetTimeOriginal, kCGImagePropertyGPSDictionary,
+    kCGImagePropertyGPSLatitude, kCGImagePropertyGPSLatitudeRef, kCGImagePropertyGPSLongitude,
+    kCGImagePropertyGPSLongitudeRef, kCGImagePropertyOrientation, kCGImagePropertyPixelHeight,
+    kCGImagePropertyPixelWidth, kCGImagePropertyTIFFDictionary, kCGImagePropertyTIFFMake, kCGImagePropertyTIFFModel,
     kCGImageSourceThumbnailMaxPixelSize, CGImageDestination, CGImageSource,
 };
 
-use super::backend::{ImageBackend, ThumbError};
+use super::backend::{ImageBackend, PhotoInfo, ThumbError};
 use crate::folder::Kind;
 
 /// JPEG quality of the cached thumbnails.
@@ -50,19 +56,119 @@ impl ImageBackend for MacBackend {
 
     fn size(&self, path: &Path) -> Option<(u32, u32)> {
         let source = open(path).ok()?;
-        // SAFETY: no options.
-        let properties = unsafe { source.properties_at_index(0, None) }?;
-        let number = |key: &CFString| -> Option<i64> {
-            // SAFETY: a CFString key; ImageIO stores these values as CFNumber.
-            let value = unsafe { properties.value((key as *const CFString).cast()) };
-            let number = unsafe { value.cast::<CFNumber>().as_ref() }?;
-            number.as_i64()
+        size_of_source(&Props::of(&source)?)
+    }
+
+    fn info(&self, path: &Path) -> Option<PhotoInfo> {
+        let source = open(path).ok()?;
+        let props = Props::of(&source)?;
+        // SAFETY (all keys below): static CFStrings from ImageIO.
+        let tiff = props.dict(unsafe { kCGImagePropertyTIFFDictionary });
+        let exif = props.dict(unsafe { kCGImagePropertyExifDictionary });
+        let aux = props.dict(unsafe { kCGImagePropertyExifAuxDictionary });
+        let gps = props.dict(unsafe { kCGImagePropertyGPSDictionary });
+        let (width, height) = size_of_source(&props).unzip();
+        let text = |dict: &Option<Props>, key: &CFString| dict.as_ref().and_then(|d| d.string(key));
+        let number = |dict: &Option<Props>, key: &CFString| dict.as_ref().and_then(|d| d.number(key));
+        let coordinate = |value: &CFString, reference: &CFString| {
+            let degrees = number(&gps, value)?;
+            Some(signed_coordinate(degrees, text(&gps, reference).as_deref()))
         };
-        let width = u32::try_from(number(unsafe { kCGImagePropertyPixelWidth })?).ok()?;
-        let height = u32::try_from(number(unsafe { kCGImagePropertyPixelHeight })?).ok()?;
-        // Orientations 5 to 8 turn the photo by 90°.
-        let turned = matches!(number(unsafe { kCGImagePropertyOrientation }), Some(5..=8));
-        Some(if turned { (height, width) } else { (width, height) })
+        Some(PhotoInfo {
+            make: text(&tiff, unsafe { kCGImagePropertyTIFFMake }),
+            model: text(&tiff, unsafe { kCGImagePropertyTIFFModel }),
+            lens: text(&exif, unsafe { kCGImagePropertyExifLensModel })
+                .or_else(|| text(&aux, unsafe { kCGImagePropertyExifAuxLensModel })),
+            taken: text(&exif, unsafe { kCGImagePropertyExifDateTimeOriginal }).and_then(|t| exif_date(&t)),
+            offset: text(&exif, unsafe { kCGImagePropertyExifOffsetTimeOriginal }),
+            f_number: number(&exif, unsafe { kCGImagePropertyExifFNumber }).filter(|n| *n > 0.0),
+            exposure: number(&exif, unsafe { kCGImagePropertyExifExposureTime }).filter(|n| *n > 0.0),
+            iso: exif
+                .as_ref()
+                .and_then(|d| d.first_number(unsafe { kCGImagePropertyExifISOSpeedRatings }))
+                .filter(|n| *n > 0.0)
+                .map(|n| n.round() as u32),
+            focal_length: number(&exif, unsafe { kCGImagePropertyExifFocalLength }).filter(|n| *n > 0.0),
+            focal_length_35: number(&exif, unsafe { kCGImagePropertyExifFocalLenIn35mmFilm })
+                .filter(|n| *n > 0.0)
+                .map(|n| n.round() as u32),
+            latitude: coordinate(unsafe { kCGImagePropertyGPSLatitude }, unsafe { kCGImagePropertyGPSLatitudeRef }),
+            longitude: coordinate(unsafe { kCGImagePropertyGPSLongitude }, unsafe { kCGImagePropertyGPSLongitudeRef }),
+            width,
+            height,
+        })
+    }
+}
+
+/// The properties ImageIO reads from a photo's header, or one of their
+/// sub-dictionaries ({Exif}, {GPS} …).
+struct Props(CFRetained<CFDictionary>);
+
+impl Props {
+    fn of(source: &CGImageSource) -> Option<Props> {
+        // SAFETY: no options.
+        unsafe { source.properties_at_index(0, None) }.map(Props)
+    }
+
+    fn value(&self, key: &CFString) -> Option<&CFType> {
+        // SAFETY: a CFString key; the value lives as long as the dictionary.
+        unsafe { self.0.value((key as *const CFString).cast()).cast::<CFType>().as_ref() }
+    }
+
+    fn dict(&self, key: &CFString) -> Option<Props> {
+        let dict = self.value(key)?.downcast_ref::<CFDictionary>()?;
+        // SAFETY: a valid dictionary, retained so it outlives its parent.
+        Some(Props(unsafe { CFRetained::retain(NonNull::from(dict)) }))
+    }
+
+    fn number(&self, key: &CFString) -> Option<f64> {
+        self.value(key)?.downcast_ref::<CFNumber>()?.as_f64()
+    }
+
+    fn string(&self, key: &CFString) -> Option<String> {
+        let text = self.value(key)?.downcast_ref::<CFString>()?.to_string();
+        let text = text.trim().trim_end_matches('\0').trim().to_owned();
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// The first number of an array, as ISO speeds are stored.
+    fn first_number(&self, key: &CFString) -> Option<f64> {
+        let value = self.value(key)?;
+        if let Some(number) = value.downcast_ref::<CFNumber>() {
+            return number.as_f64();
+        }
+        let array = value.downcast_ref::<CFArray>()?;
+        // SAFETY: index checked; ImageIO stores numbers in this array.
+        if array.count() == 0 {
+            return None;
+        }
+        let first = unsafe { array.value_at_index(0).cast::<CFType>().as_ref() }?;
+        first.downcast_ref::<CFNumber>()?.as_f64()
+    }
+}
+
+fn size_of_source(props: &Props) -> Option<(u32, u32)> {
+    let int = |key: &CFString| props.number(key).and_then(|n| (n >= 0.0).then_some(n as u32));
+    let width = int(unsafe { kCGImagePropertyPixelWidth })?;
+    let height = int(unsafe { kCGImagePropertyPixelHeight })?;
+    // Orientations 5 to 8 turn the photo by 90°.
+    let turned = matches!(props.number(unsafe { kCGImagePropertyOrientation }).map(|n| n as i64), Some(5..=8));
+    Some(if turned { (height, width) } else { (width, height) })
+}
+
+/// EXIF writes `2023:08:12 14:32:10`; the frontend wants ISO 8601.
+fn exif_date(text: &str) -> Option<String> {
+    let (date, time) = text.trim().split_once(' ')?;
+    let date = date.replace(':', "-");
+    let valid = date.len() == 10 && time.len() >= 8 && !date.starts_with("0000");
+    valid.then(|| format!("{date}T{}", &time[..8]))
+}
+
+/// GPS stores degrees without sign plus N/S or E/W.
+fn signed_coordinate(degrees: f64, reference: Option<&str>) -> f64 {
+    match reference {
+        Some("S" | "W") => -degrees.abs(),
+        _ => degrees,
     }
 }
 
@@ -290,6 +396,106 @@ mod tests {
         assert_eq!(MacBackend.size(&upright), Some((800, 1200)), "size the right way up");
         assert_eq!(MacBackend.size(&dir.path().join("a.heic")), Some((1200, 800)));
         assert_eq!(MacBackend.size(&dir.path().join("gone.jpg")), None);
+    }
+
+    /// A JPEG with the EXIF, TIFF and GPS details a phone writes.
+    fn with_details(dir: &Path) -> PathBuf {
+        let plain = convert(dir, "jpeg", "plain.jpg");
+        let source = open(&plain).unwrap();
+        let image = unsafe { source.image_at_index(0, None) }.unwrap();
+        let s = |t: &str| CFString::from_str(t);
+        let n = CFNumber::new_f64;
+        let iso = CFArray::from_retained_objects(&[CFNumber::new_i32(200)]);
+        let (f, t, focal, focal35) = (n(1.8), n(0.004), n(5.7), n(26.0));
+        let (date, offset, lens) = (s("2023:08:12 14:32:10"), s("+02:00"), s("iPhone 14 back camera 5.7mm f/1.8"));
+        let exif = unsafe {
+            CFDictionary::<CFString, CFType>::from_slices(
+                &[
+                    kCGImagePropertyExifFNumber,
+                    kCGImagePropertyExifExposureTime,
+                    kCGImagePropertyExifISOSpeedRatings,
+                    kCGImagePropertyExifDateTimeOriginal,
+                    kCGImagePropertyExifOffsetTimeOriginal,
+                    kCGImagePropertyExifFocalLength,
+                    kCGImagePropertyExifFocalLenIn35mmFilm,
+                    kCGImagePropertyExifLensModel,
+                ],
+                &[&f, &t, &iso, &date, &offset, &focal, &focal35, &lens],
+            )
+        };
+        let (make, model) = (s("Apple"), s("iPhone 14"));
+        let tiff = unsafe {
+            CFDictionary::<CFString, CFType>::from_slices(
+                &[kCGImagePropertyTIFFMake, kCGImagePropertyTIFFModel],
+                &[&make, &model],
+            )
+        };
+        let (lat, north, lon, west) = (n(52.52), s("N"), n(13.405), s("W"));
+        let gps = unsafe {
+            CFDictionary::<CFString, CFType>::from_slices(
+                &[
+                    kCGImagePropertyGPSLatitude,
+                    kCGImagePropertyGPSLatitudeRef,
+                    kCGImagePropertyGPSLongitude,
+                    kCGImagePropertyGPSLongitudeRef,
+                ],
+                &[&lat, &north, &lon, &west],
+            )
+        };
+        let properties = unsafe {
+            CFDictionary::<CFString, CFType>::from_slices(
+                &[kCGImagePropertyExifDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyGPSDictionary],
+                &[&*exif, &*tiff, &*gps],
+            )
+        };
+        let data = CFMutableData::new(None, 0).unwrap();
+        let jpeg_type = CFString::from_static_str("public.jpeg");
+        let destination = unsafe { CGImageDestination::with_data(&data, &jpeg_type, 1, None) }.unwrap();
+        unsafe {
+            destination.add_image(&image, Some(properties.as_opaque()));
+            assert!(destination.finalize());
+        }
+        let out = dir.join("details.jpg");
+        fs::write(&out, data.to_vec()).unwrap();
+        out
+    }
+
+    #[test]
+    fn reads_the_details_of_a_photo() {
+        let dir = tempfile::tempdir().unwrap();
+        let info = MacBackend.info(&with_details(dir.path())).unwrap();
+        assert_eq!(info.make.as_deref(), Some("Apple"));
+        assert_eq!(info.model.as_deref(), Some("iPhone 14"));
+        assert_eq!(info.lens.as_deref(), Some("iPhone 14 back camera 5.7mm f/1.8"));
+        assert_eq!(info.taken.as_deref(), Some("2023-08-12T14:32:10"));
+        assert_eq!(info.offset.as_deref(), Some("+02:00"));
+        assert_eq!(info.f_number, Some(1.8));
+        assert_eq!(info.exposure, Some(0.004));
+        assert_eq!(info.iso, Some(200));
+        assert_eq!(info.focal_length, Some(5.7));
+        assert_eq!(info.focal_length_35, Some(26));
+        assert!((info.latitude.unwrap() - 52.52).abs() < 1e-4);
+        assert!((info.longitude.unwrap() + 13.405).abs() < 1e-4, "west is negative");
+        assert_eq!((info.width, info.height), (Some(1200), Some(800)));
+    }
+
+    #[test]
+    fn leaves_out_what_a_photo_does_not_say() {
+        let dir = tempfile::tempdir().unwrap();
+        let info = MacBackend.info(&convert(dir.path(), "png", "a.png")).unwrap();
+        assert_eq!(info, PhotoInfo { width: Some(1200), height: Some(800), ..PhotoInfo::default() });
+        let broken = dir.path().join("broken.jpg");
+        fs::write(&broken, b"not a photo").unwrap();
+        assert_eq!(MacBackend.info(&broken), None);
+    }
+
+    #[test]
+    fn converts_exif_dates_and_coordinates() {
+        assert_eq!(exif_date("2023:08:12 14:32:10").as_deref(), Some("2023-08-12T14:32:10"));
+        assert_eq!(exif_date("0000:00:00 00:00:00"), None, "cameras without a clock");
+        assert_eq!(exif_date("garbage"), None);
+        assert_eq!(signed_coordinate(33.9, Some("S")), -33.9);
+        assert_eq!(signed_coordinate(151.2, Some("E")), 151.2);
     }
 
     #[test]

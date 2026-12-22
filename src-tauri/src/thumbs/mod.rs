@@ -174,6 +174,16 @@ pub async fn photo_size(path: String) -> Option<(u32, u32)> {
         .flatten()
 }
 
+/// EXIF and GPS details of a photo for the info panel (#8). None for
+/// videos and files ImageIO cannot read.
+#[tauri::command]
+pub async fn photo_info(path: String) -> Option<backend::PhotoInfo> {
+    tauri::async_runtime::spawn_blocking(move || backend::system().info(std::path::Path::new(&path)))
+        .await
+        .ok()
+        .flatten()
+}
+
 fn web_format(name: &str) -> Option<&'static str> {
     let (_, ext) = name.rsplit_once('.')?;
     let ext = ext.to_ascii_lowercase();

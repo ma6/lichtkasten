@@ -44,7 +44,7 @@ window-vibrancy = "0.8.1"
 # Thumbnails with ImageIO and AVFoundation (src/thumbs/macos.rs).
 objc2 = "0.6"
 block2 = "0.6"
-objc2-core-foundation = { version = "0.3", features = ["CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
+objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage"] }
 objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageSource", "CGImageDestination", "CGImageProperties", "objc2-core-graphics"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSFileManager", "NSURL", "NSString", "NSDictionary"] }

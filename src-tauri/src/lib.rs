@@ -415,6 +415,7 @@ pub fn run() {
             folder::folder_stats,
             thumbs::thumbs_visible,
             thumbs::photo_size,
+            thumbs::photo_info,
             set_photo_menu,
             trash::trash_photos,
             trash::undo_trash,

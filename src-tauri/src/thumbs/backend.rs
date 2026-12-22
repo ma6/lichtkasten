@@ -6,6 +6,34 @@ use std::path::Path;
 
 use crate::folder::Kind;
 
+/// What a photo says about itself (EXIF, GPS), for the info panel (#8).
+/// Every field may be missing; the panel then leaves it out.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoInfo {
+    pub make: Option<String>,
+    pub model: Option<String>,
+    pub lens: Option<String>,
+    /// When it was taken, as the camera's clock said: `2023-08-12T14:32:10`.
+    pub taken: Option<String>,
+    /// The camera's time zone then, if it noted one: `+02:00`.
+    pub offset: Option<String>,
+    pub f_number: Option<f64>,
+    /// Seconds.
+    pub exposure: Option<f64>,
+    pub iso: Option<u32>,
+    /// Millimetres, as on the lens.
+    pub focal_length: Option<f64>,
+    /// Millimetres, what it would be on 35 mm film.
+    pub focal_length_35: Option<u32>,
+    /// Degrees, north and east positive.
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    /// Pixels, the right way up.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThumbError {
     /// The file is there but cannot be decoded (damaged, unknown format).
@@ -28,6 +56,10 @@ pub trait ImageBackend: Send + Sync {
     /// Width and height of the photo as shown, the right way up, read from
     /// its header without decoding it.
     fn size(&self, path: &Path) -> Option<(u32, u32)>;
+
+    /// EXIF and GPS details from the photo's header; None if the file is
+    /// not a readable photo.
+    fn info(&self, path: &Path) -> Option<PhotoInfo>;
 }
 
 /// The backend of this platform.
@@ -52,6 +84,10 @@ impl ImageBackend for NoBackend {
     }
 
     fn size(&self, _: &Path) -> Option<(u32, u32)> {
+        None
+    }
+
+    fn info(&self, _: &Path) -> Option<PhotoInfo> {
         None
     }
 }
