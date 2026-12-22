@@ -105,6 +105,21 @@
     "focalLength35": "wie {mm} bei Kleinbild",
     "noDetails": "Dieses Foto enthält keine Aufnahmedaten."
   },
+  "stars": {
+    "group": "Sterne",
+    "label": "{n} Sterne",
+    "label_one": "1 Stern",
+    "none": "keine Sterne",
+    "set": "{stars} für „{name}“",
+    "setMany": "{stars} für {n} Fotos",
+    "undone": "Sterne widerrufen.",
+    "readOnly": "In diesem Ordner lassen sich keine Sterne vergeben, weil Lichtkasten hier nicht schreiben darf. Kopiere die Fotos in einen Ordner, in den du schreiben darfst, oder entsperre die Karte.",
+    "failed": "Die Sterne für „{name}“ ließen sich nicht speichern.",
+    "failedMany": "Die Sterne für {n} Fotos ließen sich nicht speichern.",
+    "retry": "Erneut versuchen",
+    "discard": "Verwerfen",
+    "unsaved": "nicht gespeichert"
+  },
   "trash": {
     "done": "„{name}“ liegt im Papierkorb.",
     "undo": "Widerrufen",

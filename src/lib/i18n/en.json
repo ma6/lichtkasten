@@ -105,6 +105,21 @@
     "focalLength35": "like {mm} on 35 mm film",
     "noDetails": "This photo holds no details about how it was taken."
   },
+  "stars": {
+    "group": "Stars",
+    "label": "{n} stars",
+    "label_one": "1 star",
+    "none": "no stars",
+    "set": "{stars} for “{name}”",
+    "setMany": "{stars} for {n} photos",
+    "undone": "Stars undone.",
+    "readOnly": "You can’t give stars in this folder, because Lichtkasten may not write here. Copy the photos to a folder you may write to, or unlock the memory card.",
+    "failed": "The stars for “{name}” couldn’t be saved.",
+    "failedMany": "The stars for {n} photos couldn’t be saved.",
+    "retry": "Try Again",
+    "discard": "Discard",
+    "unsaved": "not saved"
+  },
   "trash": {
     "done": "“{name}” is in the Trash.",
     "undo": "Undo",

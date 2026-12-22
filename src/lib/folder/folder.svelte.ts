@@ -13,6 +13,8 @@ export interface Entry {
   /** Milliseconds since 1970, or null. */
   modified: number | null;
   hasSidecar: boolean;
+  /** Stars from the sidecar (#12), 0 to 5. */
+  rating: number;
 }
 
 export type FailReason = "notFound" | "notAFolder" | "deniedByMacos" | "noPermission" | "other";
@@ -68,6 +70,8 @@ export const folder = $state({
   chosen: new Set<string>() as ReadonlySet<string>,
   /** Where a ⇧ range starts. */
   anchor: null as string | null,
+  /** Photos whose new stars could not be saved yet (#12). Replaced, never mutated. */
+  pending: new Set<string>() as ReadonlySet<string>,
 });
 
 export function selection(): Selection {
@@ -98,6 +102,7 @@ export function openFolder(path: string): Promise<void> {
     selected: null,
     chosen: new Set<string>(),
     anchor: null,
+    pending: new Set<string>(),
   });
   if (!isTauri()) return Promise.resolve();
 
@@ -275,6 +280,7 @@ export async function trashSelected(): Promise<TrashResult | null> {
   } catch (error) {
     return { ok: false, error: trashError(error) };
   }
+  remember({ kind: "trash" });
   if (folder.path === path) {
     const gone = new Set(moved);
     for (const entry of folder.entries) if (gone.has(entry.name)) count(entry.kind, -1);
@@ -303,4 +309,130 @@ export async function undoTrash(): Promise<TrashResult> {
     setSelection({ selected: names[0], chosen: new Set(names), anchor: names[0] });
   }
   return { ok: true, names };
+}
+
+// --- Stars (#12) ------------------------------------------------------
+
+/** Why stars could not be saved (src-tauri/src/sidecar.rs). */
+export type SidecarError = "readOnly" | "notFound" | "unreadable" | "other";
+
+export type RateResult =
+  | { ok: true; names: string[]; stars: number; failed: { name: string; error: SidecarError }[] }
+  | { ok: false; error: "readOnly" | "nothing" };
+
+/** One step ⌘Z can take back, newest last. */
+type Step = { kind: "trash" } | { kind: "stars"; folder: string; previous: [string, number][] };
+
+const history: Step[] = [];
+/** As many steps as Rust keeps for the Trash (trash.rs). */
+const HISTORY_MAX = 50;
+
+function remember(step: Step) {
+  history.push(step);
+  if (history.length > HISTORY_MAX) history.shift();
+}
+
+/** Photos with the same stars, so one call can set them all. */
+export function byStars(previous: readonly [string, number][]): Map<number, string[]> {
+  const groups = new Map<number, string[]>();
+  for (const [name, stars] of previous) groups.set(stars, [...(groups.get(stars) ?? []), name]);
+  return groups;
+}
+
+function setStarsLocally(names: readonly string[], stars: number) {
+  const set = new Set(names);
+  folder.entries = folder.entries.map((e) => (set.has(e.name) && e.rating !== stars ? { ...e, rating: stars } : e));
+}
+
+async function write(path: string, names: string[], stars: number): Promise<{ name: string; error: SidecarError }[]> {
+  const results = await invoke<{ name: string; error: SidecarError | null }[]>("rate_photos", {
+    folder: path,
+    names,
+    stars,
+  });
+  return results.filter((r) => r.error !== null) as { name: string; error: SidecarError }[];
+}
+
+function markFailed(path: string, names: readonly string[], failed: { name: string; error: SidecarError }[]) {
+  if (folder.path !== path) return;
+  const pending = new Set(folder.pending);
+  for (const name of names) pending.delete(name);
+  for (const f of failed) if (f.error !== "notFound") pending.add(f.name);
+  folder.pending = pending;
+  // The first real write has the final word on whether we may write here.
+  if (failed.some((f) => f.error === "readOnly")) folder.writable = false;
+}
+
+/**
+ * Gives the selected photos (or `names`) `stars`, 0 to 5. Shown at once;
+ * a photo whose sidecar could not be written stays marked in
+ * `folder.pending` until it is written or discarded.
+ */
+export async function rate(stars: number, names?: string[]): Promise<RateResult> {
+  const path = folder.path;
+  const all = folder.entries.map((e) => e.name);
+  const targets = (names ?? chosenInOrder(selection(), all)).filter((n) => {
+    const entry = folder.entries.find((e) => e.name === n);
+    return entry !== undefined && entry.kind !== "video";
+  });
+  if (folder.status !== "done" || targets.length === 0) return { ok: false, error: "nothing" };
+  if (!folder.writable) return { ok: false, error: "readOnly" };
+  const previous: [string, number][] = targets.map((n) => [n, folder.entries.find((e) => e.name === n)?.rating ?? 0]);
+  setStarsLocally(targets, stars);
+  if (!isTauri()) return { ok: true, names: targets, stars, failed: [] };
+  const failed = await write(path, targets, stars);
+  markFailed(path, targets, failed);
+  remember({ kind: "stars", folder: path, previous });
+  return { ok: true, names: targets, stars, failed };
+}
+
+/** "Try Again" after a failed write: the stars shown are written once more. */
+export async function retryPending(): Promise<{ name: string; error: SidecarError }[]> {
+  const path = folder.path;
+  const failed: { name: string; error: SidecarError }[] = [];
+  for (const [stars, names] of byStars(
+    folder.entries.filter((e) => folder.pending.has(e.name)).map((e) => [e.name, e.rating] as [string, number]),
+  )) {
+    failed.push(...(await write(path, names, stars)));
+  }
+  markFailed(path, [...folder.pending], failed);
+  return failed;
+}
+
+/** "Discard": show the stars the files hold again. */
+export async function discardPending(): Promise<void> {
+  const path = folder.path;
+  const names = [...folder.pending];
+  folder.pending = new Set();
+  if (!isTauri() || names.length === 0) return;
+  const ratings = await invoke<[string, number][]>("ratings_of", { folder: path, names });
+  if (folder.path !== path) return;
+  for (const [stars, group] of byStars(ratings)) setStarsLocally(group, stars);
+}
+
+export type UndoResult =
+  | { kind: "trash"; result: TrashResult }
+  | { kind: "stars"; names: string[] }
+  | { kind: "nothing" };
+
+/** ⌘Z: takes back the newest move to the Trash or change of stars. */
+export async function undoLast(): Promise<UndoResult> {
+  const step = history.pop();
+  if (!step) {
+    // Moves from before this list existed still sit in Rust's stack.
+    const result = await undoTrash();
+    return result.ok ? { kind: "trash", result } : { kind: "nothing" };
+  }
+  if (step.kind === "trash") return { kind: "trash", result: await undoTrash() };
+  const names = step.previous.map(([n]) => n);
+  if (folder.path === step.folder) {
+    for (const [stars, group] of byStars(step.previous)) setStarsLocally(group, stars);
+  }
+  if (isTauri()) {
+    for (const [stars, group] of byStars(step.previous)) {
+      const failed = await write(step.folder, group, stars);
+      markFailed(step.folder, group, failed);
+    }
+  }
+  return { kind: "stars", names };
 }

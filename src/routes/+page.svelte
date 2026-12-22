@@ -21,7 +21,11 @@
     selection,
     setSelection,
     trashSelected,
-    undoTrash,
+    undoLast,
+    rate,
+    retryPending,
+    discardPending,
+    type RateResult,
     type TrashResult,
   } from "$lib/folder/folder.svelte";
   import { isSaved, loadSidebar, openRoot, refreshStats, refreshTree, tree } from "$lib/folder/tree.svelte";
@@ -38,9 +42,13 @@
   let dropNotice = $state("");
   let dropNoticeTimer: ReturnType<typeof setTimeout> | undefined;
   let appTitle = "";
-  /** After a move to the Trash or its undo: what happened, with Undo if it can be undone. */
-  let trashNotice = $state<{ text: string; canUndo: boolean } | null>(null);
-  let trashNoticeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What just happened (Trash, stars, their undo), with buttons for what can follow. */
+  interface NoticeAction {
+    label: string;
+    run: () => void;
+  }
+  let notice = $state<{ text: string; actions: NoticeAction[] } | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   /** One photo large instead of the grid (#7): the folder's current photo. */
   let viewing = $state(false);
   let singleView = $state<ReturnType<typeof SingleView>>();
@@ -111,12 +119,15 @@
     dropNoticeTimer = setTimeout(() => (dropNotice = ""), 5000);
   }
 
-  function showTrashNotice(text: string, canUndo: boolean) {
-    clearTimeout(trashNoticeTimer);
-    trashNotice = { text, canUndo };
+  /** `stay`: until dismissed by an action (a failed write must not vanish). */
+  function showNotice(text: string, actions: NoticeAction[] = [], stay = false) {
+    clearTimeout(noticeTimer);
+    notice = { text, actions };
     announce(text);
-    trashNoticeTimer = setTimeout(() => (trashNotice = null), 8000);
+    if (!stay) noticeTimer = setTimeout(() => (notice = null), 8000);
   }
+
+  const undoAction = (): NoticeAction => ({ label: t("trash.undo"), run: () => void undo() });
 
   /** `kind` is "done" (moved to the Trash) or "restored". */
   function afterTrash(result: TrashResult, kind: "done" | "restored") {
@@ -126,10 +137,10 @@
         n === 1
           ? t(`trash.${kind}`, { name: result.names[0] })
           : t(`trash.${kind}Many`, { count: n, n: formatNumber(n, i18n.locale) });
-      showTrashNotice(text, kind === "done");
+      showNotice(text, kind === "done" ? [undoAction()] : []);
       refreshStats(folder.path);
     } else {
-      showTrashNotice(t(`trash.error.${result.error}`), false);
+      showNotice(t(`trash.error.${result.error}`));
     }
   }
 
@@ -140,8 +151,61 @@
     if (result) afterTrash(result, "done");
   }
 
+  /** ⌘Z or Undo: the newest move to the Trash or change of stars. */
   async function undo() {
-    afterTrash(await undoTrash(), "restored");
+    const done = await undoLast();
+    if (done.kind === "trash") afterTrash(done.result, "restored");
+    else if (done.kind === "stars") showNotice(t("stars.undone"));
+    else showNotice(t("trash.error.nothingToUndo"));
+  }
+
+  /** Keys 0–5, a click on stars: the selection, the photo in the single view, or `names`. */
+  async function rateAndTell(stars: number, names?: string[]) {
+    if (viewing) names = folder.selected ? [folder.selected] : [];
+    const result: RateResult = await rate(stars, names);
+    if (!result.ok) {
+      if (result.error === "readOnly") showNotice(t("stars.readOnly"));
+      return;
+    }
+    if (result.failed.length > 0) {
+      showStarsFailed(result.failed.map((f) => f.name));
+      return;
+    }
+    const n = result.names.length;
+    const what = stars === 0 ? t("stars.none") : t("stars.label", { count: stars, n: stars });
+    announce(
+      n === 1
+        ? t("stars.set", { stars: what, name: result.names[0] })
+        : t("stars.setMany", { stars: what, n: formatNumber(n, i18n.locale) }),
+    );
+  }
+
+  function showStarsFailed(names: string[]) {
+    const text =
+      names.length === 1
+        ? t("stars.failed", { name: names[0] })
+        : t("stars.failedMany", { n: formatNumber(names.length, i18n.locale) });
+    showNotice(
+      text,
+      [
+        {
+          label: t("stars.retry"),
+          run: async () => {
+            const failed = await retryPending();
+            if (failed.length > 0) showStarsFailed(failed.map((f) => f.name));
+            else notice = null;
+          },
+        },
+        {
+          label: t("stars.discard"),
+          run: async () => {
+            await discardPending();
+            notice = null;
+          },
+        },
+      ],
+      true,
+    );
   }
 
   /** Whether a text field has the focus: then ⌘Z and ⌘A are about its text. */
@@ -420,6 +484,8 @@
         entries={folder.entries}
         name={folder.selected}
         showInfo={settings.showInfo}
+        writable={folder.writable}
+        onrate={(stars) => void rateAndTell(stars)}
         onshow={(name) => setSelection(only(name))}
         onclose={closeView}
       />
@@ -471,17 +537,20 @@
           label={t("folder.listLabel", { name: folder.name })}
           onselect={setSelection}
           onopen={openView}
+          pending={folder.pending}
+          writable={folder.writable}
+          onrate={(stars, names) => void rateAndTell(stars, names)}
         />
       {/if}
     {/if}
   </main>
 
-  {#if trashNotice}
+  {#if notice}
     <div class="toast" role="status">
-      <p>{trashNotice.text}</p>
-      {#if trashNotice.canUndo}
-        <button class="button" type="button" onclick={() => void undo()}>{t("trash.undo")}</button>
-      {/if}
+      <p>{notice.text}</p>
+      {#each notice.actions as action (action.label)}
+        <button class="button" type="button" onclick={action.run}>{action.label}</button>
+      {/each}
     </div>
   {/if}
 

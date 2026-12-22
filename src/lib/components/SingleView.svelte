@@ -11,6 +11,7 @@
   import { announce } from "$lib/announcer.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
   import PhotoInfo from "$lib/components/PhotoInfo.svelte";
+  import StarRating from "$lib/components/StarRating.svelte";
   import {
     clampPan,
     displaySize,
@@ -34,11 +35,15 @@
     name: string;
     /** The details panel beside the photo (#8). */
     showInfo: boolean;
+    /** Stars may be set (the folder may be written). */
+    writable: boolean;
     onshow: (name: string) => void;
     onclose: () => void;
+    /** Stars for the photo shown (#12). */
+    onrate: (stars: number) => void;
   }
 
-  let { path, entries, name, showInfo, onshow, onclose }: Props = $props();
+  let { path, entries, name, showInfo, writable, onshow, onclose, onrate }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
   const WEB = /\.(jpe?g|png|gif|webp)$/i;
@@ -171,6 +176,11 @@
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^[0-5]$/.test(event.key)) {
+      event.preventDefault();
+      onrate(Number(event.key));
+      return;
+    }
     const keys: Record<string, () => void> = {
       ArrowLeft: () => go(-1),
       ArrowRight: () => go(1),
@@ -284,6 +294,9 @@
     <div class="title">
       <span class="name selectable" title={name}>{name}</span>
       <span class="text-secondary">{position}</span>
+      {#if entry && !isVideo}
+        <StarRating stars={entry.rating} disabled={!writable} hint={t("stars.readOnly")} {onrate} />
+      {/if}
     </div>
     <div class="zoom" role="group" aria-label={t("view.zoom")}>
       <button class="button" type="button" disabled={isVideo || zoom === "fit"} title={t("view.zoomOut")} aria-label={t("view.zoomOut")} onclick={() => zoomStep("out")}>−</button>
@@ -386,7 +399,7 @@
 
   .title {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-2);
     min-width: 0;
   }

@@ -27,9 +27,15 @@
     onselect: (selection: Selection) => void;
     /** Double-click or Return: show this photo large (#7). */
     onopen: (name: string) => void;
+    /** Photos whose stars are not saved yet (#12). */
+    pending: ReadonlySet<string>;
+    /** Stars may be set (the folder may be written). */
+    writable: boolean;
+    /** Keys 0–5 (the selection) or a click on a cell's stars (`names`). */
+    onrate: (stars: number, names?: string[]) => void;
   }
 
-  let { path, entries, selection, cell, label, onselect, onopen }: Props = $props();
+  let { path, entries, selection, cell, label, onselect, onopen, pending, writable, onrate }: Props = $props();
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
@@ -72,6 +78,14 @@
     if (!isTauri()) return undefined;
     const retry = retried.has(entry.name) ? "&r=1" : "";
     return `${convertFileSrc(fullPath(entry.name), "lk-thumb")}?s=${size}&m=${entry.modified ?? 0}${retry}`;
+  }
+
+  function cellLabel(entry: Entry): string {
+    if (failed.has(entry.name)) return t("grid.unreadable", { name: entry.name });
+    const parts = [entry.name];
+    if (entry.rating > 0) parts.push(t("stars.label", { count: entry.rating, n: entry.rating }));
+    if (pending.has(entry.name)) parts.push(t("stars.unsaved"));
+    return parts.join(", ");
   }
 
   function onError(name: string) {
@@ -135,7 +149,17 @@
   /** One listener for all cells: they come and go while scrolling. A
    * click beside the photos clears the selection, as in the Finder. */
   function onclick(event: MouseEvent) {
+    const star = (event.target as Element).closest<HTMLElement>("[data-star]");
     const cell = (event.target as Element).closest<HTMLElement>("[data-name]");
+    if (star && cell?.dataset.name) {
+      // A click on a cell's stars: the whole selection if the cell is in it.
+      const name = cell.dataset.name;
+      const n = Number(star.dataset.star);
+      const current = entries.find((e) => e.name === name)?.rating ?? 0;
+      const names = selection.chosen.has(name) ? undefined : [name];
+      onrate(n === current ? 0 : n, names);
+      return;
+    }
     scroller?.focus({ preventScroll: true });
     if (!cell?.dataset.name) {
       if (!event.metaKey && !event.shiftKey) onselect(EMPTY);
@@ -152,6 +176,11 @@
 
   function onkeydown(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^[0-5]$/.test(event.key)) {
+      event.preventDefault();
+      onrate(Number(event.key));
+      return;
+    }
     if ((event.key === "Enter" || event.key === " ") && selected !== null) {
       event.preventDefault();
       onopen(selected);
@@ -198,7 +227,7 @@
             class={["cell", { selected: selection.chosen.has(entry.name), current: entry.name === selected }]}
             role="gridcell"
             aria-selected={selection.chosen.has(entry.name)}
-            aria-label={failed.has(entry.name) ? t("grid.unreadable", { name: entry.name }) : entry.name}
+            aria-label={cellLabel(entry)}
             title={entry.name}
             tabindex="-1"
             data-name={entry.name}
@@ -210,6 +239,19 @@
               </svg>
             {:else}
               <img src={src(entry)} alt="" decoding="async" draggable="false" onerror={() => onError(entry.name)} />
+            {/if}
+            {#if entry.kind !== "video"}
+              <!-- Mouse only: the keyboard uses 0–5. -->
+              <span class={["rating", { set: entry.rating > 0, editable: writable }]} aria-hidden="true">
+                {#each [1, 2, 3, 4, 5] as n (n)}
+                  <span class={["star", { on: n <= entry.rating }]} data-star={writable ? n : undefined}>
+                    <svg viewBox="0 0 16 16"><path d="M8 1.5l1.9 4.1 4.5.5-3.3 3 .9 4.4L8 11.3l-4 2.2.9-4.4-3.3-3 4.5-.5z" /></svg>
+                  </span>
+                {/each}
+                {#if pending.has(entry.name)}
+                  <span class="unsaved" title={t("stars.unsaved")}>!</span>
+                {/if}
+              </span>
             {/if}
             {#if entry.kind === "video"}
               <span class="video" aria-label={t("grid.video")} role="img">
@@ -300,6 +342,69 @@
     width: 40%;
     max-width: 48px;
     color: var(--text-secondary);
+  }
+
+  /* Stars: set ones always shown, all five on hover to click. */
+  .rating {
+    position: absolute;
+    right: var(--space-1);
+    bottom: var(--space-1);
+    display: none;
+    align-items: center;
+    gap: 1px;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    color: var(--accent);
+  }
+
+  .rating.set {
+    display: flex;
+  }
+
+  .rating.set .star:not(.on) {
+    display: none;
+  }
+
+  .cell:hover .rating.editable {
+    display: flex;
+  }
+
+  .cell:hover .rating.editable .star {
+    display: grid;
+  }
+
+  .star {
+    display: grid;
+    place-items: center;
+  }
+
+  .star svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+
+  .star.on svg {
+    fill: currentColor;
+  }
+
+  .rating.editable:hover .star svg {
+    fill: currentColor;
+  }
+
+  .rating.editable .star:hover ~ .star svg {
+    fill: none;
+  }
+
+  .unsaved {
+    margin-left: 2px;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--status-warning);
   }
 
   .video {

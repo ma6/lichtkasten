@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { byStars, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
-const entry = (name: string): Entry => ({ name, kind: "image", size: 1, modified: null, hasSidecar: false });
+const entry = (name: string): Entry => ({ name, kind: "image", size: 1, modified: null, hasSidecar: false, rating: 0 });
 
 describe("folder", () => {
   it("sorts by name as Finder does: numbers by value, case ignored", () => {
@@ -37,5 +37,17 @@ describe("folder", () => {
     const { entries, same } = mergeEntries(old, ["a.jpg", "b.jpg"].map(entry));
     expect(same).toBe(true);
     expect(entries[1]).toBe(old[1]);
+  });
+
+  it("groups photos by their former stars for one call each", () => {
+    const groups = byStars([
+      ["a.jpg", 0],
+      ["b.jpg", 3],
+      ["c.jpg", 0],
+    ]);
+    expect([...groups]).toEqual([
+      [0, ["a.jpg", "c.jpg"]],
+      [3, ["b.jpg"]],
+    ]);
   });
 });
