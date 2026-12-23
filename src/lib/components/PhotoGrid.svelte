@@ -881,7 +881,7 @@
     place-items: center;
     width: clamp(28px, 30%, 64px);
     aspect-ratio: 1;
-    color: color-mix(in srgb, var(--slideshow-text) 70%, transparent);
+    color: color-mix(in srgb, var(--slideshow-text) 50%, transparent);
     filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--slideshow) 45%, transparent));
     pointer-events: none;
   }
