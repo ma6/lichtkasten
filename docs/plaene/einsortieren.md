@@ -24,6 +24,10 @@ eine Bibliothek wandert.
   `yyyy/yyyy-mm-dd`, `yyyy` oder alles in einen Ordner. Name:
   `IMG_yyyymmdd-HHMMSS` (Videos `VID_…`, Standard) oder Originalname. Freie
   Platzhalter wären Fachkram für die Zielgruppe.
+- **Endung aufgeräumt (#61).** Beim Namen nach Datum wird `.jpeg`/`.jpe` zu
+  `.jpg` und `.tiff` zu `.tif`, Begleitdateien ziehen mit. Beim Originalnamen
+  bleibt die Endung (nur klein). Hätten zwei Dateien einer Gruppe danach
+  dieselbe Endung, bleibt sie für die Gruppe unverändert.
 - **Ein Ziel für alle Quellen.** Ein Zielordner für Fotos, optional ein
   eigener für Videos; ohne ihn landen Videos bei den Fotos.
 - **Datum:** Fotos aus EXIF `DateTimeOriginal` (ImageIO), Videos aus dem

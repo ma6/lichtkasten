@@ -80,13 +80,25 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn members(&self) -> Vec<Member> {
+    /// Every file of the group with the suffix it gets. With names by date
+    /// the extension is tidied (`.jpeg` → `.jpg`), unless two files of the
+    /// group would then end alike.
+    pub fn members(&self, naming: Naming) -> Vec<Member> {
         let mut members: Vec<Member> = self
             .files
             .iter()
             .map(|(path, _)| Member { source: path.clone(), suffix: format!(".{}", extension(path)) })
             .collect();
         members.extend(self.sidecars.iter().cloned());
+        if naming == Naming::Date {
+            let tidied: Vec<String> = members.iter().map(|m| tidy_suffix(&m.suffix)).collect();
+            let mut seen = std::collections::HashSet::new();
+            if tidied.iter().all(|s| seen.insert(s.as_str())) {
+                for (member, suffix) in members.iter_mut().zip(tidied) {
+                    member.suffix = suffix;
+                }
+            }
+        }
         members
     }
 
@@ -94,6 +106,21 @@ impl Group {
     fn dated(&self) -> &(PathBuf, Kind) {
         self.files.iter().find(|(_, kind)| !kind.is_video()).unwrap_or(&self.files[0])
     }
+}
+
+/// `.jpeg` → `.jpg`, `.jpe` → `.jpg`, `.tiff` → `.tif`, also before
+/// `.xmp`; every other suffix stays.
+fn tidy_suffix(suffix: &str) -> String {
+    let (ext, rest) = match suffix.strip_suffix(".xmp") {
+        Some(base) if !base.is_empty() => (base, ".xmp"),
+        _ => (suffix, ""),
+    };
+    let ext = match ext {
+        ".jpeg" | ".jpe" => ".jpg",
+        ".tiff" => ".tif",
+        other => other,
+    };
+    format!("{ext}{rest}")
 }
 
 fn extension(path: &Path) -> String {
@@ -196,7 +223,7 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
         return keep(summary, Reason::TargetReadOnly);
     }
     let stem = plan::stem(rules.naming, group.video, &taken, &group.stem);
-    let members = group.members();
+    let members = group.members(rules.naming);
     let placed = match plan::place(&dir, &stem, &members) {
         Ok(Some(placed)) => placed,
         Ok(None) => return keep(summary, Reason::Occupied),
@@ -359,6 +386,25 @@ mod tests {
         let suffixes: Vec<&str> = one.sidecars.iter().map(|m| m.suffix.as_str()).collect();
         assert_eq!(suffixes, [".xmp", ".jpg.xmp"]);
         assert!(!groups[2].video, "a Live Photo stays with its photo");
+    }
+
+    fn suffixes(group: &Group, naming: Naming) -> Vec<String> {
+        group.members(naming).into_iter().map(|m| m.suffix).collect()
+    }
+
+    #[test]
+    fn names_by_date_tidy_the_extension() {
+        let groups = groups_in(Path::new("/x"), &names(&["A.JPEG", "A.jpeg.xmp", "B.tiff", "C.HEIC", "C.xmp"]));
+        assert_eq!(suffixes(&groups[0], Naming::Date), [".jpg", ".jpg.xmp"]);
+        assert_eq!(suffixes(&groups[0], Naming::Original), [".jpeg", ".jpeg.xmp"]);
+        assert_eq!(suffixes(&groups[1], Naming::Date), [".tif"]);
+        assert_eq!(suffixes(&groups[2], Naming::Date), [".heic", ".xmp"]);
+    }
+
+    #[test]
+    fn two_files_that_would_end_alike_keep_their_extensions() {
+        let groups = groups_in(Path::new("/x"), &names(&["A.jpg", "A.jpeg"]));
+        assert_eq!(suffixes(&groups[0], Naming::Date), [".jpeg", ".jpg"]);
     }
 
     fn setup() -> (tempfile::TempDir, tempfile::TempDir) {

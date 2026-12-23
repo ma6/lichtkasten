@@ -190,6 +190,8 @@ record, else from when the file was last changed.
 
 - Nothing is overwritten. If a name is taken, a number is added:
   `IMG_20261213-095620-1.jpg`.
+- With names by date the extension is tidied: `.jpeg` becomes `.jpg`,
+  `.tiff` becomes `.tif`.
 - A file that is in the target already, byte for byte, is not copied again.
 - A photo and its RAW file (same name, other extension), a Live Photo's
   photo and video and their sidecar files keep one name together.
