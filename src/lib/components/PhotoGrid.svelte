@@ -869,22 +869,30 @@
     color: var(--status-warning);
   }
 
+  /* Video (#65): a round play button in the middle, in the colours of the
+     slideshow so it reads on light and dark photos in both modes. */
   .video {
     position: absolute;
-    left: var(--space-1);
-    bottom: var(--space-1);
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
     display: grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: clamp(28px, 30%, 64px);
+    aspect-ratio: 1;
     border-radius: 50%;
-    color: var(--surface);
-    background: color-mix(in srgb, var(--text) 65%, transparent);
+    color: var(--slideshow-text);
+    background: color-mix(in srgb, var(--slideshow) 55%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--slideshow-text) 85%, transparent);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--slideshow) 40%, transparent);
+    pointer-events: none;
   }
 
   .video svg {
-    width: 12px;
-    height: 12px;
+    width: 50%;
+    height: 50%;
+    /* The triangle's weight sits left: nudge it to look centred. */
+    translate: 6% 0;
   }
 
   /* Edited (#20): a small pencil in the top corner, clear of the stars. */
