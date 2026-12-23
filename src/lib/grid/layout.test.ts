@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCell, gridLayout, moveSelection, returnScrollTop, scrollTopFor, cachedSize, sectionLayout, visibleRows, HEADING_HEIGHT } from "./layout";
+import { clampCell, gridLayout, moveSelection, returnScrollTop, scrollTopFor, cachedSize, sectionLayout, stickyHeading, visibleRows, HEADING_HEIGHT } from "./layout";
 
 const plain = (width: number, cell: number, gap: number, count: number) =>
   sectionLayout(width, cell, gap, [{ dir: "", count }], false);
@@ -130,6 +130,25 @@ describe("sectionLayout", () => {
   it("finds the rows on screen by their height", () => {
     expect(visibleRows(0, 50, layout, 0)).toEqual({ first: 0, last: 2 });
     expect(visibleRows(HEADING_HEIGHT + 210, 10, layout, 0)).toEqual({ first: 3, last: 4 });
+  });
+
+  it("keeps a later row clear of a heading that stays at the top", () => {
+    expect(scrollTopFor(4, 1000, 200, layout, HEADING_HEIGHT)).toBe(100);
+    expect(scrollTopFor(0, 1000, 200, layout, HEADING_HEIGHT)).toBe(0);
+  });
+
+  it("keeps the heading above at the top until the next one pushes it up", () => {
+    const headings = layout.list.filter((r) => r.heading !== null);
+    expect(stickyHeading(headings, 0)).toBeNull();
+    expect(stickyHeading(headings, 100)).toEqual({ heading: "", offset: 0 });
+    expect(stickyHeading(headings, 220)).toEqual({ heading: "", offset: -20 });
+    expect(stickyHeading(headings, 240)).toBeNull();
+    expect(stickyHeading(headings, 300)).toEqual({ heading: "2023", offset: 0 });
+  });
+
+  it("makes room for larger headings", () => {
+    const months = sectionLayout(400, 100, 0, [{ dir: "a", count: 1 }, { dir: "b", count: 1 }], true, 56);
+    expect(months.list.map((r) => r.top)).toEqual([0, 56, 156, 212]);
   });
 });
 

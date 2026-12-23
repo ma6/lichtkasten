@@ -25,7 +25,10 @@
     returnScrollTop,
     scrollTopFor,
     sectionLayout,
+    stickyHeading,
     visibleRows,
+    MONTH_HEADING_HEIGHT,
+    HEADING_HEIGHT,
     type Group,
     type Row,
   } from "$lib/grid/layout";
@@ -230,7 +233,12 @@
     }
     return list;
   });
-  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, grouped));
+  /** The timeline (#31): larger month headings that stay at the top (#67). */
+  const months = $derived(groupOf !== undefined);
+  const headingHeight = $derived(months ? MONTH_HEADING_HEIGHT : HEADING_HEIGHT);
+  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, grouped, headingHeight));
+  const headingRows = $derived(months ? layout.list.filter((r) => r.heading !== null) : []);
+  const sticky = $derived(months ? stickyHeading(headingRows, scrollTop - PADDING) : null);
   const range = $derived(visibleRows(scrollTop - PADDING, viewport, layout, BUFFER));
   // Nothing before the grid knows its size: with a width of 0 it would
   // ask for hundreds of thumbnails for cells one pixel wide.
@@ -386,7 +394,7 @@
       const top = scroller.scrollTop;
       // In the first row, show the padding above it too.
       const first = photoRowOf(current, index) === 0;
-      const target = first ? 0 : scrollTopFor(index, top - PADDING, height, current) + PADDING;
+      const target = first ? 0 : scrollTopFor(index, top - PADDING, height, current, months ? headingHeight : 0) + PADDING;
       if (first ? top > PADDING : Math.abs(target - top) > 1) scroller.scrollTop = target;
     });
   });
@@ -510,10 +518,24 @@
   {oncontextmenu}
   {onkeydown}
 >
+  {#if sticky}
+    <!-- The month at the top (#67); the real heading is in the grid. -->
+    <div class="sticky" style:height="{headingHeight}px" style:margin-bottom="-{headingHeight}px" aria-hidden="true">
+      <div class="heading month" style:height="{headingHeight}px" style:transform="translateY({sticky.offset}px)">
+        <h2>{headingText(sticky.heading)}</h2>
+      </div>
+    </div>
+  {/if}
   <div class="canvas" style:height="{layout.height + 2 * PADDING}px">
     {#each shownRows as { row, r } (row)}
       {#if r.heading !== null}
-        <div class="heading" role="row" aria-rowindex={row + 1} style:transform="translateY({PADDING + r.top}px)">
+        <div
+          class={["heading", { month: months }]}
+          role="row"
+          aria-rowindex={row + 1}
+          style:height="{r.height}px"
+          style:transform="translateY({PADDING + r.top}px)"
+        >
           <div role="rowheader"><h2 class="selectable">{headingText(r.heading)}</h2></div>
         </div>
       {:else}
@@ -670,6 +692,26 @@
     font-weight: var(--font-weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The timeline's months (#67): larger, as in Apple Photos. */
+  .heading.month h2 {
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-tight);
+  }
+
+  /* The month at the top stays while its photos scroll by; the next
+     month pushes it up. Above the cells, on the grid's own background. */
+  .sticky {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    overflow: hidden;
+    background: var(--surface);
+    /* Covers the pixel row a fractional grid top would leave above it. */
+    box-shadow: 0 -2px 0 var(--surface);
+    pointer-events: none;
   }
 
   .cell {

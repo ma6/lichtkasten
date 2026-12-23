@@ -253,7 +253,8 @@ with this.
 Lichtkasten opens with the timeline, unless you open it with a folder.
 **Timeline** at the top of the sidebar (or **View → Timeline**) shows the
 photos and videos of all your photo folders and their subfolders in one
-grid, newest first, with a heading for each month. The years at the right
+grid, newest first, with a heading for each month. The month you are in
+stays at the top while you scroll. The years at the right
 edge jump to a year; drag along them to scroll through the years. A photo
 without a capture date counts with the date it was last changed. Right-click
 a photo and choose **Show in Folder** to open the folder it is in.

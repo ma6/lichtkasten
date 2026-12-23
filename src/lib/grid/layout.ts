@@ -57,12 +57,21 @@ export interface Sections extends GridLayout {
 
 /** Height of a folder heading, in CSS pixels. */
 export const HEADING_HEIGHT = 40;
+/** Height of a month heading in the timeline (#67): larger type. */
+export const MONTH_HEADING_HEIGHT = 56;
 
 /**
  * The grid with one heading per group, each group starting a new row (#14).
  * With one group and `headings` off it is the plain grid of gridLayout.
  */
-export function sectionLayout(width: number, cell: number, gap: number, groups: Group[], headings: boolean): Sections {
+export function sectionLayout(
+  width: number,
+  cell: number,
+  gap: number,
+  groups: Group[],
+  headings: boolean,
+  headingHeight = HEADING_HEIGHT,
+): Sections {
   const base = gridLayout(width, cell, gap, 0);
   const list: Row[] = [];
   const photoRows: number[] = [];
@@ -70,8 +79,8 @@ export function sectionLayout(width: number, cell: number, gap: number, groups: 
   let index = 0;
   for (const group of groups) {
     if (headings) {
-      list.push({ heading: group.dir, start: index, end: index, top, height: HEADING_HEIGHT });
-      top += HEADING_HEIGHT;
+      list.push({ heading: group.dir, start: index, end: index, top, height: headingHeight });
+      top += headingHeight;
     }
     for (let start = index; start < index + group.count; start += base.cols) {
       photoRows.push(list.length);
@@ -123,13 +132,17 @@ export function photoRowOf(layout: Sections, index: number): number {
   return low;
 }
 
-/** The smallest scroll that shows the photo at `index` whole, with its heading if it is in the group's first row. */
-export function scrollTopFor(index: number, scrollTop: number, viewport: number, layout: Sections): number {
+/**
+ * The smallest scroll that shows the photo at `index` whole, with its heading
+ * if it is in the group's first row. `covered` is the height a heading that
+ * stays at the top hides (#67): a later row keeps clear of it.
+ */
+export function scrollTopFor(index: number, scrollTop: number, viewport: number, layout: Sections, covered = 0): number {
   if (layout.photoRows.length === 0) return scrollTop;
   const at = layout.photoRows[photoRowOf(layout, index)];
   const row = layout.list[at];
   const above = layout.list[at - 1];
-  const top = above?.heading !== null && above !== undefined ? above.top : row.top;
+  const top = above?.heading !== null && above !== undefined ? above.top : Math.max(0, row.top - covered);
   const bottom = row.top + row.height;
   if (top < scrollTop) return top;
   if (bottom > scrollTop + viewport) return Math.max(0, bottom - viewport);
@@ -189,4 +202,24 @@ export function cachedSize(cell: number, devicePixelRatio: number): CachedSize {
 /** Clamps a stored or dragged cell size to the slider's range. */
 export function clampCell(value: number): number {
   return Math.round(Math.min(CELL_MAX, Math.max(CELL_MIN, value)));
+}
+
+/**
+ * The heading that stays at the top of the grid (#67), from the heading
+ * rows in order: the last one above `scrollTop`, moved up as the next one
+ * arrives (`offset` ≤ 0). None while the first is still in its place.
+ */
+export function stickyHeading(headings: readonly Row[], scrollTop: number): { heading: string; offset: number } | null {
+  let low = 0;
+  let high = headings.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (headings[mid].top <= scrollTop) low = mid + 1;
+    else high = mid;
+  }
+  const current = headings[low - 1];
+  if (current === undefined || current.top === scrollTop) return null;
+  const next = headings[low];
+  const offset = next === undefined ? 0 : Math.min(0, next.top - scrollTop - current.height);
+  return { heading: current.heading as string, offset };
 }
