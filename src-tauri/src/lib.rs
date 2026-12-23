@@ -396,6 +396,8 @@ pub fn run() {
             index::read_known(app.handle());
             app.manage(faces::start(app.handle())?);
             app.manage(intake::start(app.handle()));
+            app.manage(intake::watch::IntakeWatch::default());
+            intake::watch::refresh(app.handle());
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -585,7 +587,8 @@ pub fn run() {
             intake::intake_settings,
             intake::set_intake_settings,
             intake::intake_preview,
-            intake::intake_start
+            intake::intake_start,
+            intake::intake_check
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

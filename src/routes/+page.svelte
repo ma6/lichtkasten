@@ -72,7 +72,17 @@
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
   import IntakeDialog from "$lib/components/IntakeDialog.svelte";
-  import { chooseFolder as chooseIntakeFolder, intake, loadIntake, showIntakeSettings, type IntakePreview, type IntakeProblem } from "$lib/intake.svelte";
+  import {
+    chooseFolder as chooseIntakeFolder,
+    folderName,
+    intake,
+    INTAKE_DONE_EVENT,
+    loadIntake,
+    showIntakeSettings,
+    type IntakeDone,
+    type IntakePreview,
+    type IntakeProblem,
+  } from "$lib/intake.svelte";
   import NamePeopleDialog from "$lib/components/NamePeopleDialog.svelte";
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
@@ -1020,6 +1030,33 @@
     }
   }
 
+  /** A watched folder was sorted in on its own (#60): say so, quietly. */
+  function intakeDoneAuto(done: IntakeDone) {
+    if (!done.auto) return;
+    const name = folderName(done.source);
+    if (done.problem) {
+      const settingsAction = { label: t("intake.showSettings"), run: showIntakeSettings };
+      showNotice(t("intake.autoProblem", { name, problem: t(`intake.problem.${done.problem}`) }), [settingsAction], true);
+      return;
+    }
+    if (done.copied > 0) {
+      const target = done.targets[0];
+      const actions = target
+        ? [
+            { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [target]) },
+            { label: t("intake.open"), run: () => openRecent(target) },
+          ]
+        : [];
+      showNotice(t("intake.autoDone", { count: done.copied, n: formatNumber(done.copied, i18n.locale), name }), actions);
+    }
+    if (done.kept.length > 0) {
+      const counts = new Map<string, number>();
+      for (const k of done.kept) counts.set(k.reason, (counts.get(k.reason) ?? 0) + 1);
+      const text = [...counts].map(([reason, count]) => t(`intake.kept.${reason}`, { count, n: formatNumber(count, i18n.locale) }));
+      showNotice(text.join(" "), [], true);
+    }
+  }
+
   // --- Collage (#30) ----------------------------------------------------------
 
   /** The photos of the collage dialog, while it is open. */
@@ -1385,6 +1422,7 @@
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
       listen("menu://intake", () => void startIntake()),
+      listen<IntakeDone>(INTAKE_DONE_EVENT, (event) => intakeDoneAuto(event.payload)),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;

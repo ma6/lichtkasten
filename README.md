@@ -198,6 +198,13 @@ record, else from when the file was last changed.
   **Move to Trash**, each original goes to the Trash once its copy is checked;
   nothing is deleted for good. On a disk without a Trash the originals stay.
 
+To have this happen on its own, switch on **Sort in new photos
+automatically** under **Settings → Sort In** and add the folders to watch,
+for example your memory card or Downloads. While Lichtkasten is open, new
+photos and videos there are sorted in a few seconds after they arrive, once
+they are completely written; a memory card is sorted in when you plug it
+in. A short notice says how many files went where.
+
 ### Collect photos in the tray
 
 The tray is a bar at the bottom of the window for photos from any folder,

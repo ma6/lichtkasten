@@ -1,9 +1,10 @@
 <script lang="ts">
   // Settings › Sort In (#59): where photos and videos from a memory card
-  // or another folder are copied to, how they are named, and whether the
-  // originals go to the Trash afterwards (off unless chosen).
+  // or another folder are copied to, how they are named, whether the
+  // originals go to the Trash afterwards (off unless chosen) and which
+  // folders are sorted in on their own (#60).
   import { onMount } from "svelte";
-  import { isTauri } from "@tauri-apps/api/core";
+  import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { t } from "$lib/i18n/index.svelte";
   import {
@@ -17,6 +18,7 @@
     loadIntake,
     saveIntake,
     type IntakeFolders,
+    type IntakeProblem,
     type IntakeNaming,
     type IntakeSettings,
   } from "$lib/intake.svelte";
@@ -43,6 +45,17 @@
   async function chooseVideoTarget() {
     const path = await chooseFolder(t("intake.chooseVideoTarget"), s.videoTarget ?? s.photoTarget);
     if (path) await saveIntake({ videoTarget: path });
+  }
+
+  /** Why the folder last chosen cannot be watched, if it cannot. */
+  let watchProblem = $state<IntakeProblem | null>(null);
+
+  async function addWatched() {
+    const path = await chooseFolder(t("intake.chooseWatched"));
+    if (!path) return;
+    watchProblem = isTauri() ? await invoke<IntakeProblem | null>("intake_check", { folder: path }) : null;
+    if (watchProblem && watchProblem !== "noTarget") return;
+    if (!s.watched.includes(path)) await saveIntake({ watched: [...s.watched, path] });
   }
 
   function setOwnVideos(on: boolean) {
@@ -165,6 +178,51 @@
         </div>
       </li>
     </ul>
+  </div>
+
+  <div class="rows-group">
+    <h3 class="rows__title">{t("intake.auto.title")}</h3>
+    <ul class="rows">
+      <li class="row">
+        <div class="row__text">
+          <label class="row__label" for="intake-watching">{t("intake.auto.label")}</label>
+          <p class="row__hint" id="intake-watching-hint">{t("intake.auto.hint")}</p>
+        </div>
+        <input
+          id="intake-watching"
+          type="checkbox"
+          checked={s.watching}
+          aria-describedby="intake-watching-hint"
+          onchange={(e) => void saveIntake({ watching: e.currentTarget.checked })}
+        />
+      </li>
+      {#each s.watched as path (path)}
+        <li class="row">
+          <div class="row__text">
+            <span class="row__label">{folderName(path)}</span>
+            <p class="row__hint">{path}</p>
+          </div>
+          <div class="row__actions">
+            <button
+              class="button"
+              type="button"
+              aria-label={t("intake.auto.removeNamed", { name: folderName(path) })}
+              onclick={() => void saveIntake({ watched: s.watched.filter((p) => p !== path) })}
+            >
+              {t("intake.auto.remove")}
+            </button>
+          </div>
+        </li>
+      {/each}
+    </ul>
+    {#if watchProblem && watchProblem !== "noTarget"}
+      <p class="rows__note" role="alert">{t(`intake.problem.${watchProblem}`)}</p>
+    {:else if s.watched.length === 0}
+      <p class="rows__note">{t("intake.auto.none")}</p>
+    {/if}
+    <div>
+      <button class="button" type="button" onclick={() => void addWatched()}>{t("intake.auto.add")}</button>
+    </div>
   </div>
 </section>
 

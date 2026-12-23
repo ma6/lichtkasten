@@ -5,11 +5,12 @@
 //! originals go to the Trash only if the settings say so.
 //!
 //! One worker thread does the runs one after the other, started by hand
-//! (File › Sort In Folder…) or by the watched folders (#60).
+//! (File › Sort In Folder…) or by the watched folders (#60, watch.rs).
 
 mod date;
 mod plan;
 mod run;
+pub mod watch;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -132,10 +133,11 @@ struct Job {
     auto: bool,
 }
 
-/// The worker's queue. A folder waiting already is not queued twice.
+/// The worker's queue. A folder waiting already is not queued twice (an
+/// automatic and a run by hand are told apart: the dialog waits for its own).
 pub struct Intake {
     tx: Mutex<mpsc::Sender<Job>>,
-    queued: Arc<Mutex<HashSet<PathBuf>>>,
+    queued: Arc<Mutex<HashSet<(PathBuf, bool)>>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -166,7 +168,7 @@ pub fn start(app: &AppHandle) -> Intake {
         .name("intake".into())
         .spawn(move || {
             for job in rx {
-                waiting.lock().expect("intake lock").remove(&job.source);
+                waiting.lock().expect("intake lock").remove(&(job.source.clone(), job.auto));
                 work(&handle, &job);
             }
         })
@@ -177,7 +179,7 @@ pub fn start(app: &AppHandle) -> Intake {
 /// Puts a folder in the queue.
 pub fn enqueue(app: &AppHandle, source: PathBuf, auto: bool) {
     let Some(intake) = app.try_state::<Intake>() else { return };
-    if intake.queued.lock().expect("intake lock").insert(source.clone()) {
+    if intake.queued.lock().expect("intake lock").insert((source.clone(), auto)) {
         let _ = intake.tx.lock().expect("intake lock").send(Job { source, auto });
     }
 }
@@ -193,12 +195,21 @@ fn work(app: &AppHandle, job: &Job) {
         }
     };
     let outside = AppOutside { index: app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s)) };
-    let groups = run::groups(&job.source);
+    let mut groups = run::groups(&job.source);
+    // Automatic runs leave alone what is still being written.
+    let mut again = job.auto && stable(&mut groups);
     let total = groups.len();
     let mut summary = Summary::default();
     for (i, group) in groups.iter().enumerate() {
         run::sort_group(group, &rules, &outside, &mut summary);
         let _ = app.emit_to("main", PROGRESS_EVENT, Progress { source: source_text.clone(), done: i + 1, total });
+    }
+    if job.auto {
+        again |= summary.kept.iter().any(|k| k.reason == Reason::Busy);
+        summary.kept.retain(|k| k.reason != Reason::Busy);
+    }
+    if again {
+        watch::later(app, job.source.clone());
     }
     if let Some(index) = &outside.index {
         for dir in &summary.targets {
@@ -206,6 +217,25 @@ fn work(app: &AppHandle, job: &Job) {
         }
     }
     let _ = app.emit_to("main", DONE_EVENT, Done { source: source_text, auto: job.auto, problem: None, summary });
+}
+
+/// Keeps the groups whose files stay unchanged for a moment; true if any
+/// were left out.
+fn stable(groups: &mut Vec<run::Group>) -> bool {
+    let stamps = |g: &run::Group| g.files.iter().map(|(p, _)| run::stamp(p)).collect::<Vec<_>>();
+    let before: Vec<_> = groups.iter().map(stamps).collect();
+    if groups.is_empty() {
+        return false;
+    }
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    let count = groups.len();
+    let mut i = 0;
+    groups.retain(|g| {
+        let same = stamps(g) == before[i];
+        i += 1;
+        same
+    });
+    groups.len() < count
 }
 
 #[tauri::command]
@@ -220,6 +250,14 @@ pub fn set_intake_settings(app: AppHandle, settings: Settings) {
         let _ = store.save();
     }
     let _ = app.emit(SETTINGS_EVENT, &settings);
+    watch::refresh(&app);
+}
+
+/// Whether `folder` can be sorted in with the settings as they are; for
+/// adding a watched folder.
+#[tauri::command]
+pub fn intake_check(app: AppHandle, folder: String) -> Option<Problem> {
+    rules(&load(&app), Path::new(&folder)).err()
 }
 
 /// What a run from `folder` would do, for the dialog before it starts.

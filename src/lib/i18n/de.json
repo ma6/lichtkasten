@@ -757,6 +757,20 @@
       "sourceMissing": "Der Ordner ist nicht mehr da."
     },
     "open": "In Lichtkasten öffnen",
-    "close": "Fertig"
+    "close": "Fertig",
+    "auto": {
+      "title": "Automatisch",
+      "label": "Neue Fotos automatisch einsortieren",
+      "hint": "Solange Lichtkasten geöffnet ist, kommen neue Fotos und Videos aus diesen Ordnern von selbst in den Zielordner. Eine Speicherkarte, die du einsteckst, gehört dazu, wenn ihr Ordner in der Liste steht.",
+      "none": "Noch keine Ordner. Füg etwa deine Speicherkarte oder deine Downloads hinzu.",
+      "add": "Ordner hinzufügen …",
+      "remove": "Entfernen",
+      "removeNamed": "{name} nicht mehr automatisch einsortieren"
+    },
+    "chooseWatched": "Ordner zum automatischen Einsortieren wählen",
+    "autoDone": "{n} Dateien aus „{name}“ einsortiert.",
+    "autoDone_one": "1 Datei aus „{name}“ einsortiert.",
+    "autoProblem": "„{name}“ konnte nicht einsortiert werden. {problem}",
+    "showSettings": "Einstellungen …"
   }
 }
