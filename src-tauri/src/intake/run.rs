@@ -1,0 +1,454 @@
+//! Sorting a folder in (#59): finds the photos and videos, copies each into
+//! its place, checks the copy and, only if the settings say so, puts the
+//! original in the Trash. Never overwrites, never deletes for good.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use serde::Serialize;
+
+use super::plan::{self, Folders, Member, Naming};
+use crate::folder::{self, Kind};
+
+/// The settings one run works with, targets checked.
+#[derive(Clone, Debug)]
+pub struct Rules {
+    pub photo_target: PathBuf,
+    pub video_target: PathBuf,
+    pub folders: Folders,
+    pub naming: Naming,
+    pub trash_originals: bool,
+}
+
+/// Why a file stayed where it was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Reason {
+    /// Its copy is in place, but the disk has no Trash.
+    NoTrash,
+    /// Its copy is in place, but the source folder may not be changed.
+    SourceReadOnly,
+    /// The target folder may not be changed.
+    TargetReadOnly,
+    /// The file could not be read.
+    Unreadable,
+    /// Something took the name meanwhile; the next run finds another.
+    Occupied,
+    /// The copy differed from the original or failed.
+    CopyFailed,
+    /// The file is still being written (automatic runs only).
+    Busy,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Kept {
+    pub path: String,
+    pub reason: Reason,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    /// Photos and videos copied (sidecars not counted).
+    pub copied: usize,
+    /// Photos and videos that were in place already.
+    pub same: usize,
+    /// Originals put in the Trash.
+    pub trashed: usize,
+    pub kept: Vec<Kept>,
+    /// Folders that got new files.
+    pub targets: Vec<String>,
+}
+
+/// Photos and videos of one folder that share a stem, with their sidecars:
+/// IMG_1.jpg, IMG_1.dng, IMG_1.xmp, or a Live Photo's IMG_1.heic and
+/// IMG_1.mov. They are sorted in together and keep one stem.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Group {
+    pub files: Vec<(PathBuf, Kind)>,
+    pub sidecars: Vec<Member>,
+    /// Only videos: they go to the video target.
+    pub video: bool,
+    pub stem: String,
+}
+
+impl Group {
+    pub fn members(&self) -> Vec<Member> {
+        let mut members: Vec<Member> = self
+            .files
+            .iter()
+            .map(|(path, _)| Member { source: path.clone(), suffix: format!(".{}", extension(path)) })
+            .collect();
+        members.extend(self.sidecars.iter().cloned());
+        members
+    }
+
+    /// The file whose date counts: a photo before a video.
+    fn dated(&self) -> &(PathBuf, Kind) {
+        self.files.iter().find(|(_, kind)| !kind.is_video()).unwrap_or(&self.files[0])
+    }
+}
+
+fn extension(path: &Path) -> String {
+    path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
+/// Every group in `source` and its subfolders, in name order. Hidden files,
+/// packages and the half copies of a run (`.lk-part-…`) are left alone.
+pub fn groups(source: &Path) -> Vec<Group> {
+    let mut out = Vec::new();
+    let mut dirs = vec![source.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        let Ok(read) = fs::read_dir(&dir) else { continue };
+        let mut names = Vec::new();
+        for entry in read.flatten() {
+            let Ok(name) = entry.file_name().into_string() else { continue };
+            let Ok(file_type) = entry.file_type() else { continue };
+            if folder::is_listed_folder(&name, file_type) {
+                dirs.push(entry.path());
+            } else if file_type.is_file() && !name.starts_with('.') {
+                names.push(name);
+            }
+        }
+        out.extend(groups_in(&dir, &names));
+    }
+    out.sort_by(|a, b| a.files[0].0.cmp(&b.files[0].0));
+    out
+}
+
+/// The groups among the file `names` of one folder.
+pub fn groups_in(dir: &Path, names: &[String]) -> Vec<Group> {
+    let mut by_stem: BTreeMap<String, Group> = BTreeMap::new();
+    for name in names {
+        let Some(kind) = folder::kind_of(name) else { continue };
+        let Some((stem, _)) = name.rsplit_once('.') else { continue };
+        let group = by_stem.entry(stem.to_lowercase()).or_insert_with(|| Group {
+            files: Vec::new(),
+            sidecars: Vec::new(),
+            video: true,
+            stem: stem.to_owned(),
+        });
+        group.video &= kind.is_video();
+        group.files.push((dir.join(name), kind));
+    }
+    for name in names {
+        let lower = name.to_lowercase();
+        let Some(base) = lower.strip_suffix(".xmp") else { continue };
+        // IMG_1.jpg.xmp belongs to IMG_1.jpg, IMG_1.xmp to the stem.
+        let (stem, suffix) = match base.rsplit_once('.') {
+            Some((stem, ext)) if folder::kind_of(base).is_some() => (stem.to_owned(), format!(".{ext}.xmp")),
+            _ => (base.to_owned(), ".xmp".to_owned()),
+        };
+        if let Some(group) = by_stem.get_mut(&stem) {
+            group.sidecars.push(Member { source: dir.join(name), suffix });
+        }
+    }
+    let mut groups: Vec<Group> = by_stem.into_values().collect();
+    for group in &mut groups {
+        group.files.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    groups
+}
+
+/// Size and modification time (ms), to see whether a file changed.
+pub fn stamp(path: &Path) -> Option<(u64, u64)> {
+    let meta = fs::metadata(path).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64;
+    Some((meta.len(), mtime))
+}
+
+/// What sorting in needs from outside: the Trash and the memory of what
+/// was sorted in already (both in mod.rs; tests bring their own).
+pub trait Outside {
+    fn trash(&self, path: &Path) -> Result<(), Reason>;
+    /// Sorted in before and unchanged since (originals that stayed).
+    fn done(&self, path: &Path, stamp: (u64, u64)) -> bool;
+    fn mark_done(&self, path: &Path, stamp: (u64, u64));
+}
+
+/// Sorts one group in and adds what happened to `summary`.
+pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: &mut Summary) {
+    let keep = |summary: &mut Summary, reason: Reason| {
+        for (path, _) in &group.files {
+            summary.kept.push(Kept { path: path.to_string_lossy().into_owned(), reason });
+        }
+    };
+    let stamps: Vec<Option<(u64, u64)>> = group.files.iter().map(|(p, _)| stamp(p)).collect();
+    if stamps.iter().any(Option::is_none) {
+        return keep(summary, Reason::Unreadable);
+    }
+    let stamps: Vec<(u64, u64)> = stamps.into_iter().flatten().collect();
+    if !rules.trash_originals && group.files.iter().zip(&stamps).all(|((p, _), s)| outside.done(p, *s)) {
+        return;
+    }
+    let (dated, kind) = group.dated();
+    let taken = super::date::taken(dated, *kind);
+    let root = if group.video { &rules.video_target } else { &rules.photo_target };
+    let dir = root.join(plan::subfolder(rules.folders, &taken));
+    if fs::create_dir_all(&dir).is_err() || !folder::is_writable(&dir) {
+        return keep(summary, Reason::TargetReadOnly);
+    }
+    let stem = plan::stem(rules.naming, group.video, &taken, &group.stem);
+    let members = group.members();
+    let placed = match plan::place(&dir, &stem, &members) {
+        Ok(Some(placed)) => placed,
+        Ok(None) => return keep(summary, Reason::Occupied),
+        Err(_) => return keep(summary, Reason::Unreadable),
+    };
+    let mut copied_any = false;
+    for (i, (member, target)) in members.iter().zip(&placed.targets).enumerate() {
+        let media = i < group.files.len();
+        let Some(target) = target else {
+            if media {
+                summary.same += 1;
+            }
+            continue;
+        };
+        match copy_checked(&member.source, target) {
+            Ok(()) => {
+                copied_any = true;
+                if media {
+                    summary.copied += 1;
+                }
+            }
+            // A sidecar that does not copy stays; the photo decides.
+            Err(_) if !media => {}
+            Err(e) => {
+                let reason = if e.kind() == io::ErrorKind::AlreadyExists { Reason::Occupied } else { Reason::CopyFailed };
+                return keep(summary, reason);
+            }
+        }
+    }
+    if copied_any {
+        let dir = dir.to_string_lossy().into_owned();
+        if !summary.targets.contains(&dir) {
+            summary.targets.push(dir);
+        }
+    }
+    // The originals must be as they were when copied.
+    if group.files.iter().zip(&stamps).any(|((p, _), s)| stamp(p) != Some(*s)) {
+        return keep(summary, Reason::Busy);
+    }
+    if !rules.trash_originals {
+        for ((path, _), s) in group.files.iter().zip(&stamps) {
+            outside.mark_done(path, *s);
+        }
+        return;
+    }
+    for (path, _) in &group.files {
+        match outside.trash(path) {
+            Ok(()) => summary.trashed += 1,
+            Err(reason) => summary.kept.push(Kept { path: path.to_string_lossy().into_owned(), reason }),
+        }
+    }
+    for sidecar in &group.sidecars {
+        let _ = outside.trash(&sidecar.source);
+    }
+}
+
+/// Copies `from` to `to` through a hidden file beside it, checks the copy
+/// byte for byte and only then gives it its name, failing with
+/// `AlreadyExists` rather than overwriting. A failed copy leaves nothing.
+pub fn copy_checked(from: &Path, to: &Path) -> io::Result<()> {
+    let dir = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let part = dir.join(format!(".lk-part-{}", uuid::Uuid::new_v4()));
+    let result = (|| {
+        fs::copy(from, &part)?;
+        let modified = fs::metadata(from)?.modified()?;
+        fs::File::options().write(true).open(&part)?.set_modified(modified)?;
+        if !plan::same_content(from, &part)? {
+            return Err(io::Error::other("copy differs"));
+        }
+        rename_exclusive(&part, to)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    result
+}
+
+/// Renames without ever replacing what is at `to`.
+fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        let c_from = CString::new(from.as_os_str().as_bytes()).map_err(|_| io::ErrorKind::InvalidInput)?;
+        let c_to = CString::new(to.as_os_str().as_bytes()).map_err(|_| io::ErrorKind::InvalidInput)?;
+        // SAFETY: both are valid NUL-terminated paths.
+        if unsafe { libc::renamex_np(c_from.as_ptr(), c_to.as_ptr(), libc::RENAME_EXCL) } == 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        match error.raw_os_error() {
+            // Disks that cannot do it (some exFAT, network shares): below.
+            Some(libc::ENOTSUP | libc::EINVAL) => {}
+            _ => return Err(error),
+        }
+    }
+    match fs::hard_link(from, to) {
+        Ok(()) => fs::remove_file(from),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),
+        Err(_) if fs::symlink_metadata(to).is_ok() => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => fs::rename(from, to),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct Fake {
+        trashed: RefCell<Vec<PathBuf>>,
+        done: RefCell<HashMap<PathBuf, (u64, u64)>>,
+    }
+
+    impl Outside for Fake {
+        fn trash(&self, path: &Path) -> Result<(), Reason> {
+            fs::remove_file(path).map_err(|_| Reason::NoTrash)?;
+            self.trashed.borrow_mut().push(path.to_path_buf());
+            Ok(())
+        }
+        fn done(&self, path: &Path, stamp: (u64, u64)) -> bool {
+            self.done.borrow().get(path) == Some(&stamp)
+        }
+        fn mark_done(&self, path: &Path, stamp: (u64, u64)) {
+            self.done.borrow_mut().insert(path.to_path_buf(), stamp);
+        }
+    }
+
+    fn rules(target: &Path, trash: bool) -> Rules {
+        Rules {
+            photo_target: target.to_path_buf(),
+            video_target: target.join("Videos"),
+            folders: Folders::Flat,
+            naming: Naming::Original,
+            trash_originals: trash,
+        }
+    }
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn groups_photos_raws_sidecars_and_live_photos() {
+        let dir = Path::new("/x");
+        let groups = groups_in(
+            dir,
+            &names(&["IMG_1.JPG", "IMG_1.dng", "IMG_1.xmp", "IMG_1.JPG.xmp", "IMG_2.heic", "IMG_2.mov", "CLIP.mp4", "a.txt"]),
+        );
+        assert_eq!(groups.len(), 3);
+        let clip = &groups[0];
+        assert!(clip.video);
+        let one = &groups[1];
+        assert_eq!(one.stem, "IMG_1");
+        assert!(!one.video);
+        assert_eq!(one.files.len(), 2);
+        let suffixes: Vec<&str> = one.sidecars.iter().map(|m| m.suffix.as_str()).collect();
+        assert_eq!(suffixes, [".xmp", ".jpg.xmp"]);
+        assert!(!groups[2].video, "a Live Photo stays with its photo");
+    }
+
+    fn setup() -> (tempfile::TempDir, tempfile::TempDir) {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("DSC_1.JPG"), b"photo").unwrap();
+        fs::write(src.path().join("DSC_1.JPG.xmp"), b"<xmp/>").unwrap();
+        (src, dst)
+    }
+
+    #[test]
+    fn copies_and_keeps_the_original_by_default() {
+        let (src, dst) = setup();
+        let fake = Fake::default();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), false), &fake, &mut summary);
+        }
+        assert_eq!((summary.copied, summary.trashed), (1, 0));
+        assert_eq!(fs::read(dst.path().join("DSC_1.jpg")).unwrap(), b"photo");
+        assert_eq!(fs::read(dst.path().join("DSC_1.jpg.xmp")).unwrap(), b"<xmp/>");
+        assert!(src.path().join("DSC_1.JPG").exists());
+        // No half copies left over.
+        let hidden = fs::read_dir(dst.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with('.'));
+        assert!(!hidden);
+        // A second run touches nothing.
+        let mut again = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), false), &fake, &mut again);
+        }
+        assert_eq!((again.copied, again.same), (0, 0));
+    }
+
+    #[test]
+    fn same_file_is_not_copied_twice_even_without_memory() {
+        let (src, dst) = setup();
+        let mut summary = Summary::default();
+        for _ in 0..2 {
+            for group in groups(src.path()) {
+                sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
+            }
+        }
+        assert_eq!((summary.copied, summary.same), (1, 1));
+        assert_eq!(fs::read_dir(dst.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn trashes_originals_and_sidecars_when_asked() {
+        let (src, dst) = setup();
+        let fake = Fake::default();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), true), &fake, &mut summary);
+        }
+        assert_eq!((summary.copied, summary.trashed), (1, 1));
+        assert_eq!(fake.trashed.borrow().len(), 2);
+        assert_eq!(fs::read_dir(src.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_name_taken_by_another_file_gets_a_counter() {
+        let (src, dst) = setup();
+        fs::write(dst.path().join("DSC_1.jpg"), b"other").unwrap();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), true), &Fake::default(), &mut summary);
+        }
+        assert_eq!(fs::read(dst.path().join("DSC_1.jpg")).unwrap(), b"other");
+        assert_eq!(fs::read(dst.path().join("DSC_1-1.jpg")).unwrap(), b"photo");
+        assert!(dst.path().join("DSC_1-1.jpg.xmp").exists());
+    }
+
+    #[test]
+    fn videos_go_to_their_own_target() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("clip.MOV"), b"movie").unwrap();
+        fs::create_dir(dst.path().join("Videos")).unwrap();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
+        }
+        assert!(dst.path().join("Videos/clip.mov").exists());
+    }
+
+    #[test]
+    fn never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        fs::write(&a, b"new").unwrap();
+        fs::write(&b, b"old").unwrap();
+        let error = copy_checked(&a, &b).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&b).unwrap(), b"old");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "the half copy is gone");
+    }
+}

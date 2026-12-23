@@ -1,0 +1,302 @@
+//! Sorting in (#59): photos and videos from a folder such as a memory card
+//! are copied into a target of your choice, by date and with new names.
+//! An exception to the rule that files stay where they are (CLAUDE.md,
+//! docs/plaene/einsortieren.md): copies only, never into a library, and
+//! originals go to the Trash only if the settings say so.
+//!
+//! One worker thread does the runs one after the other, started by hand
+//! (File › Sort In Folder…) or by the watched folders (#60).
+
+mod date;
+mod plan;
+mod run;
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_store::StoreExt;
+
+pub use plan::{Folders, Naming};
+use run::{Reason, Rules, Summary};
+
+const STORE: &str = "state.json";
+const KEY: &str = "intake";
+/// Every window: the settings changed.
+pub const SETTINGS_EVENT: &str = "intake://settings";
+/// To the main window: `{ source, done, total }`.
+pub const PROGRESS_EVENT: &str = "intake://progress";
+/// To the main window: a run ended, with its summary.
+pub const DONE_EVENT: &str = "intake://done";
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub photo_target: Option<String>,
+    /// Videos in a folder of their own; without one they go with the photos.
+    pub video_target: Option<String>,
+    pub folders: Folders,
+    pub naming: Naming,
+    /// Off unless you switch it on: originals stay where they were.
+    pub trash_originals: bool,
+    /// Folders sorted in on their own (#60).
+    pub watched: Vec<String>,
+    pub watching: bool,
+}
+
+pub fn load(app: &AppHandle) -> Settings {
+    app.store(STORE)
+        .ok()
+        .and_then(|store| store.get(KEY))
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default()
+}
+
+/// Why a folder cannot be sorted in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Problem {
+    NoTarget,
+    TargetMissing,
+    TargetReadOnly,
+    /// The target lies in the folder to sort in: copies would come round again.
+    TargetInSource,
+    SourceMissing,
+}
+
+/// The paths as the disk names them (links resolved), to compare.
+fn real(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The rules for a run from `source`, or why there can be none.
+fn rules(settings: &Settings, source: &Path) -> Result<Rules, Problem> {
+    if !source.is_dir() {
+        return Err(Problem::SourceMissing);
+    }
+    let photo = settings.photo_target.as_deref().filter(|s| !s.is_empty()).ok_or(Problem::NoTarget)?;
+    let photo = PathBuf::from(photo);
+    let video = settings.video_target.as_deref().filter(|s| !s.is_empty()).map_or_else(|| photo.clone(), PathBuf::from);
+    let source = real(source);
+    for target in [&photo, &video] {
+        if !target.is_dir() {
+            return Err(Problem::TargetMissing);
+        }
+        if !crate::folder::is_writable(target) {
+            return Err(Problem::TargetReadOnly);
+        }
+        if real(target).starts_with(&source) {
+            return Err(Problem::TargetInSource);
+        }
+    }
+    Ok(Rules {
+        photo_target: photo,
+        video_target: video,
+        folders: settings.folders,
+        naming: settings.naming,
+        trash_originals: settings.trash_originals,
+    })
+}
+
+/// The Trash and the index's memory of what was sorted in.
+struct AppOutside {
+    index: Option<Arc<crate::index::Index>>,
+}
+
+impl run::Outside for AppOutside {
+    fn trash(&self, path: &Path) -> Result<(), Reason> {
+        use crate::trash::TrashError;
+        crate::trash::move_to_trash(path).map(|_| ()).map_err(|e| match e {
+            TrashError::NoTrash => Reason::NoTrash,
+            TrashError::ReadOnly => Reason::SourceReadOnly,
+            _ => Reason::Unreadable,
+        })
+    }
+
+    fn done(&self, path: &Path, stamp: (u64, u64)) -> bool {
+        self.index.as_ref().is_some_and(|index| index.intake_done(path) == Some(stamp))
+    }
+
+    fn mark_done(&self, path: &Path, stamp: (u64, u64)) {
+        if let Some(index) = &self.index {
+            index.put_intake_done(path, stamp);
+        }
+    }
+}
+
+struct Job {
+    source: PathBuf,
+    auto: bool,
+}
+
+/// The worker's queue. A folder waiting already is not queued twice.
+pub struct Intake {
+    tx: Mutex<mpsc::Sender<Job>>,
+    queued: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Progress {
+    source: String,
+    done: usize,
+    total: usize,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Done {
+    source: String,
+    auto: bool,
+    problem: Option<Problem>,
+    #[serde(flatten)]
+    summary: Summary,
+}
+
+/// Starts the worker; call once in setup.
+pub fn start(app: &AppHandle) -> Intake {
+    let (tx, rx) = mpsc::channel::<Job>();
+    let queued = Arc::new(Mutex::new(HashSet::new()));
+    let handle = app.clone();
+    let waiting = Arc::clone(&queued);
+    std::thread::Builder::new()
+        .name("intake".into())
+        .spawn(move || {
+            for job in rx {
+                waiting.lock().expect("intake lock").remove(&job.source);
+                work(&handle, &job);
+            }
+        })
+        .expect("intake thread");
+    Intake { tx: Mutex::new(tx), queued }
+}
+
+/// Puts a folder in the queue.
+pub fn enqueue(app: &AppHandle, source: PathBuf, auto: bool) {
+    let Some(intake) = app.try_state::<Intake>() else { return };
+    if intake.queued.lock().expect("intake lock").insert(source.clone()) {
+        let _ = intake.tx.lock().expect("intake lock").send(Job { source, auto });
+    }
+}
+
+fn work(app: &AppHandle, job: &Job) {
+    let source_text = job.source.to_string_lossy().into_owned();
+    let rules = match rules(&load(app), &job.source) {
+        Ok(rules) => rules,
+        Err(problem) => {
+            let done = Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() };
+            let _ = app.emit_to("main", DONE_EVENT, done);
+            return;
+        }
+    };
+    let outside = AppOutside { index: app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s)) };
+    let groups = run::groups(&job.source);
+    let total = groups.len();
+    let mut summary = Summary::default();
+    for (i, group) in groups.iter().enumerate() {
+        run::sort_group(group, &rules, &outside, &mut summary);
+        let _ = app.emit_to("main", PROGRESS_EVENT, Progress { source: source_text.clone(), done: i + 1, total });
+    }
+    if let Some(index) = &outside.index {
+        for dir in &summary.targets {
+            index.read_later(PathBuf::from(dir));
+        }
+    }
+    let _ = app.emit_to("main", DONE_EVENT, Done { source: source_text, auto: job.auto, problem: None, summary });
+}
+
+#[tauri::command]
+pub fn intake_settings(app: AppHandle) -> Settings {
+    load(&app)
+}
+
+#[tauri::command]
+pub fn set_intake_settings(app: AppHandle, settings: Settings) {
+    if let Ok(store) = app.store(STORE) {
+        store.set(KEY, serde_json::json!(settings));
+        let _ = store.save();
+    }
+    let _ = app.emit(SETTINGS_EVENT, &settings);
+}
+
+/// What a run from `folder` would do, for the dialog before it starts.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    photos: usize,
+    videos: usize,
+    photo_target: String,
+    video_target: String,
+    trash_originals: bool,
+}
+
+#[tauri::command]
+pub async fn intake_preview(app: AppHandle, folder: String) -> Result<Preview, Problem> {
+    crate::blocking(move || {
+        let rules = rules(&load(&app), Path::new(&folder))?;
+        let (mut photos, mut videos) = (0, 0);
+        for group in run::groups(Path::new(&folder)) {
+            for (_, kind) in &group.files {
+                if kind.is_video() {
+                    videos += 1;
+                } else {
+                    photos += 1;
+                }
+            }
+        }
+        Ok(Preview {
+            photos,
+            videos,
+            photo_target: rules.photo_target.to_string_lossy().into_owned(),
+            video_target: rules.video_target.to_string_lossy().into_owned(),
+            trash_originals: rules.trash_originals,
+        })
+    })
+    .await
+}
+
+/// Sorts `folder` in, in the background; the end comes as `intake://done`.
+#[tauri::command]
+pub fn intake_start(app: AppHandle, folder: String) {
+    enqueue(&app, PathBuf::from(folder), false);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_the_targets() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let mut settings = Settings::default();
+        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::NoTarget);
+        settings.photo_target = Some(target.path().join("gone").to_string_lossy().into_owned());
+        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetMissing);
+        settings.photo_target = Some(source.path().to_string_lossy().into_owned());
+        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetInSource);
+        let inner = source.path().join("sorted");
+        std::fs::create_dir(&inner).unwrap();
+        settings.photo_target = Some(inner.to_string_lossy().into_owned());
+        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetInSource);
+        settings.photo_target = Some(target.path().to_string_lossy().into_owned());
+        let rules = rules(&settings, source.path()).unwrap();
+        assert_eq!(rules.video_target, target.path());
+        assert!(!rules.trash_originals, "originals stay unless you choose otherwise");
+        // A source inside the target is fine: Pictures/Inbox into Pictures.
+        let inbox = target.path().join("Inbox");
+        std::fs::create_dir(&inbox).unwrap();
+        assert!(super::rules(&settings, &inbox).is_ok());
+    }
+
+    #[test]
+    fn reads_settings_of_older_versions() {
+        let settings: Settings = serde_json::from_str(r#"{"photoTarget":"/p"}"#).unwrap();
+        assert_eq!(settings.folders, Folders::Ym);
+        assert_eq!(settings.naming, Naming::Date);
+        assert!(!settings.trash_originals);
+    }
+}

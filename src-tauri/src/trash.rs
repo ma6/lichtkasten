@@ -127,7 +127,7 @@ fn restore(step: &[PhotoMoves]) -> Result<Vec<PathBuf>, TrashError> {
 }
 
 #[cfg(target_os = "macos")]
-fn move_to_trash(path: &Path) -> Result<PathBuf, TrashError> {
+pub(crate) fn move_to_trash(path: &Path) -> Result<PathBuf, TrashError> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
     // Cocoa error codes (NSCocoaErrorDomain).
     const NO_SUCH_FILE: isize = 4;
@@ -151,7 +151,7 @@ fn move_to_trash(path: &Path) -> Result<PathBuf, TrashError> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn move_to_trash(_: &Path) -> Result<PathBuf, TrashError> {
+pub(crate) fn move_to_trash(_: &Path) -> Result<PathBuf, TrashError> {
     // Windows and Linux follow with their backend (#33).
     Err(TrashError::NoTrash)
 }

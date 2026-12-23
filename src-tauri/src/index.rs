@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -290,6 +290,27 @@ impl Index {
     }
 
     /// The database, for the faces (#28, faces/store.rs).
+    /// Size and modification time of an original when it was sorted in
+    /// (#59) and stayed where it was.
+    pub fn intake_done(&self, path: &Path) -> Option<(u64, u64)> {
+        let db = self.db();
+        db.query_row(
+            "SELECT size, mtime FROM intake_done WHERE path = ?1",
+            [path.to_string_lossy()],
+            |row| Ok((row.get::<_, i64>(0)? as u64, row.get::<_, i64>(1)? as u64)),
+        )
+        .ok()
+    }
+
+    pub fn put_intake_done(&self, path: &Path, (size, mtime): (u64, u64)) {
+        let db = self.db();
+        let _ = db.execute(
+            "INSERT INTO intake_done (path, size, mtime) VALUES (?1, ?2, ?3)
+             ON CONFLICT (path) DO UPDATE SET size = ?2, mtime = ?3",
+            rusqlite::params![path.to_string_lossy(), size as i64, mtime as i64],
+        );
+    }
+
     pub(crate) fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.db.lock().unwrap()
     }
@@ -591,6 +612,11 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
             print BLOB NOT NULL,
             PRIMARY KEY (folder, name, idx)
         );
+        CREATE TABLE IF NOT EXISTS intake_done (
+            path TEXT PRIMARY KEY,
+            size INTEGER NOT NULL,
+            mtime INTEGER NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS face_rejects (
             folder TEXT NOT NULL,
             name TEXT NOT NULL,
@@ -613,7 +639,9 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
              (SELECT 1 FROM faces f WHERE f.folder = face_scans.folder AND f.name = face_scans.name);",
         )?;
     }
-    db.execute_batch("PRAGMA user_version = 6;")
+    // Version 7: originals sorted in and left where they were (#59,
+    // intake_done above).
+    db.execute_batch("PRAGMA user_version = 7;")
 }
 
 pub(crate) fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -756,7 +784,9 @@ mod tests {
         let count = |t: &str| db.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!((count("photos"), count("faces"), count("face_scans"), count("face_rejects")), (1, 0, 0, 0));
         let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
-        assert_eq!(version, 6);
+        assert_eq!(version, SCHEMA_VERSION);
+        // Version 7 brings the memory of what was sorted in (#59).
+        assert_eq!(count("intake_done"), 0);
     }
 
     #[test]

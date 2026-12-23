@@ -9,6 +9,7 @@ mod folder;
 mod files;
 mod folderfile;
 mod index;
+mod intake;
 mod menu;
 mod paths;
 mod recent;
@@ -394,6 +395,7 @@ pub fn run() {
             app.manage(index::start(app.handle())?);
             index::read_known(app.handle());
             app.manage(faces::start(app.handle())?);
+            app.manage(intake::start(app.handle()));
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -577,7 +579,11 @@ pub fn run() {
             albums::dissolve_album,
             paths::reveal_paths,
             paths::open_with_default_app,
-            paths::copy_paths
+            paths::copy_paths,
+            intake::intake_settings,
+            intake::set_intake_settings,
+            intake::intake_preview,
+            intake::intake_start
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
