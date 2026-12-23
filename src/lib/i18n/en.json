@@ -771,6 +771,10 @@
     "autoDone": "{n} files from “{name}” sorted in.",
     "autoDone_one": "1 file from “{name}” sorted in.",
     "autoProblem": "“{name}” couldn't be sorted in. {problem}",
-    "showSettings": "Settings…"
+    "showSettings": "Settings…",
+    "trashOriginals": "Move Originals to Trash"
+  },
+  "notice": {
+    "close": "Close"
   }
 }

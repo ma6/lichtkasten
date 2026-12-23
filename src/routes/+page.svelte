@@ -79,7 +79,9 @@
     INTAKE_DONE_EVENT,
     loadIntake,
     showIntakeSettings,
+    trashOriginals,
     type IntakeDone,
+    type IntakeTrashed,
     type IntakePreview,
     type IntakeProblem,
   } from "$lib/intake.svelte";
@@ -126,7 +128,7 @@
     label: string;
     run: () => void;
   }
-  let notice = $state<{ text: string; actions: NoticeAction[] } | null>(null);
+  let notice = $state<{ text: string; actions: NoticeAction[]; stay: boolean } | null>(null);
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   /** One photo large instead of the grid (#7): the folder's current photo. */
   let viewing = $state(false);
@@ -254,7 +256,7 @@
   /** `stay`: until dismissed by an action (a failed write must not vanish). */
   function showNotice(text: string, actions: NoticeAction[] = [], stay = false) {
     clearTimeout(noticeTimer);
-    notice = { text, actions };
+    notice = { text, actions, stay };
     announce(text);
     if (!stay) noticeTimer = setTimeout(() => (notice = null), 8000);
   }
@@ -1039,22 +1041,34 @@
       showNotice(t("intake.autoProblem", { name, problem: t(`intake.problem.${done.problem}`) }), [settingsAction], true);
       return;
     }
-    if (done.copied > 0) {
-      const target = done.targets[0];
-      const actions = target
-        ? [
-            { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [target]) },
-            { label: t("intake.open"), run: () => openRecent(target) },
-          ]
-        : [];
-      showNotice(t("intake.autoDone", { count: done.copied, n: formatNumber(done.copied, i18n.locale), name }), actions);
+    if (done.copied === 0 && done.kept.length === 0) return;
+    const parts = done.copied > 0 ? [t("intake.autoDone", { count: done.copied, n: formatNumber(done.copied, i18n.locale), name })] : [];
+    parts.push(...keptTexts(done.kept));
+    const target = done.targets[0];
+    const actions: NoticeAction[] = [];
+    if (target) {
+      actions.push({ label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [target]) });
+      actions.push({ label: t("intake.open"), run: () => openRecent(target) });
     }
-    if (done.kept.length > 0) {
-      const counts = new Map<string, number>();
-      for (const k of done.kept) counts.set(k.reason, (counts.get(k.reason) ?? 0) + 1);
-      const text = [...counts].map(([reason, count]) => t(`intake.kept.${reason}`, { count, n: formatNumber(count, i18n.locale) }));
-      showNotice(text.join(" "), [], true);
+    if (done.copied > 0 && done.originals.length > 0) {
+      const originals = done.originals;
+      actions.push({ label: t("intake.trashOriginals"), run: () => void trashOriginalsAndTell(originals) });
     }
+    showNotice(parts.join(" "), actions, true);
+  }
+
+  /** Why files stayed, one sentence per reason. */
+  function keptTexts(kept: IntakeTrashed["kept"]): string[] {
+    const counts = new Map<string, number>();
+    for (const k of kept) counts.set(k.reason, (counts.get(k.reason) ?? 0) + 1);
+    return [...counts].map(([reason, count]) => t(`intake.kept.${reason}`, { count, n: formatNumber(count, i18n.locale) }));
+  }
+
+  async function trashOriginalsAndTell(paths: string[]) {
+    const result = await trashOriginals(paths);
+    const parts = result.trashed > 0 ? [t("intake.trashed", { count: result.trashed, n: formatNumber(result.trashed, i18n.locale) })] : [];
+    parts.push(...keptTexts(result.kept));
+    showNotice(parts.join(" "), [], true);
   }
 
   // --- Collage (#30) ----------------------------------------------------------
@@ -1822,9 +1836,14 @@
   {#if notice}
     <div class="toast" role="status">
       <p>{notice.text}</p>
-      {#each notice.actions as action (action.label)}
-        <button class="button" type="button" onclick={action.run}>{action.label}</button>
-      {/each}
+      <div class="toast__actions">
+        {#each notice.actions as action (action.label)}
+          <button class="button" type="button" onclick={action.run}>{action.label}</button>
+        {/each}
+        {#if notice.stay}
+          <button class="button" type="button" onclick={() => (notice = null)}>{t("notice.close")}</button>
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -1900,6 +1919,13 @@
     border-radius: var(--radius-lg);
     background: var(--surface-raised);
     color: var(--text);
+  }
+
+  .toast__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: var(--space-2);
   }
 
   .drop-notice {

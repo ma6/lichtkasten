@@ -15,6 +15,7 @@
     type IntakePreview,
     type IntakeProgress,
     type IntakeReason,
+    trashOriginals,
   } from "$lib/intake.svelte";
 
   interface Props {
@@ -64,6 +65,19 @@
     phase = "running";
     announce(t("intake.running"));
     void invoke("intake_start", { folder: source });
+  }
+
+  /** After "Move Originals to Trash": what it did. */
+  let trashedText = $state<string | null>(null);
+
+  async function trashKept(paths: string[]) {
+    const done = await trashOriginals(paths);
+    const parts = done.trashed > 0 ? [t("intake.trashed", { count: done.trashed, n: n(done.trashed) })] : [];
+    const counts = new Map<IntakeReason, number>();
+    for (const k of done.kept) counts.set(k.reason, (counts.get(k.reason) ?? 0) + 1);
+    for (const [reason, count] of counts) parts.push(t(`intake.kept.${reason}`, { count, n: n(count) }));
+    trashedText = parts.join(" ");
+    announce(trashedText);
   }
 
   function summary(done: IntakeDone): string {
@@ -132,7 +146,13 @@
           {/each}
         </ul>
       {/if}
+      {#if trashedText}
+        <p>{trashedText}</p>
+      {/if}
       <div class="buttons">
+        {#if !result.problem && result.originals.length > 0 && trashedText === null}
+          <button class="button" type="button" onclick={() => void trashKept(result?.originals ?? [])}>{t("intake.trashOriginals")}</button>
+        {/if}
         {#if !result.problem}
           <button class="button" type="button" onclick={() => onreveal(lookAt)}>{t("files.showInFinder")}</button>
           <button class="button" type="button" onclick={() => onopen(lookAt)}>{t("intake.open")}</button>

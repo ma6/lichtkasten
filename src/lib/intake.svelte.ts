@@ -70,6 +70,19 @@ export interface IntakeDone {
   trashed: number;
   kept: { path: string; reason: IntakeReason }[];
   targets: string[];
+  /** Originals that are in place now and stayed where they were. */
+  originals: string[];
+}
+
+export interface IntakeTrashed {
+  trashed: number;
+  kept: { path: string; reason: IntakeReason }[];
+}
+
+/** "Move Originals to Trash" after a run that kept them. */
+export async function trashOriginals(paths: string[]): Promise<IntakeTrashed> {
+  if (!isTauri()) return { trashed: 0, kept: [] };
+  return invoke<IntakeTrashed>("intake_trash_originals", { paths });
 }
 
 export const intake = $state<{ settings: IntakeSettings }>({ settings: { ...DEFAULT_INTAKE } });

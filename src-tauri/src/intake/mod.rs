@@ -253,6 +253,49 @@ pub fn set_intake_settings(app: AppHandle, settings: Settings) {
     watch::refresh(&app);
 }
 
+/// What "Move Originals to Trash" did.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trashed {
+    trashed: usize,
+    kept: Vec<run::Kept>,
+}
+
+/// Moves originals that were sorted in and stayed to the Trash, with their
+/// sidecars. Only those unchanged since their copy was checked: anything
+/// else stays, never deleted for good.
+#[tauri::command]
+pub async fn intake_trash_originals(app: AppHandle, paths: Vec<String>) -> Trashed {
+    crate::blocking(move || {
+        let index = app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s));
+        let outside = AppOutside { index };
+        let mut result = Trashed { trashed: 0, kept: Vec::new() };
+        for path in paths {
+            let file = PathBuf::from(&path);
+            let checked = run::stamp(&file).is_some_and(|stamp| run::Outside::done(&outside, &file, stamp));
+            if !checked {
+                result.kept.push(run::Kept { path, reason: Reason::Unreadable });
+                continue;
+            }
+            let (Some(dir), Some(name)) = (file.parent(), file.file_name().and_then(|n| n.to_str())) else { continue };
+            let names: Vec<String> = std::fs::read_dir(dir)
+                .map(|read| read.flatten().filter_map(|e| e.file_name().into_string().ok()).collect())
+                .unwrap_or_default();
+            match run::Outside::trash(&outside, &file) {
+                Ok(()) => {
+                    result.trashed += 1;
+                    for sidecar in crate::trash::own_sidecars(&names, name) {
+                        let _ = run::Outside::trash(&outside, &dir.join(sidecar));
+                    }
+                }
+                Err(reason) => result.kept.push(run::Kept { path, reason }),
+            }
+        }
+        result
+    })
+    .await
+}
+
 /// Whether `folder` can be sorted in with the settings as they are; for
 /// adding a watched folder.
 #[tauri::command]

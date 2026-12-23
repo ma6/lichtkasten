@@ -62,6 +62,9 @@ pub struct Summary {
     pub kept: Vec<Kept>,
     /// Folders that got new files.
     pub targets: Vec<String>,
+    /// Originals that are in place now and stayed where they were, for
+    /// "Move Originals to Trash" afterwards.
+    pub originals: Vec<String>,
 }
 
 /// Photos and videos of one folder that share a stem, with their sidecars:
@@ -236,6 +239,7 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
     if !rules.trash_originals {
         for ((path, _), s) in group.files.iter().zip(&stamps) {
             outside.mark_done(path, *s);
+            summary.originals.push(path.to_string_lossy().into_owned());
         }
         return;
     }
@@ -374,6 +378,7 @@ mod tests {
             sort_group(&group, &rules(dst.path(), false), &fake, &mut summary);
         }
         assert_eq!((summary.copied, summary.trashed), (1, 0));
+        assert_eq!(summary.originals, [src.path().join("DSC_1.JPG").to_string_lossy()]);
         assert_eq!(fs::read(dst.path().join("DSC_1.jpg")).unwrap(), b"photo");
         assert_eq!(fs::read(dst.path().join("DSC_1.jpg.xmp")).unwrap(), b"<xmp/>");
         assert!(src.path().join("DSC_1.JPG").exists());

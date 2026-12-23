@@ -771,6 +771,10 @@
     "autoDone": "{n} Dateien aus „{name}“ einsortiert.",
     "autoDone_one": "1 Datei aus „{name}“ einsortiert.",
     "autoProblem": "„{name}“ konnte nicht einsortiert werden. {problem}",
-    "showSettings": "Einstellungen …"
+    "showSettings": "Einstellungen …",
+    "trashOriginals": "Originale in den Papierkorb legen"
+  },
+  "notice": {
+    "close": "Schließen"
   }
 }
