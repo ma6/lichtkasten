@@ -9,7 +9,7 @@ Tags und virtuellen Alben ordnen, nicht destruktiv bearbeiten, exportieren
 und als Diashow zeigen. Vorbild ist das alte Picasa im Ansatz, nicht im
 Aussehen: kein Nachbau von Namen, Logo oder Oberfläche.
 
-Nicht Teil der App: eigene Bibliothek oder Importfunktion, Cloud, Sync,
+Nicht Teil der App: eigene Bibliothek, Cloud, Sync,
 Konto, Hochladen zu Diensten, Teilen in sozialen Netzen, RAW-Entwicklung für
 Profis, Zugriff auf die Mediathek von Apple Fotos.
 
@@ -50,8 +50,17 @@ jede Funktion:
 5. **Originaldateien werden nie verändert.** Kein Schreiben in Bilddateien,
    auch nicht in deren Metadaten. Verschieben, Umbenennen und Löschen nur auf
    ausdrücklichen Befehl, Löschen nur in den Papierkorb. Neue Bilddateien
-   entstehen nur durch „Exportieren“ oder „Als Kopie speichern“, nie unter
-   dem Namen eines Originals.
+   entstehen nur durch „Exportieren“, „Als Kopie speichern“ oder
+   „Einsortieren“, nie unter dem Namen eines Originals.
+
+**Einsortieren (Ausnahme zu 1 und 5, #59, #60):** Fotos und Videos aus einem
+Quellordner (Speicherkarte, Downloads) werden in einen selbst gewählten
+Zielordner *kopiert*, nach Datum abgelegt und neu benannt, von Hand oder für
+überwachte Ordner automatisch. Keine Bibliothek, kein App-Ordner, nie
+überschreiben. Originale gehen nur in den Papierkorb, wenn das in den
+Einstellungen eingeschaltet ist (Standard: aus); das Einschalten ist der
+ausdrückliche Befehl. Auch dann erst, nachdem die Kopie geprüft ist, und nie
+endgültig. Plan: [docs/plaene/einsortieren.md](docs/plaene/einsortieren.md).
 
 Eine Änderung, die gegen diese Regeln verstößt, wird nicht gebaut, auch
 nicht „vorübergehend“; im Zweifel nachfragen.

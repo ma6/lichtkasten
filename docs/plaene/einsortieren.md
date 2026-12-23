@@ -1,0 +1,55 @@
+# #59 Ordner einsortieren, #60 Ordner überwachen
+
+## Ziel
+
+Neue Fotos und Videos (Speicherkarte, Downloads, AirDrop) landen ohne
+Handarbeit nach Datum geordnet und einheitlich benannt in den eigenen
+Fotoordnern. Von Hand für einen Ordner (Datei › Ordner einsortieren …) und
+automatisch für überwachte Ordner.
+
+Das ist eine bewusste Ausnahme zu den Grundprinzipien 1 und 5 in
+[CLAUDE.md](../../CLAUDE.md): Lichtkasten *kopiert* in einen selbst gewählten
+Zielordner. Es gibt weiter keine Bibliothek und keinen App-Ordner. In der App
+heißt es „Einsortieren“, nicht „Importieren“, damit klar ist, dass nichts in
+eine Bibliothek wandert.
+
+## Tickets
+
+1. **#59** Ordner einsortieren: Regeln, Ablage, Befehl von Hand, Einstellungen
+2. **#60** Ordner überwachen und automatisch einsortieren (baut auf #59 auf)
+
+## Entscheidungen
+
+- **Ablage aus Vorgaben, keine freien Muster.** Ordner: `yyyy/mm` (Standard),
+  `yyyy/yyyy-mm-dd`, `yyyy` oder alles in einen Ordner. Name:
+  `IMG_yyyymmdd-HHMMSS` (Videos `VID_…`, Standard) oder Originalname. Freie
+  Platzhalter wären Fachkram für die Zielgruppe.
+- **Ein Ziel für alle Quellen.** Ein Zielordner für Fotos, optional ein
+  eigener für Videos; ohne ihn landen Videos bei den Fotos.
+- **Datum:** Fotos aus EXIF `DateTimeOriginal` (ImageIO), Videos aus dem
+  `mvhd`-Atom (UTC, in Ortszeit umgerechnet), sonst das Änderungsdatum.
+- **Namensgleichheit:** fortlaufend `-1`, `-2`, …; nie überschreiben. Kopiert
+  wird in eine versteckte Hilfsdatei im Zielordner; den endgültigen Namen
+  bekommt sie per `renamex_np(RENAME_EXCL)`, das fehlschlägt statt zu
+  überschreiben, wenn der Name inzwischen belegt ist. Eine abgebrochene Kopie
+  hinterlässt nie eine halbe Datei unter einem echten Namen.
+- **Gleicher Inhalt schon im Ziel** (gleicher Grundname, gleiche Größe,
+  Byte für Byte gleich): nicht kopieren, gilt als einsortiert.
+- **Foto und RAW mit gleichem Stamm** (`IMG_1.jpg`, `IMG_1.dng`) bekommen
+  denselben neuen Stamm, damit sie zusammenbleiben.
+- **Begleitdateien** (`.xmp`) gehen mit und bekommen den neuen Namen.
+- **Originale:** bleiben im Quellordner (Standard). In den Papierkorb nur,
+  wenn das in den Einstellungen gewählt ist, nach geprüfter Kopie, nie
+  endgültig. Ohne Papierkorb (Netzlaufwerk) bleiben sie liegen.
+- **Schon einsortiert** merkt sich der Cache (Pfad, Größe, Änderungsdatum),
+  damit liegengebliebene Originale nicht bei jedem Durchlauf neu geprüft
+  werden. Ist der Cache weg, fängt die Duplikat-Prüfung das ab.
+- **Keine Schleife:** Ein Ziel innerhalb einer Quelle (oder umgekehrt) wird
+  abgelehnt.
+- **Überwachung (#60)** läuft, solange Lichtkasten läuft. Eine Datei wird
+  erst übernommen, wenn Größe und Änderungsdatum einige Sekunden gleich
+  bleiben. Beim Start und beim Einschalten wird einmal alles abgearbeitet.
+
+## Offene Fragen
+
+Keine.
