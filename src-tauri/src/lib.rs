@@ -66,7 +66,7 @@ const SETTINGS_WINDOW: &str = "settings";
 const ABOUT_WINDOW: &str = "about";
 
 /// Sections of the settings window, see routes/settings/+page.svelte.
-const SETTINGS_SECTIONS: [&str; 4] = ["appearance", "photos", "privacy", "updates"];
+const SETTINGS_SECTIONS: [&str; 5] = ["appearance", "photos", "intake", "privacy", "updates"];
 
 /// Opens the settings window, or focuses it if it is already open; with
 /// `section`, at that section. The frontend passes the translated title.
@@ -464,6 +464,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://export", ());
             } else if id == menu::SLIDESHOW_ID {
                 let _ = app.emit_to("main", "menu://slideshow", ());
+            } else if id == menu::INTAKE_ID {
+                let _ = app.emit_to("main", "menu://intake", ());
             } else if id == menu::CLEANUP_ID {
                 let _ = app.emit_to("main", "menu://cleanup", ());
             } else if id == menu::TIMELINE_ID {

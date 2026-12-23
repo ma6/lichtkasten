@@ -10,10 +10,12 @@
   import UpdatesSection from "$lib/components/UpdatesSection.svelte";
   import PrivacySection from "$lib/components/PrivacySection.svelte";
   import PhotoFoldersSection from "$lib/components/PhotoFoldersSection.svelte";
+  import IntakeSection from "$lib/components/IntakeSection.svelte";
 
   const SECTIONS = [
     { id: "appearance", label: "appearance.title" },
     { id: "photos", label: "photoFolders.title" },
+    { id: "intake", label: "intake.title" },
     { id: "privacy", label: "privacy.title" },
     { id: "updates", label: "update.title" },
   ] as const;
@@ -99,6 +101,8 @@
         <AppearanceSection />
       {:else if active === "photos"}
         <PhotoFoldersSection />
+      {:else if active === "intake"}
+        <IntakeSection />
       {:else if active === "privacy"}
         <PrivacySection />
       {:else}

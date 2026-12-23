@@ -131,6 +131,9 @@ auftauchen.
 | Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
 | Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
+| Einsortieren, Ordner einsortieren … | Sort In, Sort In Folder… | Fotos und Videos aus einem Ordner (Speicherkarte) nach Aufnahmedatum in den Zielordner kopieren; nie „Importieren“, denn es gibt keine Bibliothek |
+| Zielordner | target folder | wohin beim Einsortieren kopiert wird, gewählt unter Einstellungen › Einsortieren |
+| Originale danach: Behalten / In den Papierkorb legen | Originals afterwards: Keep / Move to Trash | was nach dem Einsortieren mit den Originalen geschieht; Standard ist Behalten |
 | Umbenennen … | Rename… | Menü „Datei“ und Kontextmenü; Feld unter dem Vorschaubild, die Endung bleibt |
 | Verschieben nach … | Move To… | Menü „Datei“ und Kontextmenü; oder Fotos auf einen Ordner der Seitenleiste ziehen; überschreibt nie |
 | Widerrufen | Undo | Menü „Bearbeiten“, ⌘Z; holt auch ein Foto aus dem Papierkorb zurück |

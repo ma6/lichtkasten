@@ -11,9 +11,10 @@ edits, export copies and show a slideshow. It is made for people who take
 and collect photos as a hobby, not as a professional tool: sensible defaults,
 one click for the usual things and no jargon.
 
-Your files stay where they are. There is no library and no import:
-Lichtkasten never copies or moves photos into a folder of its own, and it
-never changes an original. Ratings, tags and edits are kept in small files
+Your files stay where they are. There is no library: Lichtkasten never
+copies or moves photos into a folder of its own, and it never changes an
+original. If you like, it sorts new photos from a memory card into a folder
+you choose, by date (see [Sort in photos](#sort-in-photos)). Ratings, tags and edits are kept in small files
 next to your photos, so they come along when you move or copy the folder.
 
 Lichtkasten deliberately has no cloud, sync, account or sharing, does not
@@ -81,7 +82,7 @@ runs straight from the `.dmg`, drag it to Applications first.
 Choose **File → Open Folder…** (⌘O) or click **Open Folder…** on the start
 screen, and pick any folder: on your Mac, an external disk, a memory card or
 a network drive. Lichtkasten shows the photos and videos in it right where
-they are. Nothing is imported, copied or moved.
+they are. Opening a folder never imports, copies or moves anything.
 
 You can also open a folder, photo or video from the Finder: right-click it
 and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten
@@ -172,6 +173,30 @@ You can also drag photos from the grid onto a folder in the sidebar.
 Lichtkasten never overwrites a file: if the name is taken, the photo stays
 where it is and you are told why. Sidecar files go along in both cases, and
 **Edit → Undo** (⌘Z) or **Undo** in the notice puts everything back.
+
+### Sort in photos
+
+**File → Sort In Folder…** copies the photos and videos from a folder, such
+as a memory card or your Downloads, into a target folder of your choice and
+sorts them by date taken: `2026/12/IMG_20261213-095620.jpg`, videos
+`VID_…`. Subfolders of the source (like `DCIM/100CANON`) are included. Before
+anything happens, Lichtkasten tells you how many photos and videos go where.
+
+Choose the target folder, an own folder for videos, the subfolders (year and
+month, year and day, year, none) and the file name (date taken or the
+camera's name) under **Settings → Sort In**. The date comes from the photo's
+EXIF data (the details the camera stores in the file) or the video's own
+record, else from when the file was last changed.
+
+- Nothing is overwritten. If a name is taken, a number is added:
+  `IMG_20261213-095620-1.jpg`.
+- A file that is in the target already, byte for byte, is not copied again.
+- A photo and its RAW file (same name, other extension), a Live Photo's
+  photo and video and their sidecar files keep one name together.
+- Every copy is checked against the original before it gets its name.
+- **Originals afterwards** is **Keep** unless you choose otherwise. With
+  **Move to Trash**, each original goes to the Trash once its copy is checked;
+  nothing is deleted for good. On a disk without a Trash the originals stay.
 
 ### Collect photos in the tray
 
@@ -543,9 +568,12 @@ them together with the photos in the Finder.
   `~/Library/Caches/com.martin-gude.lichtkasten`, never next to your photos.
   You can delete that folder at any time; Lichtkasten builds it again when it
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
-  Your photos are only read, never changed.
+  Your photos are only read, never changed. It also remembers which
+  originals were sorted in already and stayed where they were, so they are
+  not checked again each time.
 - The lists of saved and recent folders, the photos in the tray, new,
-  still empty albums and the people you hid under **People** are kept in
+  still empty albums, the people you hid under **People** and the
+  **Sort In** settings (the folders and choices, no photos) are kept in
   `~/Library/Application Support/com.martin-gude.lichtkasten/state.json`.
   A hidden person is kept by name, or, without a name, as a list of numbers
   describing how their face looks, so they stay hidden in new photos too.

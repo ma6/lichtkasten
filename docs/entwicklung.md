@@ -109,6 +109,7 @@ src-tauri/               Rust-Kern
   src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs), Ausgeblendete (hidden.rs, state.json)
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
+  src/intake/            Einsortieren: Ziel und Namen (plan.rs, rein), Aufnahmedatum (date.rs), Kopieren und Prüfen (run.rs), Einstellungen, Worker, Befehle (mod.rs)
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg

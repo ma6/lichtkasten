@@ -71,6 +71,8 @@
   import MapView from "$lib/components/MapView.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
+  import IntakeDialog from "$lib/components/IntakeDialog.svelte";
+  import { chooseFolder as chooseIntakeFolder, intake, loadIntake, showIntakeSettings, type IntakePreview, type IntakeProblem } from "$lib/intake.svelte";
   import NamePeopleDialog from "$lib/components/NamePeopleDialog.svelte";
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
@@ -996,6 +998,28 @@
     return editedEntry(folder.selected) !== null ? folder.selected : null;
   }
 
+  // --- Sort in (#59) ----------------------------------------------------------
+
+  /** The folder to sort in and what it holds, while the dialog is open. */
+  let intaking = $state<{ source: string; preview: IntakePreview } | null>(null);
+
+  /** File › Sort In Folder…: without a target folder, the settings first. */
+  async function startIntake() {
+    if (intaking) return;
+    await loadIntake();
+    if (!intake.settings.photoTarget) {
+      showIntakeSettings();
+      return;
+    }
+    const source = await chooseIntakeFolder(t("intake.chooseSource"));
+    if (!source) return;
+    try {
+      intaking = { source, preview: await invoke<IntakePreview>("intake_preview", { folder: source }) };
+    } catch (problem) {
+      showNotice(t(`intake.problem.${problem as IntakeProblem}`));
+    }
+  }
+
   // --- Collage (#30) ----------------------------------------------------------
 
   /** The photos of the collage dialog, while it is open. */
@@ -1360,6 +1384,7 @@
       listen("menu://export", () => startExport()),
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
+      listen("menu://intake", () => void startIntake()),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
@@ -1738,6 +1763,18 @@
     {/if}
     {#if namingPeople}
       <NamePeopleDialog paths={namingPeople} onsave={savePeopleNames} onclose={() => (namingPeople = null)} />
+    {/if}
+    {#if intaking}
+      <IntakeDialog
+        source={intaking.source}
+        preview={intaking.preview}
+        onopen={(path) => {
+          intaking = null;
+          openRecent(path);
+        }}
+        onreveal={(path) => void onPaths("reveal_paths", [path])}
+        onclose={() => (intaking = null)}
+      />
     {/if}
     {#if collaging}
       <CollageDialog photos={collaging} onsaved={collageSaved} onerror={collageFailed} oncancel={() => (collaging = null)} />

@@ -440,6 +440,34 @@ mod tests {
         assert!(dst.path().join("Videos/clip.mov").exists());
     }
 
+    /// Sorts in copies of real photos and videos and prints where they went:
+    /// `LK_INTAKE=<dir> cargo test --lib sorts_in_real_files -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn sorts_in_real_files() {
+        let Ok(dir) = std::env::var("LK_INTAKE") else { return };
+        let dst = tempfile::tempdir().unwrap();
+        let mut rules = rules(dst.path(), false);
+        (rules.folders, rules.naming) = (Folders::Ym, Naming::Date);
+        fs::create_dir(&rules.video_target).unwrap();
+        let fake = Fake::default();
+        let mut summary = Summary::default();
+        for group in groups(Path::new(&dir)) {
+            sort_group(&group, &rules, &fake, &mut summary);
+        }
+        println!("{summary:#?}");
+        let mut stack = vec![dst.path().to_path_buf()];
+        while let Some(d) = stack.pop() {
+            for e in fs::read_dir(&d).unwrap().flatten() {
+                if e.file_type().unwrap().is_dir() {
+                    stack.push(e.path());
+                } else {
+                    println!("{}", e.path().strip_prefix(dst.path()).unwrap().display());
+                }
+            }
+        }
+    }
+
     #[test]
     fn never_overwrites() {
         let dir = tempfile::tempdir().unwrap();

@@ -680,5 +680,83 @@
     "addThis": "Zu den Fotoordnern hinzufügen",
     "show": "Fotoordner …",
     "choose": "Fotoordner hinzufügen"
+  },
+  "intake": {
+    "title": "Einsortieren",
+    "intro": "Lichtkasten kopiert Fotos und Videos aus einem Ordner, etwa von der Speicherkarte, nach Aufnahmedatum in deinen Zielordner und gibt ihnen einheitliche Namen. Nichts wird überschrieben.",
+    "targets": "Zielordner",
+    "photoTarget": "Fotos",
+    "noTarget": "Noch kein Ordner gewählt",
+    "choose": "Wählen …",
+    "choosePhotoTarget": "Zielordner für Fotos wählen",
+    "chooseVideoTarget": "Zielordner für Videos wählen",
+    "chooseVideoTargetNamed": "Zielordner für Videos wählen, jetzt {name}",
+    "ownVideos": "Videos in einen eigenen Ordner",
+    "ownVideosHint": "Sonst kommen Videos zu den Fotos.",
+    "order": "Ordnung",
+    "folders": {
+      "label": "Unterordner",
+      "ym": "Jahr › Monat",
+      "ymd": "Jahr › Tag",
+      "y": "Jahr",
+      "flat": "Keine Unterordner"
+    },
+    "naming": {
+      "label": "Dateiname",
+      "date": "Aufnahmedatum (IMG_…, VID_…)",
+      "original": "Name von der Kamera behalten"
+    },
+    "example": "Beispiel: {path}. Gibt es den Namen schon, kommt eine Zahl dazu (-1, -2 …).",
+    "originals": {
+      "label": "Originale danach",
+      "hint": "Der Papierkorb kommt erst nach einer geprüften Kopie ins Spiel. Endgültig gelöscht wird nichts.",
+      "keep": "Behalten",
+      "trash": "In den Papierkorb legen"
+    },
+    "chooseSource": "Ordner zum Einsortieren wählen",
+    "dialogTitle": "„{name}“ einsortieren",
+    "empty": "In „{name}“ liegen keine Fotos oder Videos.",
+    "photos": "{n} Fotos",
+    "photos_one": "1 Foto",
+    "videos": "{n} Videos",
+    "videos_one": "1 Video",
+    "what": "{photos} und {videos} kommen nach „{target}“.",
+    "videosTo": "Die Videos kommen nach „{target}“.",
+    "originalsStay": "Die Originale bleiben im Ordner.",
+    "originalsGo": "Die Originale legt Lichtkasten danach in den Papierkorb.",
+    "cancel": "Nicht einsortieren",
+    "start": "Einsortieren",
+    "running": "Fotos und Videos werden einsortiert …",
+    "copied": "{n} Dateien einsortiert.",
+    "copied_one": "1 Datei einsortiert.",
+    "same": "{n} waren schon da.",
+    "same_one": "1 war schon da.",
+    "trashed": "{n} Originale liegen im Papierkorb.",
+    "trashed_one": "1 Original liegt im Papierkorb.",
+    "kept": {
+      "noTrash": "{n} Originale sind geblieben: Der Datenträger hat keinen Papierkorb.",
+      "noTrash_one": "1 Original ist geblieben: Der Datenträger hat keinen Papierkorb.",
+      "sourceReadOnly": "{n} Originale sind geblieben: Der Ordner ist schreibgeschützt.",
+      "sourceReadOnly_one": "1 Original ist geblieben: Der Ordner ist schreibgeschützt.",
+      "targetReadOnly": "{n} Dateien fehlen: In den Zielordner lässt sich nicht schreiben.",
+      "targetReadOnly_one": "1 Datei fehlt: In den Zielordner lässt sich nicht schreiben.",
+      "unreadable": "{n} Dateien ließen sich nicht lesen und sind geblieben.",
+      "unreadable_one": "1 Datei ließ sich nicht lesen und ist geblieben.",
+      "occupied": "{n} Dateien sind geblieben, weil ihr Name gerade belegt wurde. Versuch es noch einmal.",
+      "occupied_one": "1 Datei ist geblieben, weil ihr Name gerade belegt wurde. Versuch es noch einmal.",
+      "copyFailed": "{n} Dateien ließen sich nicht kopieren und sind geblieben.",
+      "copyFailed_one": "1 Datei ließ sich nicht kopieren und ist geblieben.",
+      "busy": "{n} Dateien änderten sich noch und sind geblieben. Sie kommen beim nächsten Mal dran.",
+      "busy_one": "1 Datei änderte sich noch und ist geblieben. Sie kommt beim nächsten Mal dran."
+    },
+    "problem": {
+      "noTarget": "Wähl zuerst in den Einstellungen einen Zielordner.",
+      "targetMissing": "Der Zielordner ist gerade nicht erreichbar. Schließ das Laufwerk an oder wähl in den Einstellungen einen anderen.",
+      "targetReadOnly": "In den Zielordner lässt sich nicht schreiben. Wähl in den Einstellungen einen anderen.",
+      "targetInSource": "Der Zielordner liegt in dem Ordner, der einsortiert werden soll. Wähl einen Zielordner außerhalb.",
+      "sourceMissing": "Der Ordner ist nicht mehr da."
+    },
+    "open": "In Lichtkasten öffnen",
+    "close": "Fertig"
   }
 }

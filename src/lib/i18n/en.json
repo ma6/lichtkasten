@@ -680,5 +680,83 @@
     "addThis": "Add to Photo Folders",
     "show": "Photo Folders…",
     "choose": "Add Photo Folder"
+  },
+  "intake": {
+    "title": "Sort In",
+    "intro": "Lichtkasten copies photos and videos from a folder, such as a memory card, into your target folder by date taken and gives them consistent names. Nothing is overwritten.",
+    "targets": "Target folders",
+    "photoTarget": "Photos",
+    "noTarget": "No folder chosen yet",
+    "choose": "Choose…",
+    "choosePhotoTarget": "Choose Target Folder for Photos",
+    "chooseVideoTarget": "Choose Target Folder for Videos",
+    "chooseVideoTargetNamed": "Choose target folder for videos, now {name}",
+    "ownVideos": "Videos in a folder of their own",
+    "ownVideosHint": "Otherwise videos go with the photos.",
+    "order": "Order",
+    "folders": {
+      "label": "Subfolders",
+      "ym": "Year › Month",
+      "ymd": "Year › Day",
+      "y": "Year",
+      "flat": "No subfolders"
+    },
+    "naming": {
+      "label": "File name",
+      "date": "Date taken (IMG_…, VID_…)",
+      "original": "Keep the camera's name"
+    },
+    "example": "Example: {path}. If the name exists already, a number is added (-1, -2…).",
+    "originals": {
+      "label": "Originals afterwards",
+      "hint": "They go to the Trash only after the copy has been checked. Nothing is deleted for good.",
+      "keep": "Keep",
+      "trash": "Move to Trash"
+    },
+    "chooseSource": "Choose Folder to Sort In",
+    "dialogTitle": "Sort In “{name}”",
+    "empty": "There are no photos or videos in “{name}”.",
+    "photos": "{n} photos",
+    "photos_one": "1 photo",
+    "videos": "{n} videos",
+    "videos_one": "1 video",
+    "what": "{photos} and {videos} go to “{target}”.",
+    "videosTo": "The videos go to “{target}”.",
+    "originalsStay": "The originals stay in the folder.",
+    "originalsGo": "Lichtkasten then moves the originals to the Trash.",
+    "cancel": "Don't Sort In",
+    "start": "Sort In",
+    "running": "Sorting in photos and videos…",
+    "copied": "{n} files sorted in.",
+    "copied_one": "1 file sorted in.",
+    "same": "{n} were there already.",
+    "same_one": "1 was there already.",
+    "trashed": "{n} originals are in the Trash.",
+    "trashed_one": "1 original is in the Trash.",
+    "kept": {
+      "noTrash": "{n} originals stayed: the disk has no Trash.",
+      "noTrash_one": "1 original stayed: the disk has no Trash.",
+      "sourceReadOnly": "{n} originals stayed: the folder is read-only.",
+      "sourceReadOnly_one": "1 original stayed: the folder is read-only.",
+      "targetReadOnly": "{n} files are missing: the target folder can't be written to.",
+      "targetReadOnly_one": "1 file is missing: the target folder can't be written to.",
+      "unreadable": "{n} files couldn't be read and stayed.",
+      "unreadable_one": "1 file couldn't be read and stayed.",
+      "occupied": "{n} files stayed because their name was just taken. Try again.",
+      "occupied_one": "1 file stayed because its name was just taken. Try again.",
+      "copyFailed": "{n} files couldn't be copied and stayed.",
+      "copyFailed_one": "1 file couldn't be copied and stayed.",
+      "busy": "{n} files were still changing and stayed. They'll be sorted in next time.",
+      "busy_one": "1 file was still changing and stayed. It'll be sorted in next time."
+    },
+    "problem": {
+      "noTarget": "Choose a target folder in the settings first.",
+      "targetMissing": "The target folder can't be reached right now. Connect the drive or choose another one in the settings.",
+      "targetReadOnly": "The target folder can't be written to. Choose another one in the settings.",
+      "targetInSource": "The target folder lies inside the folder to sort in. Choose a target folder outside it.",
+      "sourceMissing": "The folder is no longer there."
+    },
+    "open": "Open in Lichtkasten",
+    "close": "Done"
   }
 }

@@ -61,6 +61,8 @@ pub const EXPORT_ID: &str = "export";
 pub const SLIDESHOW_ID: &str = "slideshow";
 /// View › Tidy Up… (#42, #43); the frontend shows it.
 pub const CLEANUP_ID: &str = "cleanup";
+/// File › Sort In Folder… (#59); the frontend asks which folder.
+pub const INTAKE_ID: &str = "intake";
 /// The overviews of the saved folders (#31, #29, #28).
 pub const TIMELINE_ID: &str = "timeline";
 pub const MAP_ID: &str = "map";
@@ -194,6 +196,7 @@ pub struct Labels {
     pub find: &'static str,
     pub slideshow: &'static str,
     pub cleanup: &'static str,
+    pub intake: &'static str,
     pub timeline: &'static str,
     pub map: &'static str,
     pub people: &'static str,
@@ -253,6 +256,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Suchen",
             slideshow: "Diashow",
             cleanup: "Aufräumen\u{202f}…",
+            intake: "Ordner einsortieren\u{202f}…",
             timeline: "Zeitleiste",
             map: "Karte",
             people: "Personen",
@@ -309,6 +313,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Find",
             slideshow: "Slideshow",
             cleanup: "Tidy Up…",
+            intake: "Sort In Folder…",
             timeline: "Timeline",
             map: "Map",
             people: "People",
@@ -358,6 +363,7 @@ pub fn build<R: Runtime>(
 ) -> tauri::Result<Menu<R>> {
     let l = labels(lang);
     let open_folder = MenuItem::with_id(app, OPEN_FOLDER_ID, l.open_folder, true, Some("CmdOrCtrl+O"))?;
+    let intake = MenuItem::with_id(app, INTAKE_ID, l.intake, true, None::<&str>)?;
     let open_recent = Submenu::new(app, l.open_recent, true)?;
     for (i, label) in recent.iter().enumerate() {
         open_recent.append(&MenuItem::with_id(app, format!("{RECENT_PREFIX}{i}"), label, true, None::<&str>)?)?;
@@ -501,6 +507,8 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
+                &intake,
+                &PredefinedMenuItem::separator(app)?,
                 &save_folder,
                 &PredefinedMenuItem::separator(app)?,
                 &rename,
@@ -526,6 +534,8 @@ pub fn build<R: Runtime>(
             &[
                 &open_folder,
                 &open_recent,
+                &PredefinedMenuItem::separator(app)?,
+                &intake,
                 &PredefinedMenuItem::separator(app)?,
                 &save_folder,
                 &PredefinedMenuItem::separator(app)?,
@@ -581,11 +591,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.cleanup] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.cleanup, de.intake] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.cleanup] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.cleanup, en.intake] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }
