@@ -621,7 +621,7 @@ fn recognised_dry_run() {
     }
     let files: HashSet<&str> = list.iter().map(|(f, _)| f.path.as_str()).collect();
     let mut names: Vec<_> = by_name.into_iter().collect();
-    names.sort_by(|a, b| b.1.cmp(&a.1));
+    names.sort_by_key(|n| std::cmp::Reverse(n.1));
     println!("{} names into {} files, {} faces, {} photos with names", list.len(), files.len(), faces.len(), regions.len());
     for (name, n) in names {
         println!("  {n:5}  {name}");
