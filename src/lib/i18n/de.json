@@ -733,6 +733,7 @@
     "same_one": "1 war schon da.",
     "trashed": "{n} Originale liegen im Papierkorb.",
     "trashed_one": "1 Original liegt im Papierkorb.",
+    "trashing": "Originale werden in den Papierkorb gelegt …",
     "kept": {
       "noTrash": "{n} Originale sind geblieben: Der Datenträger hat keinen Papierkorb.",
       "noTrash_one": "1 Original ist geblieben: Der Datenträger hat keinen Papierkorb.",

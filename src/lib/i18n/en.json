@@ -733,6 +733,7 @@
     "same_one": "1 was there already.",
     "trashed": "{n} originals are in the Trash.",
     "trashed_one": "1 original is in the Trash.",
+    "trashing": "Moving originals to the Trash…",
     "kept": {
       "noTrash": "{n} originals stayed: the disk has no Trash.",
       "noTrash_one": "1 original stayed: the disk has no Trash.",

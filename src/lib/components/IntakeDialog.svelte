@@ -70,8 +70,15 @@
   /** After "Move Originals to Trash": what it did. */
   let trashedText = $state<string | null>(null);
 
+  /** While the originals go to the Trash: the button waits. */
+  let trashing = $state(false);
+
   async function trashKept(paths: string[]) {
-    const done = await trashOriginals(paths);
+    if (trashing) return;
+    trashing = true;
+    trashedText = t("intake.trashing");
+    announce(trashedText);
+    const done = await trashOriginals(paths).finally(() => (trashing = false));
     const parts = done.trashed > 0 ? [t("intake.trashed", { count: done.trashed, n: n(done.trashed) })] : [];
     const counts = new Map<IntakeReason, number>();
     for (const k of done.kept) counts.set(k.reason, (counts.get(k.reason) ?? 0) + 1);
@@ -150,8 +157,8 @@
         <p>{trashedText}</p>
       {/if}
       <div class="buttons">
-        {#if !result.problem && result.originals.length > 0 && trashedText === null}
-          <button class="button" type="button" onclick={() => void trashKept(result?.originals ?? [])}>{t("intake.trashOriginals")}</button>
+        {#if !result.problem && result.originals.length > 0 && (trashedText === null || trashing)}
+          <button class="button" type="button" disabled={trashing} onclick={() => void trashKept(result?.originals ?? [])}>{t("intake.trashOriginals")}</button>
         {/if}
         {#if !result.problem}
           <button class="button" type="button" onclick={() => onreveal(lookAt)}>{t("files.showInFinder")}</button>

@@ -1065,6 +1065,8 @@
   }
 
   async function trashOriginalsAndTell(paths: string[]) {
+    // Right away, so the click shows: a full Trash or a synced folder is slow.
+    showNotice(t("intake.trashing"), [], true);
     const result = await trashOriginals(paths);
     const parts = result.trashed > 0 ? [t("intake.trashed", { count: result.trashed, n: formatNumber(result.trashed, i18n.locale) })] : [];
     parts.push(...keptTexts(result.kept));
