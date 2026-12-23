@@ -170,6 +170,21 @@ pub struct Placed {
     pub targets: Vec<Option<PathBuf>>,
 }
 
+/// The other spellings of a tidied suffix: `.jpeg` and `.jpe` for `.jpg`,
+/// `.tiff` for `.tif`, also before `.xmp`.
+fn spellings(suffix: &str) -> Vec<String> {
+    let (ext, rest) = match suffix.strip_suffix(".xmp") {
+        Some(base) if !base.is_empty() => (base, ".xmp"),
+        _ => (suffix, ""),
+    };
+    let others: &[&str] = match ext {
+        ".jpg" => &[".jpeg", ".jpe"],
+        ".tif" => &[".tiff"],
+        _ => &[],
+    };
+    others.iter().map(|o| format!("{o}{rest}")).collect()
+}
+
 /// The highest counter tried before giving up (a full folder).
 const MOST: u32 = 9999;
 
@@ -182,7 +197,19 @@ pub fn place(dir: &Path, stem: &str, members: &[Member]) -> io::Result<Option<Pl
         let mut targets = Vec::with_capacity(members.len());
         for member in members {
             let target = dir.join(format!("{candidate}{}", member.suffix));
-            match slot(&member.source, &target)? {
+            let mut found = slot(&member.source, &target)?;
+            // Sorted in before under the other spelling (IMG_1.jpeg for
+            // IMG_1.jpg): the same file there counts, another takes the name.
+            for other in spellings(&member.suffix) {
+                if found == Slot::Same {
+                    break;
+                }
+                match slot(&member.source, &dir.join(format!("{candidate}{other}")))? {
+                    Slot::Free => {}
+                    there => found = there,
+                }
+            }
+            match found {
                 Slot::Free => targets.push(Some(target)),
                 Slot::Same => targets.push(None),
                 Slot::Taken => continue 'next,
@@ -224,6 +251,29 @@ mod tests {
         let source = dir.join(name);
         fs::write(&source, content).unwrap();
         Member { source, suffix: suffix.to_owned() }
+    }
+
+    #[test]
+    fn finds_the_same_file_under_the_old_extension() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(dst.path().join("IMG_1.jpeg"), b"photo").unwrap();
+        fs::write(dst.path().join("IMG_1.jpeg.xmp"), b"side").unwrap();
+        let m = member(src.path(), "a.jpeg", b"photo", ".jpg");
+        let x = member(src.path(), "a.jpeg.xmp", b"side", ".jpg.xmp");
+        let placed = place(dst.path(), "IMG_1", &[m, x]).unwrap().unwrap();
+        assert_eq!(placed.targets, vec![None, None]);
+    }
+
+    #[test]
+    fn another_file_under_the_old_extension_takes_the_name() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(dst.path().join("IMG_1.tiff"), b"other").unwrap();
+        let m = member(src.path(), "a.TIFF", b"photo", ".tif");
+        let placed = place(dst.path(), "IMG_1", &[m]).unwrap().unwrap();
+        assert_eq!(placed.targets, vec![Some(dst.path().join("IMG_1-1.tif"))]);
+        assert_eq!(spellings(".heic"), Vec::<String>::new());
     }
 
     #[test]

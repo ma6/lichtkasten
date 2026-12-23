@@ -28,6 +28,9 @@ eine Bibliothek wandert.
   `.jpg` und `.tiff` zu `.tif`, Begleitdateien ziehen mit. Beim Originalnamen
   bleibt die Endung (nur klein). Hätten zwei Dateien einer Gruppe danach
   dieselbe Endung, bleibt sie für die Gruppe unverändert.
+  Beim Duplikat-Vergleich zählt auch die alte Schreibweise im selben Ordner
+  (`IMG_1.jpeg` für `IMG_1.jpg`, #63): gleicher Inhalt wird nicht kopiert,
+  anderer Inhalt belegt den Namen.
 - **Ein Ziel für alle Quellen.** Ein Zielordner für Fotos, optional ein
   eigener für Videos; ohne ihn landen Videos bei den Fotos.
 - **Datum:** Fotos aus EXIF `DateTimeOriginal` (ImageIO), Videos aus dem
