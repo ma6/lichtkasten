@@ -579,7 +579,7 @@
             {/if}
             {#if entry.kind === "video"}
               <span class="video" aria-label={t("grid.video")} role="img">
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor" /></svg>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" /></svg>
               </span>
             {/if}
           </div>
@@ -869,8 +869,9 @@
     color: var(--status-warning);
   }
 
-  /* Video (#65): a round play button in the middle, in the colours of the
-     slideshow so it reads on light and dark photos in both modes. */
+  /* Video (#65): a large, half see-through play triangle in the middle,
+     so what the video shows stays visible. Slideshow colours and a soft
+     shadow keep it readable on light and dark photos in both modes. */
   .video {
     position: absolute;
     top: 50%;
@@ -880,19 +881,14 @@
     place-items: center;
     width: clamp(28px, 30%, 64px);
     aspect-ratio: 1;
-    border-radius: 50%;
-    color: var(--slideshow-text);
-    background: color-mix(in srgb, var(--slideshow) 55%, transparent);
-    border: 1.5px solid color-mix(in srgb, var(--slideshow-text) 85%, transparent);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--slideshow) 40%, transparent);
+    color: color-mix(in srgb, var(--slideshow-text) 70%, transparent);
+    filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--slideshow) 45%, transparent));
     pointer-events: none;
   }
 
   .video svg {
-    width: 50%;
-    height: 50%;
-    /* The triangle's weight sits left: nudge it to look centred. */
-    translate: 6% 0;
+    width: 100%;
+    height: 100%;
   }
 
   /* Edited (#20): a small pencil in the top corner, clear of the stars. */
