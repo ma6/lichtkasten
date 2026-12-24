@@ -47,6 +47,11 @@ eine Bibliothek wandert.
   hinterlässt nie eine halbe Datei unter einem echten Namen.
 - **Gleicher Inhalt schon im Ziel** (gleicher Grundname, gleiche Größe,
   Byte für Byte gleich): nicht kopieren, gilt als einsortiert.
+- **Gleicher Inhalt unter anderem Namen (#78):** Ohne EXIF zählt das
+  Änderungsdatum, zwei gleiche Downloads bekämen so verschiedene Namen.
+  Deshalb vergleicht Lichtkasten zusätzlich mit allen Dateien gleicher
+  Größe im Zielordner und mit dem, was der Lauf schon kopiert hat. Nur für
+  Fotos ohne Begleitdatei, damit keine Begleitdatei liegen bleibt.
 - **Foto und RAW mit gleichem Stamm** (`IMG_1.jpg`, `IMG_1.dng`) bekommen
   denselben neuen Stamm, damit sie zusammenbleiben.
 - **Begleitdateien** (`.xmp`) gehen mit und bekommen den neuen Namen.

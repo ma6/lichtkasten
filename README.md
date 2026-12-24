@@ -203,7 +203,9 @@ originals follow your settings. The settings themselves stay as they are.
   `IMG_20261213-095620-1.jpg`.
 - With names by date the extension is tidied: `.jpeg` becomes `.jpg`,
   `.tiff` becomes `.tif`.
-- A file that is in the target already, byte for byte, is not copied again.
+- A file that is in the target already, byte for byte, is not copied again,
+  even under another name. A photo that is twice in the source (downloaded
+  twice, say) is copied once.
 - A photo and its RAW file (same name, other extension), a Live Photo's
   photo and video and their sidecar files keep one name together.
 - Every copy is checked against the original before it gets its name.

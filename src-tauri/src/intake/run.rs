@@ -65,6 +65,11 @@ pub struct Summary {
     /// Originals that are in place now and stayed where they were, for
     /// "Move Originals to Trash" afterwards.
     pub originals: Vec<String>,
+    /// The files this run put in place, with their size: a second copy of
+    /// the same photo in the source (a download saved twice) is not copied
+    /// again under another date (#78).
+    #[serde(skip)]
+    pub placed: Vec<(u64, PathBuf)>,
 }
 
 /// Photos and videos of one folder that share a stem, with their sidecars:
@@ -222,42 +227,13 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
     if fs::create_dir_all(&dir).is_err() || !folder::is_writable(&dir) {
         return keep(summary, Reason::TargetReadOnly);
     }
-    let stem = plan::stem(rules.naming, group.video, &taken, &group.stem);
-    let members = group.members(rules.naming);
-    let placed = match plan::place(&dir, &stem, &members) {
-        Ok(Some(placed)) => placed,
-        Ok(None) => return keep(summary, Reason::Occupied),
-        Err(_) => return keep(summary, Reason::Unreadable),
-    };
-    let mut copied_any = false;
-    for (i, (member, target)) in members.iter().zip(&placed.targets).enumerate() {
-        let media = i < group.files.len();
-        let Some(target) = target else {
-            if media {
-                summary.same += 1;
-            }
-            continue;
-        };
-        match copy_checked(&member.source, target) {
-            Ok(()) => {
-                copied_any = true;
-                if media {
-                    summary.copied += 1;
-                }
-            }
-            // A sidecar that does not copy stays; the photo decides.
-            Err(_) if !media => {}
-            Err(e) => {
-                let reason = if e.kind() == io::ErrorKind::AlreadyExists { Reason::Occupied } else { Reason::CopyFailed };
-                return keep(summary, reason);
-            }
-        }
-    }
-    if copied_any {
-        let dir = dir.to_string_lossy().into_owned();
-        if !summary.targets.contains(&dir) {
-            summary.targets.push(dir);
-        }
+    // The same photo under another name, in its target folder or put in
+    // place by this run: nothing to copy (#78). Only without sidecars, so
+    // no sidecar of the original is left uncopied.
+    if group.sidecars.is_empty() && group.files.iter().all(|(path, _)| already_there(path, &dir, &summary.placed)) {
+        summary.same += group.files.len();
+    } else if let Err(reason) = place_and_copy(group, rules, &taken, &dir, summary) {
+        return keep(summary, reason);
     }
     // The originals must be as they were when copied.
     if group.files.iter().zip(&stamps).any(|((p, _), s)| stamp(p) != Some(*s)) {
@@ -279,6 +255,67 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
     for sidecar in &group.sidecars {
         let _ = outside.trash(&sidecar.source);
     }
+}
+
+/// Gives the group its names in `dir` and copies what is not there yet.
+fn place_and_copy(group: &Group, rules: &Rules, taken: &plan::Taken, dir: &Path, summary: &mut Summary) -> Result<(), Reason> {
+    let stem = plan::stem(rules.naming, group.video, taken, &group.stem);
+    let members = group.members(rules.naming);
+    let placed = match plan::place(dir, &stem, &members) {
+        Ok(Some(placed)) => placed,
+        Ok(None) => return Err(Reason::Occupied),
+        Err(_) => return Err(Reason::Unreadable),
+    };
+    let mut copied_any = false;
+    for (i, (member, target)) in members.iter().zip(&placed.targets).enumerate() {
+        let media = i < group.files.len();
+        let Some(target) = target else {
+            if media {
+                summary.same += 1;
+            }
+            continue;
+        };
+        match copy_checked(&member.source, target) {
+            Ok(()) => {
+                copied_any = true;
+                if media {
+                    summary.copied += 1;
+                    if let Ok(meta) = fs::metadata(target) {
+                        summary.placed.push((meta.len(), target.clone()));
+                    }
+                }
+            }
+            // A sidecar that does not copy stays; the photo decides.
+            Err(_) if !media => {}
+            Err(e) => {
+                return Err(if e.kind() == io::ErrorKind::AlreadyExists { Reason::Occupied } else { Reason::CopyFailed });
+            }
+        }
+    }
+    if copied_any {
+        let dir = dir.to_string_lossy().into_owned();
+        if !summary.targets.contains(&dir) {
+            summary.targets.push(dir);
+        }
+    }
+    Ok(())
+}
+
+/// Whether a file with the content of `source` is in `dir` already, under
+/// any name, or among the files this run `placed`. Sizes first, bytes only
+/// where they match.
+fn already_there(source: &Path, dir: &Path, placed: &[(u64, PathBuf)]) -> bool {
+    let Ok(size) = fs::metadata(source).map(|m| m.len()) else { return false };
+    let same = |other: &Path| plan::same_content(source, other).unwrap_or(false);
+    if placed.iter().any(|(len, path)| *len == size && same(path)) {
+        return true;
+    }
+    let Ok(read) = fs::read_dir(dir) else { return false };
+    read.flatten().any(|entry| {
+        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        let fits = entry.metadata().is_ok_and(|m| m.is_file() && m.len() == size);
+        !hidden && fits && same(&entry.path())
+    })
 }
 
 /// Copies `from` to `to` through a hidden file beside it, checks the copy
@@ -450,6 +487,44 @@ mod tests {
         }
         assert_eq!((summary.copied, summary.same), (1, 1));
         assert_eq!(fs::read_dir(dst.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_photo_saved_twice_is_copied_once() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        let dated = |name: &str, secs: u64| {
+            let path = src.path().join(name);
+            fs::write(&path, b"same picture").unwrap();
+            let time = UNIX_EPOCH + std::time::Duration::from_secs(secs);
+            fs::File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+        };
+        // No EXIF: the dates differ, so would the new names.
+        dated("photo.png", 1_780_000_000);
+        dated("photo (1).png", 1_780_000_090);
+        dated("photo (2).png", 1_790_000_000);
+        let mut rules = rules(dst.path(), false);
+        rules.naming = Naming::Date;
+        rules.folders = Folders::Ym;
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules, &Fake::default(), &mut summary);
+        }
+        assert_eq!((summary.copied, summary.same), (1, 2));
+        assert_eq!(summary.originals.len(), 3, "all three count as sorted in");
+    }
+
+    #[test]
+    fn the_same_photo_under_another_name_is_not_copied() {
+        let (src, dst) = setup();
+        fs::remove_file(src.path().join("DSC_1.JPG.xmp")).unwrap();
+        fs::write(dst.path().join("renamed.jpg"), b"photo").unwrap();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
+        }
+        assert_eq!((summary.copied, summary.same), (0, 1));
+        assert_eq!(fs::read_dir(dst.path()).unwrap().count(), 1);
     }
 
     #[test]
