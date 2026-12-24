@@ -477,9 +477,12 @@ Fotoordnern mit Datum und Ort), `known_of` (Datum und Koordinaten zu Pfaden).
 
 **Ortsnamen (#85):** `places.rs` liest `resources/places.bin` (im Bundle
 `Resources/places.bin`, Pfad per `places::set_path` beim Start, in Tests
-aus `CARGO_MANIFEST_DIR`) beim ersten Bedarf: rund 160.000 Orte ab 1.000
+aus `CARGO_MANIFEST_DIR`) beim ersten Bedarf: rund 170.000 Orte ab 1.000
 Einwohnern aus GeoNames (CC BY 4.0) mit Region und Land, Namen englisch
-und deutsch. `place_at(lat, lon)` sucht in Ringen um Quadrate von 0,2° den
+und deutsch. Stadtteile (PPLX, etwa Warnemünde) tragen im Format v2 den
+Verweis auf ihre Stadt (gleiche Region, bis 25 km, mehr Einwohner, die
+meisten gemeinsamen Verwaltungscodes); `Place.district` ist dann der
+Stadtteil, `city` die Stadt. Stadtteile ohne gefundene Stadt fehlen. `place_at(lat, lon)` sucht in Ringen um Quadrate von 0,2° den
 nächsten Ort: bis 30 km mit Ortsnamen, bis 100 km nur Region und Land,
 sonst nichts. Ergebnisse merkt sich ein kleiner Speicher je etwa 500 m,
 gespeichert wird der Ort nirgends: `Entry.place` füllen `scan_folder`,

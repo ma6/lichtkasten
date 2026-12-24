@@ -16,7 +16,7 @@ const CITY_KM: f64 = 30.0;
 /// Farther than this from any place: only the sea, no name.
 const REGION_KM: f64 = 100.0;
 const NONE: u32 = u32::MAX;
-const RECORD: usize = 22;
+const RECORD: usize = 26;
 /// Squares of the index per degree: 5, so a square is 0.2° (22 km north to south).
 const PER_DEGREE: f64 = 5.0;
 
@@ -31,6 +31,10 @@ pub struct Names {
 /// Where a photo was taken, as far as the list knows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Place {
+    /// A section of the city, as Warnemünde of Rostock; the search finds
+    /// the photo by both names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub district: Option<Names>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub city: Option<Names>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,7 +65,7 @@ fn i32_at(data: &[u8], at: usize) -> Option<i32> {
 impl Places {
     /// Reads the list from its bytes; None if it is not one.
     pub fn parse(data: Vec<u8>) -> Option<Places> {
-        if data.get(0..4)? != b"LKPL" || u32_at(&data, 4)? != 1 {
+        if data.get(0..4)? != b"LKPL" || u32_at(&data, 4)? != 2 {
             return None;
         }
         let (strings, regions, places) =
@@ -142,10 +146,16 @@ impl Places {
             }
         }
         let (km, i) = best.filter(|(km, _)| *km <= REGION_KM)?;
+        let near = km <= CITY_KM;
         let r = self.places_at + RECORD * i;
+        let name_at = |r: usize| self.names(u32_at(&self.data, r + 8).unwrap_or(0), u32_at(&self.data, r + 12).unwrap_or(0));
+        // A section names its city too, and the city gives region and country.
+        let parent = u32_at(&self.data, r + 22).filter(|&p| p != NONE).map(|p| self.places_at + RECORD * p as usize);
+        let district = parent.filter(|_| near).map(|_| name_at(r));
+        let r = parent.unwrap_or(r);
         let country = String::from_utf8_lossy(&self.data[r + 20..r + 22]).trim().to_owned();
-        let city = (km <= CITY_KM).then(|| self.names(u32_at(&self.data, r + 8).unwrap_or(0), u32_at(&self.data, r + 12).unwrap_or(0)));
-        Some(Place { city, region: self.region(u32_at(&self.data, r + 16)?), country })
+        let city = near.then(|| name_at(r));
+        Some(Place { district, city, region: self.region(u32_at(&self.data, r + 16)?), country })
     }
 }
 
@@ -238,6 +248,14 @@ mod tests {
         assert!(region_en.contains("Lisbon") && region_de.contains("Lissabon"), "{region_en} / {region_de}");
         assert_eq!(country, "PT");
         assert_eq!(city(54.178, 12.081).unwrap().4, "DE", "the Baltic coast");
+    }
+
+    #[test]
+    fn a_section_of_a_city_names_the_city_too() {
+        let p = place_at(Some(54.178), Some(12.083)).unwrap();
+        assert_eq!(p.district.map(|d| d.de).as_deref(), Some("Warnemünde"));
+        assert_eq!(p.city.map(|c| c.de).as_deref(), Some("Rostock"));
+        assert_eq!(p.country, "DE");
     }
 
     #[test]

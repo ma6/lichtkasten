@@ -45,6 +45,14 @@ describe("filter", () => {
     expect(found("spanien")).toEqual([]);
   });
 
+  it("finds a section of a city by the city too (#85)", () => {
+    const place = { district: { en: "Warnemünde", de: "Warnemünde" }, city: { en: "Rostock", de: "Rostock" }, country: "DE" };
+    const withPlace = [...list, { ...e("IMG_9.jpg"), place }];
+    const found = (query: string) => filterEntries(withPlace, query).map((x) => x.name);
+    expect(found("rostock")).toEqual(["IMG_9.jpg"]);
+    expect(found("warnemunde")).toEqual(["IMG_9.jpg"]);
+  });
+
   it("finds people by name", () => {
     const people = [{ ...e("a.jpg"), people: ["Anna Müller", "Ben"] }, e("b.jpg")];
     expect(filterEntries(people, "muller").map((x) => x.name)).toEqual(["a.jpg"]);

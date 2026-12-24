@@ -298,8 +298,10 @@ the place with a photo; many cameras don’t.
 
 For photos with a place, Lichtkasten also knows the name of the town,
 region and country, without the internet: they come from a list of about
-160,000 places inside the app (from [GeoNames](https://www.geonames.org),
-CC BY 4.0, every place with at least 1,000 inhabitants). The name shows in
+170,000 places inside the app (from [GeoNames](https://www.geonames.org),
+CC BY 4.0, every place with at least 1,000 inhabitants). A part of a city
+comes with its city, “Warnemünde, Rostock”, and the search finds it by
+either name. The name shows in
 the info panel above the coordinates, above the strip for the photos in
 view and as the tooltip of a circle, and the search field finds photos by
 it, in English and German (“Lisbon” and “Lissabon”). Photos taken more

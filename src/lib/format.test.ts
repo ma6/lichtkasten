@@ -64,6 +64,10 @@ describe("formatPlace (#85)", () => {
     expect(formatPlace(place, "de")).toBe("München, Bayern, Deutschland");
     expect(formatPlace(place, "en")).toBe("Munich, Bavaria, Germany");
   });
+  it("puts the section before its city", () => {
+    const section = { district: { en: "Warnemünde", de: "Warnemünde" }, city: { en: "Rostock", de: "Rostock" }, country: "DE" };
+    expect(formatPlace(section, "de")).toBe("Warnemünde, Rostock, Deutschland");
+  });
   it("says each name once and leaves out what is missing", () => {
     expect(formatPlace({ city: { en: "Porto", de: "Porto" }, region: { en: "Porto", de: "Porto" }, country: "PT" }, "de")).toBe("Porto, Portugal");
     expect(formatPlace({ country: "PT" }, "en")).toBe("Portugal");

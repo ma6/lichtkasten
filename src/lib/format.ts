@@ -90,9 +90,9 @@ export function formatCoordinates(latitude: number, longitude: number, locale: L
   return `${part(latitude, c.n, c.s)}, ${part(longitude, c.e, c.w)}`;
 }
 
-/** "Lissabon, Distrikt Lissabon, Portugal" (#85): town, region and country in `locale`, each once. */
+/** "Lissabon, Distrikt Lissabon, Portugal" (#85): section, town, region and country in `locale`, each once. */
 export function formatPlace(
-  place: { city?: { en: string; de: string }; region?: { en: string; de: string }; country: string },
+  place: { district?: { en: string; de: string }; city?: { en: string; de: string }; region?: { en: string; de: string }; country: string },
   locale: string,
 ): string {
   const pick = (n?: { en: string; de: string }) => (n ? (locale.startsWith("de") ? n.de : n.en) : undefined);
@@ -103,7 +103,7 @@ export function formatPlace(
     // An unknown code stays as it is.
   }
   const parts: string[] = [];
-  for (const part of [pick(place.city), pick(place.region), country]) {
+  for (const part of [pick(place.district), pick(place.city), pick(place.region), country]) {
     if (part && !parts.includes(part)) parts.push(part);
   }
   return parts.join(", ");

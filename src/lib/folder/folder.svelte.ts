@@ -40,6 +40,8 @@ export interface Entry {
 
 /** A town, region and country (src-tauri/src/places.rs), names in English and German. */
 export interface Place {
+  /** A section of the city, as Warnemünde of Rostock. */
+  district?: { en: string; de: string };
   city?: { en: string; de: string };
   region?: { en: string; de: string };
   /** ISO code, `PT`. */

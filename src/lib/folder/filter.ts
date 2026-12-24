@@ -12,7 +12,7 @@ interface Searchable {
   tags: string[];
   people?: string[];
   caption?: string;
-  place?: { city?: { en: string; de: string }; region?: { en: string; de: string }; country: string };
+  place?: { district?: { en: string; de: string }; city?: { en: string; de: string }; region?: { en: string; de: string }; country: string };
   taken: string | null;
   modified: number | null;
 }
@@ -42,7 +42,7 @@ function countryOf(code: string): string {
 
 /** Everything the search finds a place by. */
 function placeText(place: NonNullable<Searchable["place"]>): string {
-  const parts = [place.city?.en, place.city?.de, place.region?.en, place.region?.de, countryOf(place.country)];
+  const parts = [place.district?.en, place.district?.de, place.city?.en, place.city?.de, place.region?.en, place.region?.de, countryOf(place.country)];
   return parts.filter(Boolean).join(" ");
 }
 
