@@ -3,6 +3,14 @@
 // drop: Tauri takes that for files from outside. Drop targets mark
 // themselves with data attributes (data-drop-folder, data-drop-album,
 // data-drop-tray); this module finds them under the pointer.
+//
+// When the pointer leaves the window, the drag is handed to macOS with the
+// files (src-tauri/src/drag.rs), so they can go to the Finder, a mail or an
+// upload field (#72). Back over the window, Tauri reports them as dropped
+// files; `nativeOver` and `nativeDrop` turn that into the same targets.
+
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type DropTarget =
   | { kind: "folder"; path: string; name: string }
@@ -30,11 +38,13 @@ export const drag = $state({
   copy: false,
   /** Files from outside (the Finder) are over the window. */
   external: false,
+  /** Our own photos are dragged as files by macOS (#72). */
+  native: null as DragSource | null,
 });
 
 /** Something is being dragged over the window, from inside or outside. */
 export function dragging(): boolean {
-  return drag.source !== null || drag.external;
+  return drag.source !== null || drag.external || drag.native !== null;
 }
 
 const SELECTOR = "[data-drop-folder], [data-drop-tray], [data-drop-album]";
@@ -61,7 +71,7 @@ export function accepts(target: DropTarget | null, movable: boolean, copy: boole
 let marked: HTMLElement | null = null;
 
 /** Finds the target under the pointer and marks it with `.drop-target`. */
-export function hover(x: number, y: number, movable = drag.source?.movable ?? true): DropTarget | null {
+export function hover(x: number, y: number, movable = (drag.source ?? drag.native)?.movable ?? true): DropTarget | null {
   drag.x = x;
   drag.y = y;
   const hit = targetOf(document.elementFromPoint(x, y));
@@ -75,10 +85,16 @@ export function hover(x: number, y: number, movable = drag.source?.movable ?? tr
   return drag.target;
 }
 
-/** Ends any drag: no target marked, nothing dragged. */
-export function clearDrag() {
+/** No target marked any more. */
+export function unmark() {
   marked?.classList.remove("drop-target");
   marked = null;
+  drag.target = null;
+}
+
+/** Ends a drag inside the window: no target marked, nothing dragged. */
+export function clearDrag() {
+  unmark();
   drag.source = null;
   drag.target = null;
   drag.copy = false;
@@ -107,6 +123,7 @@ export function pressToDrag(event: PointerEvent, element: HTMLElement, begin: ()
   const id = event.pointerId;
   const start = { x: event.clientX, y: event.clientY };
   let started = false;
+  let prepared: Promise<number> | null = null;
 
   const onmove = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
@@ -117,6 +134,9 @@ export function pressToDrag(event: PointerEvent, element: HTMLElement, begin: ()
       started = true;
       drag.source = source;
       drag.copy = e.altKey;
+      // Edited versions take a moment to render: start now, while the
+      // pointer is still on its way out.
+      if (isTauri()) prepared = invoke<number>("prepare_native_drag", { paths: source.paths });
       try {
         element.setPointerCapture(id);
       } catch {
@@ -124,7 +144,21 @@ export function pressToDrag(event: PointerEvent, element: HTMLElement, begin: ()
       }
     }
     drag.copy = e.altKey;
+    if (prepared && outside(e.clientX, e.clientY)) return handOff(prepared);
     hover(e.clientX, e.clientY);
+  };
+
+  const handOff = (id: Promise<number>) => {
+    const source = drag.source;
+    swallowClick();
+    stop();
+    drag.native = source;
+    void id
+      .then((n) => invoke<boolean>("start_native_drag", { id: n }))
+      .then((running) => {
+        if (!running) drag.native = null;
+      })
+      .catch(() => (drag.native = null));
   };
 
   const finish = (drop: boolean) => {
@@ -166,4 +200,42 @@ export function pressToDrag(event: PointerEvent, element: HTMLElement, begin: ()
   window.addEventListener("pointercancel", oncancel, true);
   window.addEventListener("keydown", onkey, true);
   window.addEventListener("keyup", onkey, true);
+}
+
+/** The pointer is at the edge of the window or beyond. */
+function outside(x: number, y: number): boolean {
+  const EDGE = 2;
+  return x < EDGE || y < EDGE || x > window.innerWidth - EDGE || y > window.innerHeight - EDGE;
+}
+
+/** Tauri reports positions in physical pixels. */
+function cssPoint(position: { x: number; y: number }): { x: number; y: number } {
+  const scale = window.devicePixelRatio || 1;
+  return { x: position.x / scale, y: position.y / scale };
+}
+
+/** Our own photos, dragged by macOS, are over the window again. */
+export function nativeOver(position: { x: number; y: number }): void {
+  const { x, y } = cssPoint(position);
+  hover(x, y);
+}
+
+/** Our own photos were dropped back into the window: the same targets as inside. */
+export function nativeDrop(position: { x: number; y: number }): void {
+  const source = drag.native;
+  const { x, y } = cssPoint(position);
+  const target = hover(x, y);
+  unmark();
+  if (source && accepts(target, source.movable, false) && target) source.ondrop(target, false);
+}
+
+/** Listens for the end of macOS drags; returns the unlisten function. */
+export function listenNativeDrag(): Promise<UnlistenFn> {
+  return listen<boolean>("drag://ended", () => {
+    // The drop on our own window comes first; let it be handled.
+    setTimeout(() => {
+      unmark();
+      drag.native = null;
+    }, 0);
+  });
 }

@@ -3,6 +3,7 @@ mod albums;
 mod awake;
 mod cleanup;
 mod collections;
+mod drag;
 mod edit;
 mod faces;
 mod folder;
@@ -389,6 +390,7 @@ pub fn run() {
         .setup(|app| {
             // Before the window: its first thumbnails ask for this.
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
+            drag::clear_cache(app.handle());
             #[cfg(target_os = "macos")]
             services::register(app.handle());
             app.manage(watch::Watch::start(app.handle().clone()));
@@ -511,6 +513,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            drag::prepare_native_drag,
+            drag::start_native_drag,
             open_settings,
             open_about,
             set_menu_language,

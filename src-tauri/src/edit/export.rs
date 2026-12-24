@@ -222,6 +222,18 @@ pub(crate) fn reindex(app: &tauri::AppHandle, file: &Path) {
     }
 }
 
+/// The edited version of a photo for dragging out (#72): a full-size JPEG
+/// in `dir` with the original's stem. None if the photo is unedited.
+pub(crate) fn edited_copy_in(path: &Path, dir: &Path) -> Result<Option<PathBuf>, ExportError> {
+    let Some(recipe) = recipe_of(path) else { return Ok(None) };
+    let (stem, _) = stem_and_extension(path).ok_or(ExportError::NotFound)?;
+    let bytes = encoded(path, &recipe, None, "public.jpeg", 0.9, false)?;
+    fs::create_dir_all(dir)?;
+    let file = dir.join(format!("{stem}.jpg"));
+    fs::write(&file, bytes)?;
+    Ok(Some(file))
+}
+
 /// Exports one photo into the target folder. Returns the new file's path.
 pub fn export_one(path: &Path, options: &ExportOptions) -> Result<PathBuf, ExportError> {
     let (stem, _) = stem_and_extension(path).ok_or(ExportError::NotFound)?;

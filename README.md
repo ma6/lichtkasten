@@ -455,6 +455,15 @@ gets a number, so nothing is overwritten. The notice at the bottom shows
 the progress and lets you cancel. Lichtkasten remembers your choice for
 the next export.
 
+### Drag photos to other apps
+
+Drag photos out of the window, from the grid, onto a folder in the Finder,
+into a mail or onto an upload field in your browser. The Finder always gets
+a copy, also on the same disk: the photo in Lichtkasten stays where it is.
+An edited photo goes out as you see it, as a JPEG with the same name; the
+original is not changed. Drag back into the window, and the folders, albums
+and the tray take the photos as usual.
+
 ### Collage
 
 Select 2 to 9 photos and choose **Collage…** in the right-click menu, or
@@ -588,7 +597,8 @@ them together with the photos in the Finder.
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
   Your photos are only read, never changed. It also remembers which
   originals were sorted in already and stayed where they were, so they are
-  not checked again each time.
+  not checked again each time. Edited photos you drag out of the window are
+  rendered there too, and deleted the next time Lichtkasten starts.
 - The lists of saved and recent folders, the photos in the tray, new,
   still empty albums, the people you hid under **People** and the
   **Sort In** settings (the folders and choices, no photos) are kept in

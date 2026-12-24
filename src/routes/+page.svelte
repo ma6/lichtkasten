@@ -67,7 +67,7 @@
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import DragGhost from "$lib/components/DragGhost.svelte";
-  import { drag as dragState, dragging } from "$lib/drag.svelte";
+  import { drag as dragState, dragging, listenNativeDrag, nativeDrop, nativeOver, unmark } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
@@ -1448,7 +1448,12 @@
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
-        if (drag.type === "enter" || drag.type === "over") dropping = dragState.external = true;
+        if (dragState.native) {
+          // Our own photos, dragged out and back in (#72): never "open".
+          if (drag.type === "over") nativeOver(drag.position);
+          else if (drag.type === "drop") nativeDrop(drag.position);
+          else if (drag.type === "leave") unmark();
+        } else if (drag.type === "enter" || drag.type === "over") dropping = dragState.external = true;
         else if (drag.type === "leave") dropping = dragState.external = false;
         else {
           dropping = dragState.external = false;
@@ -1456,6 +1461,7 @@
         }
       }),
       listen(UPDATE_FOUND, () => void updater.check(true)),
+      listenNativeDrag(),
       listen(UPDATE_INSTALL, () => void installFromSettings()),
     ];
     void loadSidebar();
