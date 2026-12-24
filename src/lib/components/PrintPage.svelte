@@ -16,17 +16,15 @@
     /** A contact sheet: small photos with their names. */
     names: boolean;
     src: (photo: PrintPhoto) => string;
-    /** Two to a page follow the paper's orientation when printed. */
-    turns?: boolean;
     onload?: () => void;
   }
 
-  let { photos, grid, names, src, turns = false, onload }: Props = $props();
+  let { photos, grid, names, src, onload }: Props = $props();
 
   const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 </script>
 
-<div class={["sheet", { names, turns }]} style:--cols={grid.cols} style:--rows={grid.rows}>
+<div class={["sheet", { names }]} style:--cols={grid.cols} style:--rows={grid.rows}>
   {#each photos as photo (photo.path)}
     <figure>
       <img src={src(photo)} alt="" draggable="false" {onload} onerror={onload} />
@@ -72,19 +70,5 @@
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  @media print and (orientation: landscape) {
-    .sheet.turns {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-rows: minmax(0, 1fr);
-    }
-  }
-
-  @media print and (orientation: portrait) {
-    .sheet.turns {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: repeat(2, minmax(0, 1fr));
-    }
   }
 </style>

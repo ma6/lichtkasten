@@ -834,11 +834,13 @@
     },
     "margins": "Ränder",
     "marginsHint": "Ein weißer Rand rund um die Seite.",
-    "portrait": "Hochformat passt am besten. Im nächsten Schritt kannst du es ändern.",
-    "landscape": "Querformat passt am besten. Im nächsten Schritt kannst du es ändern.",
+    "portrait": "Hochformat",
+    "landscape": "Querformat",
     "cancel": "Abbrechen",
     "run": "Drucken …",
-    "failed": "Das Drucken ließ sich nicht starten."
+    "failed": "Das Drucken ließ sich nicht starten.",
+    "orientation": "Ausrichtung",
+    "orientationHint": "Vorgewählt, wie es zu den meisten Fotos passt. Stell sie hier ein, nicht erst im Druckdialog."
   },
   "trim": {
     "open": "Video kürzen",

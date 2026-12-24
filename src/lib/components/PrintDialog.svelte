@@ -1,7 +1,7 @@
 <script lang="ts">
-  // "Print…" (#82): layout and margins, with a preview of the pages. The
-  // orientation follows most photos; their shapes come from the preview
-  // thumbnails. "Print…" hands over to the system print dialog, which has
+  // "Print…" (#82): layout, orientation and margins, with a preview of the
+  // pages. The orientation starts as most photos suit; their shapes come
+  // from the preview thumbnails. "Print…" hands over to the system print dialog, which has
   // printer, paper, copies and its own preview.
   import { untrack } from "svelte";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -34,7 +34,9 @@
   let aspects = $state<Record<string, number>>({});
 
   const pages = $derived(paginate(photos, layout));
-  const orientation = $derived(orientationFor(Object.values(aspects), layout));
+  /** Chosen by hand; else what suits most photos. */
+  let turned = $state<Orientation | null>(null);
+  const orientation = $derived(turned ?? orientationFor(Object.values(aspects), layout));
   const grid = $derived(gridFor(layout, orientation));
   const shown = $derived(Math.min(page, pages.length - 1));
   /** A4 in millimetres; other papers are close enough for a preview. */
@@ -144,7 +146,18 @@
           </span>
         </label>
 
-        <p class="field__hint">{t(orientation === "portrait" ? "print.portrait" : "print.landscape")}</p>
+        <fieldset class="field">
+          <legend class="field__label">{t("print.orientation")}</legend>
+          <div class="segmented">
+            {#each ["portrait", "landscape"] as const as o (o)}
+              <label>
+                <input type="radio" name="orientation" value={o} checked={orientation === o} onchange={() => (turned = o)} />
+                {t(`print.${o}`)}
+              </label>
+            {/each}
+          </div>
+          <span class="field__hint">{t("print.orientationHint")}</span>
+        </fieldset>
       </div>
     </div>
 
@@ -291,10 +304,6 @@
 
   .check .field__hint {
     display: block;
-  }
-
-  .options p {
-    margin: 0;
   }
 
   .buttons {

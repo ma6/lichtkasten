@@ -1,6 +1,9 @@
 <script lang="ts">
   // The pages "Print…" (#82) hands to the system print dialog. Hidden on
   // screen; moved to the end of <body> so that print shows them alone.
+  // WebKit prints at the paper's width, but `vh` and `orientation` in CSS
+  // describe the window: so Rust sets the orientation and tells the paper's
+  // shape, and each page is as wide as the paper and as tall as its shape.
   // Once every photo has loaded (or failed), Rust opens the print dialog.
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import PrintPage, { type PrintPhoto } from "./PrintPage.svelte";
@@ -20,6 +23,23 @@
 
   const pages = $derived(paginate(photos, layout));
   const grid = $derived(gridFor(layout, orientation));
+  /** The paper in points, once Rust has said. */
+  let paper = $state<[number, number] | null>(null);
+  // A hair shorter than the paper, so rounding never spills onto a new page.
+  const shape = $derived(paper ? `${paper[0]} / ${paper[1] - 2}` : "");
+  /** 12 mm of the paper's width; padding in % refers to the width. */
+  const margin = $derived(paper ? `${(12 / ((paper[0] / 72) * 25.4)) * 100}%` : "0");
+
+  $effect(() => {
+    const landscape = orientation === "landscape";
+    if (!isTauri()) {
+      paper = landscape ? [842, 595] : [595, 842];
+      return;
+    }
+    invoke<[number, number]>("print_paper", { landscape })
+      .then((size) => (paper = size))
+      .catch((error) => ondone(String(error)));
+  });
   let loaded = 0;
   let started = false;
 
@@ -50,18 +70,19 @@
 </script>
 
 <svelte:head>
-  <!-- The paper's orientation is only a wish: the system dialog may turn it. -->
-  {@html `<style>@page { size: ${orientation}; margin: 0; }</style>`}
+  {@html `<style>@page { margin: 0; }</style>`}
 </svelte:head>
 
 <!-- Svelte removes this anchor, the action the pages it moved. -->
 <div class="print-anchor">
 <div class="print-pages" {@attach toBody}>
-  {#each pages as page, i (i)}
-    <section class={["page", { margins }]}>
-      <PrintPage photos={page} {grid} names={layout === "sheet"} turns={layout === "two"} {src} {onload} />
-    </section>
-  {/each}
+  {#if paper}
+    {#each pages as page, i (i)}
+      <section class="page" style:aspect-ratio={shape} style:padding={margins ? margin : "0"}>
+        <PrintPage photos={page} {grid} names={layout === "sheet"} {src} {onload} />
+      </section>
+    {/each}
+  {/if}
 </div>
 </div>
 
@@ -92,8 +113,7 @@
 
     .page {
       box-sizing: border-box;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
       overflow: hidden;
       break-after: page;
       break-inside: avoid;
@@ -102,10 +122,6 @@
 
     .page:last-child {
       break-after: auto;
-    }
-
-    .page.margins {
-      padding: 12mm;
     }
   }
 </style>

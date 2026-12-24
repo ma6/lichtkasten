@@ -524,11 +524,12 @@ the next export.
 **File → Print…** (⌘P), **Print…** in the right-click menu or in the tray
 prints the photo shown or the selected photos. Choose a layout (a full page,
 2 or 4 per page, or a contact sheet with 20 small photos and their file
-names) and whether the page gets a white margin; the preview shows each
-page. Lichtkasten picks portrait or landscape to suit most of the photos.
+names), portrait or landscape (chosen to suit most of the photos) and
+whether the page gets a white margin; the preview shows each page.
 **Print…** then opens the system print dialog, where you choose the
-printer, the paper, the number of copies, the orientation, or **Save as
-PDF**. Edits are printed as you see them; the page is always white, also
+printer, the paper and the number of copies, or **Save as PDF**. Set the
+orientation in Lichtkasten, not in the print dialog: the pages are laid
+out for it. Edits are printed as you see them; the page is always white, also
 in dark mode.
 
 ### Drag photos to other apps

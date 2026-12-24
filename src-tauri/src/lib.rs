@@ -145,6 +145,27 @@ fn set_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// "Print…" (#82): sets the orientation the print dialog starts with and
+/// returns the paper's width and height in points. The pages are laid out
+/// to this shape: WebKit prints them at the paper's width, but `vh` and
+/// `orientation` in CSS still describe the window, not the paper.
+#[tauri::command]
+fn print_paper(landscape: bool) -> [f64; 2] {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSPaperOrientation, NSPrintInfo};
+        let info = NSPrintInfo::sharedPrintInfo();
+        info.setOrientation(if landscape { NSPaperOrientation::Landscape } else { NSPaperOrientation::Portrait });
+        let size = info.paperSize();
+        let (short, long) = (size.width.min(size.height), size.width.max(size.height));
+        if short > 0.0 {
+            return if landscape { [long, short] } else { [short, long] };
+        }
+    }
+    // A4 where the system says nothing.
+    if landscape { [842.0, 595.0] } else { [595.0, 842.0] }
+}
+
 /// "Print…" (#82): the system print dialog for what the window shows. The
 /// frontend has laid out the pages for print (`@media print`) and waited
 /// for the photos. Async, so the call is handed to the main thread.
@@ -573,6 +594,7 @@ pub fn run() {
             awake::keep_awake,
             set_photo_menu,
             print_page,
+            print_paper,
             trash::trash_photos,
             tray::tray_items,
             tray::set_tray,

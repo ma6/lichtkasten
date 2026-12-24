@@ -834,11 +834,13 @@
     },
     "margins": "Margins",
     "marginsHint": "A white border around the page.",
-    "portrait": "Portrait suits these photos best. You can change it in the next step.",
-    "landscape": "Landscape suits these photos best. You can change it in the next step.",
+    "portrait": "Portrait",
+    "landscape": "Landscape",
     "cancel": "Cancel",
     "run": "Print…",
-    "failed": "Printing could not be started."
+    "failed": "Printing could not be started.",
+    "orientation": "Orientation",
+    "orientationHint": "Chosen to suit most of the photos. Set it here rather than in the print dialog."
   },
   "trim": {
     "open": "Trim video",

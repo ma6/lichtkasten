@@ -515,9 +515,13 @@ in `SingleView` (Überfahren, Klick oder L).
 **Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
 den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.
 `PrintPages.svelte` hängt die Seiten ans Ende von `<body>`; `@media print`
-blendet alles andere aus, jede Seite ist `100vw × 100vh` mit
-`break-after: page`, „2 pro Seite“ dreht sich per `orientation`-Media-Query
-mit dem Papier. Die Fotos kommen über `lk-image` mit `&e=` (bearbeitet wie
+blendet alles andere aus. WKWebView druckt in Papierbreite, aber `vh` und
+die Media-Query `orientation` beschreiben dabei das Fenster, nicht das
+Papier. Deshalb setzt `print_paper` die Ausrichtung in `NSPrintInfo` (die
+wry beim Drucken nimmt) und gibt die Papiergröße zurück; jede Seite ist
+`width: 100%` mit `aspect-ratio` des Papiers (2 pt kürzer gegen Rundung),
+der Rand 12 mm als Prozent der Breite. Geprüft mit einem WKWebView-Druck in
+eine PDF. Die Fotos kommen über `lk-image` mit `&e=` (bearbeitet wie
 beim Export). Sind alle geladen, öffnet `print_page` (`WebviewWindow::print`,
 WKWebView `printOperationWithPrintInfo`) den Druckdialog von macOS.
 `--paper`/`--paper-text` sind in beiden Schemata weiß und schwarz.
