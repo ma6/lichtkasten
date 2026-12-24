@@ -1576,7 +1576,7 @@
 </script>
 
 <div class="layout">
-  <nav class="sidebar" aria-label={t("sidebar.label")}>
+  <nav class="sidebar" aria-label={t("sidebar.label")} data-drag-scroll="">
     <div class="titlebar" data-tauri-drag-region></div>
     <section class="sidebar-section" aria-labelledby="overview-title">
       <h2 id="overview-title">{t("overview.title")}</h2>

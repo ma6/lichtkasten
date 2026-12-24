@@ -78,6 +78,29 @@ export function labelFor(title: string, target: DropTarget | null, copy: boolean
 }
 
 let marked: HTMLElement | null = null;
+let lastExternal = false;
+let scrollFrame = 0;
+
+/** Near the top or bottom edge of a `[data-drag-scroll]` area (the
+ * sidebar), it scrolls while something is dragged (#76). */
+function autoScroll() {
+  scrollFrame = 0;
+  if (!dragging()) return;
+  const EDGE = 32;
+  const SPEED = 10;
+  let moved = false;
+  for (const area of document.querySelectorAll<HTMLElement>("[data-drag-scroll]")) {
+    const r = area.getBoundingClientRect();
+    if (drag.x < r.left || drag.x > r.right || drag.y < r.top || drag.y > r.bottom) continue;
+    const before = area.scrollTop;
+    if (drag.y < r.top + EDGE) area.scrollTop -= SPEED;
+    else if (drag.y > r.bottom - EDGE) area.scrollTop += SPEED;
+    moved ||= area.scrollTop !== before;
+  }
+  // Something else is under the pointer now.
+  if (moved) hover(drag.x, drag.y, lastExternal);
+  else scrollFrame = requestAnimationFrame(autoScroll);
+}
 
 /** Finds the target under the pointer and marks it with `.drop-target`.
  * `external`: files from outside, which only the tray and albums take (#75). */
@@ -88,6 +111,8 @@ export function hover(x: number, y: number, external = false): DropTarget | null
   const hit = targetOf(document.elementFromPoint(x, y));
   const fits = hit && (external ? hit.target.kind !== "folder" : accepts(hit.target, movable, drag.copy));
   const ok = fits ? hit : null;
+  lastExternal = external;
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(autoScroll);
   if (ok?.element !== marked) {
     marked?.classList.remove("drop-target");
     ok?.element.classList.add("drop-target");

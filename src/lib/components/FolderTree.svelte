@@ -5,13 +5,14 @@
   // newly selected folder waits for a short pause, so holding ↓ does not
   // read every folder on the way. Right-click or ⇧F10 opens a context
   // menu; saved roots can be dragged into another order.
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { SEPARATOR, anchorOf, isMenuKey, popup, type MenuEntry } from "$lib/contextmenu";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
+  import { drag as photoDrag } from "$lib/drag.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
   import { addPhotoFolder, inPhotoFolders } from "$lib/photo-folders.svelte";
   import {
@@ -78,6 +79,19 @@
     if (delay === 0) void openFolder(path);
     else timer = setTimeout(() => void openFolder(path), delay);
   }
+
+  // A folder springs open when photos are held over it (#76), as in the
+  // Finder, and stays open afterwards.
+  const SPRING_MS = 700;
+  const springPath = $derived(photoDrag.target?.kind === "folder" ? photoDrag.target.path : null);
+  $effect(() => {
+    const path = springPath;
+    if (!path) return;
+    const node = untrack(() => nodes.find((n) => n.path === path));
+    if (!node?.expandable || node.expanded) return;
+    const timer = setTimeout(() => void expand(path), SPRING_MS);
+    return () => clearTimeout(timer);
+  });
 
   function toggle(node: TreeNode) {
     if (node.expanded) collapse(node.path);
