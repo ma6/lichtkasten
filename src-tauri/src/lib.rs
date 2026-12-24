@@ -644,7 +644,9 @@ pub fn run() {
             intake::intake_preview,
             intake::intake_start,
             intake::intake_check,
-            intake::intake_trash_originals
+            intake::intake_trash_originals,
+            intake::intake_again,
+            intake::intake_forget
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

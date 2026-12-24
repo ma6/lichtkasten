@@ -8,6 +8,7 @@
 //! (File › Sort In Folder…) or by the watched folders (#60, watch.rs).
 
 mod date;
+mod memory;
 mod plan;
 mod run;
 pub mod watch;
@@ -107,12 +108,21 @@ fn rules(settings: &Settings, source: &Path, to: Option<&Path>) -> Result<Rules,
         folders: settings.folders,
         naming: settings.naming,
         trash_originals: settings.trash_originals,
+        ignore_memory: false,
     })
 }
 
-/// The Trash and the index's memory of what was sorted in.
+/// Originals left alone as sorted in before (#88), with their stamp; for
+/// as long as Lichtkasten runs, so a watched folder is not read again and
+/// again. After a restart one run reads them once more.
+type Skipped = Arc<Mutex<std::collections::HashMap<PathBuf, (u64, u64)>>>;
+
+/// The Trash, the index's memory of what was sorted in and the memories in
+/// the target folders.
 struct AppOutside {
     index: Option<Arc<crate::index::Index>>,
+    memory: memory::Memory,
+    skipped: Skipped,
 }
 
 impl run::Outside for AppOutside {
@@ -134,6 +144,18 @@ impl run::Outside for AppOutside {
             index.put_intake_done(path, stamp);
         }
     }
+
+    fn memory(&self) -> &memory::Memory {
+        &self.memory
+    }
+
+    fn skipped(&self, path: &Path, stamp: (u64, u64)) -> bool {
+        self.skipped.lock().expect("skipped lock").get(path) == Some(&stamp)
+    }
+
+    fn mark_skipped(&self, path: &Path, stamp: (u64, u64)) {
+        self.skipped.lock().expect("skipped lock").insert(path.to_path_buf(), stamp);
+    }
 }
 
 struct Job {
@@ -141,6 +163,10 @@ struct Job {
     auto: bool,
     /// A target chosen for this run (#69), else the settings'.
     to: Option<PathBuf>,
+    /// "Sort In Anyway" (#88): only these files, what was sorted in
+    /// before included; the result goes back through `reply`.
+    force: Option<HashSet<PathBuf>>,
+    reply: Option<mpsc::Sender<Done>>,
 }
 
 /// What tells two jobs apart in the queue: source, automatic, target.
@@ -157,6 +183,7 @@ impl Job {
 pub struct Intake {
     tx: Mutex<mpsc::Sender<Job>>,
     queued: Arc<Mutex<HashSet<JobKey>>>,
+    skipped: Skipped,
 }
 
 #[derive(Clone, Serialize)]
@@ -169,7 +196,7 @@ struct Progress {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Done {
+pub struct Done {
     source: String,
     auto: bool,
     problem: Option<Problem>,
@@ -181,44 +208,61 @@ struct Done {
 pub fn start(app: &AppHandle) -> Intake {
     let (tx, rx) = mpsc::channel::<Job>();
     let queued = Arc::new(Mutex::new(HashSet::new()));
+    let skipped: Skipped = Arc::default();
     let handle = app.clone();
     let waiting = Arc::clone(&queued);
+    let skipped_by_worker = Arc::clone(&skipped);
     std::thread::Builder::new()
         .name("intake".into())
         .spawn(move || {
             for job in rx {
                 waiting.lock().expect("intake lock").remove(&job.key());
-                work(&handle, &job);
+                work(&handle, &job, &skipped_by_worker);
             }
         })
         .expect("intake thread");
-    Intake { tx: Mutex::new(tx), queued }
+    Intake { tx: Mutex::new(tx), queued, skipped }
 }
 
 /// Puts a folder in the queue.
 pub fn enqueue(app: &AppHandle, source: PathBuf, auto: bool) {
-    enqueue_job(app, Job { source, auto, to: None });
+    enqueue_job(app, Job { source, auto, to: None, force: None, reply: None });
 }
 
 fn enqueue_job(app: &AppHandle, job: Job) {
     let Some(intake) = app.try_state::<Intake>() else { return };
-    if intake.queued.lock().expect("intake lock").insert(job.key()) {
+    // "Sort In Anyway" waits for its own result: never merged with another.
+    if job.force.is_some() || intake.queued.lock().expect("intake lock").insert(job.key()) {
         let _ = intake.tx.lock().expect("intake lock").send(job);
     }
 }
 
-fn work(app: &AppHandle, job: &Job) {
+fn work(app: &AppHandle, job: &Job, skipped: &Skipped) {
     let source_text = job.source.to_string_lossy().into_owned();
-    let rules = match rules(&load(app), &job.source, job.to.as_deref()) {
-        Ok(rules) => rules,
-        Err(problem) => {
-            let done = Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() };
+    let finish = |done: Done| match &job.reply {
+        Some(reply) => {
+            let _ = reply.send(done);
+        }
+        None => {
             let _ = app.emit_to("main", DONE_EVENT, done);
-            return;
         }
     };
-    let outside = AppOutside { index: app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s)) };
+    let mut rules = match rules(&load(app), &job.source, job.to.as_deref()) {
+        Ok(rules) => rules,
+        Err(problem) => {
+            return finish(Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() });
+        }
+    };
+    let outside = AppOutside {
+        index: app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s)),
+        memory: memory::Memory::default(),
+        skipped: Arc::clone(skipped),
+    };
     let mut groups = run::groups(&job.source);
+    if let Some(force) = &job.force {
+        groups.retain(|g| g.files.iter().any(|(p, _)| force.contains(p)));
+        rules.ignore_memory = true;
+    }
     // Automatic runs leave alone what is still being written.
     let mut again = job.auto && stable(&mut groups);
     let total = groups.len();
@@ -239,7 +283,7 @@ fn work(app: &AppHandle, job: &Job) {
             index.read_later(PathBuf::from(dir));
         }
     }
-    let _ = app.emit_to("main", DONE_EVENT, Done { source: source_text, auto: job.auto, problem: None, summary });
+    finish(Done { source: source_text, auto: job.auto, problem: None, summary });
 }
 
 /// Keeps the groups whose files stay unchanged for a moment; true if any
@@ -291,7 +335,7 @@ pub struct Trashed {
 pub async fn intake_trash_originals(app: AppHandle, paths: Vec<String>) -> Trashed {
     crate::blocking(move || {
         let index = app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s));
-        let outside = AppOutside { index };
+        let outside = AppOutside { index, memory: memory::Memory::default(), skipped: Arc::default() };
         let mut result = Trashed { trashed: 0, kept: Vec::new() };
         for path in paths {
             let file = PathBuf::from(&path);
@@ -365,7 +409,56 @@ pub async fn intake_preview(app: AppHandle, folder: String, to: Option<String>) 
 /// Sorts `folder` in, in the background; the end comes as `intake://done`.
 #[tauri::command]
 pub fn intake_start(app: AppHandle, folder: String, to: Option<String>) {
-    enqueue_job(&app, Job { source: PathBuf::from(folder), auto: false, to: to.map(PathBuf::from) });
+    enqueue_job(&app, Job { source: PathBuf::from(folder), auto: false, to: to.map(PathBuf::from), force: None, reply: None });
+}
+
+/// "Sort In Anyway" (#88): sorts in `paths` from `folder` although they
+/// were sorted in before and deleted from the target since. Waits for the
+/// worker and returns what happened.
+#[tauri::command]
+pub async fn intake_again(app: AppHandle, folder: String, paths: Vec<String>, to: Option<String>) -> Result<Done, ()> {
+    let (tx, rx) = mpsc::channel();
+    let force = paths.into_iter().map(PathBuf::from).collect();
+    let job = Job { source: PathBuf::from(folder), auto: false, to: to.map(PathBuf::from), force: Some(force), reply: Some(tx) };
+    if let Some(intake) = app.try_state::<Intake>() {
+        // Read again next time: the user wants them back.
+        let mut skipped = intake.skipped.lock().expect("skipped lock");
+        for path in job.force.iter().flatten() {
+            skipped.remove(path);
+        }
+    }
+    enqueue_job(&app, job);
+    crate::blocking(move || rx.recv().map_err(|_| ())).await
+}
+
+/// "Forget" in the settings (#88): the memories of the photo and video
+/// targets go to the Trash, so what was deleted there may come back.
+/// Returns how many files went.
+#[tauri::command]
+pub async fn intake_forget(app: AppHandle) -> usize {
+    crate::blocking(move || {
+        let settings = load(&app);
+        let mut roots: Vec<PathBuf> = [settings.photo_target, settings.video_target]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        roots.dedup();
+        let mut count = 0;
+        for root in roots {
+            for file in memory::files(&root) {
+                if crate::trash::move_to_trash(&file).is_ok() {
+                    count += 1;
+                }
+            }
+        }
+        if let Some(intake) = app.try_state::<Intake>() {
+            intake.skipped.lock().expect("skipped lock").clear();
+        }
+        count
+    })
+    .await
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
+use super::memory::{self, Memory};
 use super::plan::{self, Folders, Member, Naming};
 use crate::folder::{self, Kind};
 
@@ -21,6 +22,8 @@ pub struct Rules {
     pub folders: Folders,
     pub naming: Naming,
     pub trash_originals: bool,
+    /// "Sort In Anyway" (#88): what was sorted in before is copied again.
+    pub ignore_memory: bool,
 }
 
 /// Why a file stayed where it was.
@@ -70,6 +73,9 @@ pub struct Summary {
     /// again under another date (#78).
     #[serde(skip)]
     pub placed: Vec<(u64, PathBuf)>,
+    /// Originals left alone because they were sorted in before and their
+    /// copy has gone since (#88), for "Sort In Anyway".
+    pub known: Vec<String>,
 }
 
 /// Photos and videos of one folder that share a stem, with their sidecars:
@@ -213,6 +219,12 @@ pub trait Outside {
     /// Sorted in before and unchanged since (originals that stayed).
     fn done(&self, path: &Path, stamp: (u64, u64)) -> bool;
     fn mark_done(&self, path: &Path, stamp: (u64, u64));
+    /// What was sorted in, kept in the target folders (#88).
+    fn memory(&self) -> &Memory;
+    /// Left alone as sorted in before and unchanged since (#88), so a
+    /// watched folder does not read it again on every run.
+    fn skipped(&self, path: &Path, stamp: (u64, u64)) -> bool;
+    fn mark_skipped(&self, path: &Path, stamp: (u64, u64));
 }
 
 /// Sorts one group in and adds what happened to `summary`.
@@ -227,8 +239,11 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
         return keep(summary, Reason::Unreadable);
     }
     let stamps: Vec<(u64, u64)> = stamps.into_iter().flatten().collect();
-    if !rules.trash_originals && group.files.iter().zip(&stamps).all(|((p, _), s)| outside.done(p, *s)) {
-        return;
+    if !rules.ignore_memory {
+        let all = |seen: &dyn Fn(&Path, (u64, u64)) -> bool| group.files.iter().zip(&stamps).all(|((p, _), s)| seen(p, *s));
+        if (!rules.trash_originals && all(&|p, s| outside.done(p, s))) || all(&|p, s| outside.skipped(p, s)) {
+            return;
+        }
     }
     let (dated, kind) = group.dated();
     let taken = super::date::taken(dated, *kind);
@@ -237,13 +252,30 @@ pub fn sort_group(group: &Group, rules: &Rules, outside: &dyn Outside, summary: 
     if fs::create_dir_all(&dir).is_err() || !folder::is_writable(&dir) {
         return keep(summary, Reason::TargetReadOnly);
     }
+    let hashes: Vec<memory::Hash> = match group.files.iter().map(|(p, _)| memory::hash_file(p)).collect() {
+        Ok(hashes) => hashes,
+        Err(_) => return keep(summary, Reason::Unreadable),
+    };
     // The same photo under another name, in its target folder or put in
-    // place by this run: nothing to copy (#78). Only without sidecars, so
-    // no sidecar of the original is left uncopied.
-    if group.sidecars.is_empty() && group.files.iter().all(|(path, _)| already_there(path, &dir, &summary.placed)) {
+    // place by this run: nothing to copy (#78).
+    let present = group.files.iter().all(|(path, _)| already_there(path, &dir, &summary.placed));
+    // Sorted in before and gone from the target since (#88): it stays
+    // gone. The original stays too, never trashed: it may be the last copy.
+    if !present && !rules.ignore_memory && hashes.iter().all(|h| outside.memory().knows(root, h)) {
+        for ((path, _), s) in group.files.iter().zip(&stamps) {
+            outside.mark_skipped(path, *s);
+            summary.known.push(path.to_string_lossy().into_owned());
+        }
+        return;
+    }
+    // Only without sidecars, so no sidecar of the original is left uncopied.
+    if present && group.sidecars.is_empty() {
         summary.same += group.files.len();
     } else if let Err(reason) = place_and_copy(group, rules, &taken, &dir, summary) {
         return keep(summary, reason);
+    }
+    for hash in hashes {
+        outside.memory().remember(root, hash);
     }
     // The originals must be as they were when copied.
     if group.files.iter().zip(&stamps).any(|((p, _), s)| stamp(p) != Some(*s)) {
@@ -386,6 +418,8 @@ mod tests {
     struct Fake {
         trashed: RefCell<Vec<PathBuf>>,
         done: RefCell<HashMap<PathBuf, (u64, u64)>>,
+        skipped: RefCell<HashMap<PathBuf, (u64, u64)>>,
+        memory: Memory,
     }
 
     impl Outside for Fake {
@@ -400,6 +434,15 @@ mod tests {
         fn mark_done(&self, path: &Path, stamp: (u64, u64)) {
             self.done.borrow_mut().insert(path.to_path_buf(), stamp);
         }
+        fn memory(&self) -> &Memory {
+            &self.memory
+        }
+        fn skipped(&self, path: &Path, stamp: (u64, u64)) -> bool {
+            self.skipped.borrow().get(path) == Some(&stamp)
+        }
+        fn mark_skipped(&self, path: &Path, stamp: (u64, u64)) {
+            self.skipped.borrow_mut().insert(path.to_path_buf(), stamp);
+        }
     }
 
     fn rules(target: &Path, trash: bool) -> Rules {
@@ -409,7 +452,18 @@ mod tests {
             folders: Folders::Flat,
             naming: Naming::Original,
             trash_originals: trash,
+            ignore_memory: false,
         }
+    }
+
+    /// The files in `dir`, without the memory of what was sorted in.
+    fn visible(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| !n.starts_with('.'))
+            .collect()
     }
 
     fn names(list: &[&str]) -> Vec<String> {
@@ -476,7 +530,7 @@ mod tests {
         assert_eq!(fs::read(dst.path().join("DSC_1.jpg.xmp")).unwrap(), b"<xmp/>");
         assert!(src.path().join("DSC_1.JPG").exists());
         // No half copies left over.
-        let hidden = fs::read_dir(dst.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with('.'));
+        let hidden = fs::read_dir(dst.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(".lk-part"));
         assert!(!hidden);
         // A second run touches nothing.
         let mut again = Summary::default();
@@ -516,7 +570,7 @@ mod tests {
         let mut by_date = rules(dst.path(), false);
         by_date.naming = Naming::Date;
         sort_group(motion, &by_date, &Fake::default(), &mut summary);
-        let copied: Vec<String> = fs::read_dir(dst.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let copied = visible(dst.path());
         assert_eq!(copied.len(), 1);
         assert!(copied[0].starts_with("IMG_") && copied[0].ends_with(".MP.jpg"), "{copied:?}");
         assert_eq!(fs::read(dst.path().join(&copied[0])).unwrap(), bytes, "byte for byte");
@@ -532,7 +586,7 @@ mod tests {
             }
         }
         assert_eq!((summary.copied, summary.same), (1, 1));
-        assert_eq!(fs::read_dir(dst.path()).unwrap().count(), 2);
+        assert_eq!(visible(dst.path()).len(), 2);
     }
 
     #[test]
@@ -570,7 +624,43 @@ mod tests {
             sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
         }
         assert_eq!((summary.copied, summary.same), (0, 1));
-        assert_eq!(fs::read_dir(dst.path()).unwrap().count(), 1);
+        assert_eq!(visible(dst.path()).len(), 1);
+    }
+
+    #[test]
+    fn a_deleted_copy_is_not_sorted_in_again_until_asked() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("DSC_1.JPG"), b"photo").unwrap();
+        let sort = |rules: &Rules, fake: &Fake| {
+            let mut summary = Summary::default();
+            for group in groups(src.path()) {
+                sort_group(&group, rules, fake, &mut summary);
+            }
+            summary
+        };
+        assert_eq!(sort(&rules(dst.path(), false), &Fake::default()).copied, 1);
+        // Deleted from the target by hand; the original renamed, its date
+        // changed, the cache gone.
+        fs::remove_file(dst.path().join("DSC_1.jpg")).unwrap();
+        fs::rename(src.path().join("DSC_1.JPG"), src.path().join("P1.JPG")).unwrap();
+        let mut trashing = rules(dst.path(), true);
+        let fake = Fake::default();
+        let summary = sort(&trashing, &fake);
+        assert_eq!((summary.copied, summary.trashed), (0, 0), "not copied, the original never trashed");
+        assert_eq!(summary.known, [src.path().join("P1.JPG").to_string_lossy()]);
+        assert!(src.path().join("P1.JPG").exists());
+        assert!(visible(dst.path()).is_empty());
+        assert!(sort(&trashing, &fake).known.is_empty(), "said once per run of the app");
+        // Sort In Anyway.
+        trashing.trash_originals = false;
+        trashing.ignore_memory = true;
+        let summary = sort(&trashing, &fake);
+        assert_eq!((summary.copied, summary.known.len()), (1, 0));
+        // Forgotten: the memory file gone, it comes back as new.
+        fs::remove_file(dst.path().join("P1.jpg")).unwrap();
+        fs::remove_file(dst.path().join(memory::FILE)).unwrap();
+        assert_eq!(sort(&rules(dst.path(), false), &Fake::default()).copied, 1);
     }
 
     #[test]
