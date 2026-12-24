@@ -430,8 +430,8 @@ replaced.
 
 ### Live Photos and Motion Photos
 
-Photos that move are shown as one photo with a small rings symbol in the
-corner of the thumbnail:
+Photos that move are shown as one photo with a rings symbol in the corner
+of the thumbnail:
 
 - **Live Photos** from an iPhone are two files with the same name, a photo
   (`IMG_0042.HEIC` or `.JPG`) and a short video (`IMG_0042.MOV`). The video
@@ -444,9 +444,11 @@ corner of the thumbnail:
   `.MP` mark (`IMG_20261213-095620.MP.jpg`), which some apps look for. Older
   Samsung phones that don’t say so in the file are not recognised.
 
-In the single view, move the pointer over **Live Photo** at the top left,
-click it or press L to play the motion, without sound; then the photo
-returns. Export and dragging out give only the photo, as Apple Photos does.
+Rest the pointer on such a thumbnail and its motion plays there, without
+sound. A photo you open moves once by itself, as in Apple Photos; to see
+it again, move the pointer over **Live Photo** at the top left, click it
+or press L. Then the photo returns. With **Reduce motion** on in the
+system settings, nothing moves by itself. Export and dragging out give only the photo, as Apple Photos does.
 
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and

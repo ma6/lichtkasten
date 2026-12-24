@@ -17,6 +17,7 @@
   import StarRating from "$lib/components/StarRating.svelte";
   import TrimBar from "$lib/components/TrimBar.svelte";
   import { canTrim, type TrimRange } from "$lib/view/trim";
+  import { motionReduced, motionSrc } from "$lib/view/motion";
   import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
@@ -154,19 +155,22 @@
   /** The motion of the photo shown is playing. */
   let moving = $state(false);
   const isLive = $derived(!!entry && (!!entry.live || !!entry.motion));
+  // As in Apple Photos, a Live Photo moves once when it is opened, unless
+  // "Reduce motion" is on; the badge, a click on it and L play it again.
   $effect(() => {
-    void entry?.name;
+    const name = entry?.name;
+    const live = isLive;
     moving = false;
+    if (!name || !live || motionReduced()) return;
+    const timer = setTimeout(() => {
+      if (entry?.name === name && !zoomed) moving = true;
+    }, 300);
+    return () => clearTimeout(timer);
   });
 
   /** The video of a Live Photo next to it, or the one inside a Motion Photo. */
   function motionUrl(target: Entry): string | undefined {
-    if (!isTauri()) return undefined;
-    if (target.live) {
-      const file = fullPath(target.name);
-      return convertFileSrc(`${file.slice(0, file.lastIndexOf("/") + 1)}${target.live}`, "lk-video");
-    }
-    return target.motion ? `${convertFileSrc(fullPath(target.name), "lk-video")}?motion=1` : undefined;
+    return isTauri() ? motionSrc(fullPath(target.name), target) : undefined;
   }
 
   function urlOf(target: Entry, size: number | "full"): string | undefined {
@@ -604,8 +608,7 @@
         aria-label={t("live.play")}
         aria-pressed={moving}
         onpointerenter={() => (moving = true)}
-        onpointerleave={() => (moving = false)}
-        onclick={() => (moving = true)}
+        onclick={() => (moving = !moving)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
         {t("live.label")}
@@ -721,10 +724,11 @@
     top: var(--space-3);
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    padding: 2px var(--space-2);
+    gap: var(--space-2);
+    height: var(--control-height);
+    padding: 0 var(--space-3);
     font: inherit;
-    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
     color: var(--text);
     background: color-mix(in srgb, var(--surface) 85%, transparent);
     border: var(--border-width) solid var(--separator);
@@ -733,8 +737,8 @@
   }
 
   .live-badge svg {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
   }
 
   .live-badge.moving {

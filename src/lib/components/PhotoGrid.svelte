@@ -36,6 +36,7 @@
   import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
   import { markAt, yearMarks } from "$lib/timeline";
   import { drag, pressToDrag } from "$lib/drag.svelte";
+  import { motionSrc } from "$lib/view/motion";
 
   interface Props {
     /** Folder path the entries are in. */
@@ -228,6 +229,25 @@
   function fullPath(name: string): string {
     return path.endsWith("/") ? path + name : `${path}/${name}`;
   }
+
+  // Live and Motion Photos (#86): resting the pointer on one plays its
+  // motion in the thumbnail, once, without sound.
+  const HOVER_MS = 400;
+  let moving = $state<string | null>(null);
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function hoverLive(entry: Entry) {
+    if (!(entry.live || entry.motion) || !isTauri()) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => (moving = entry.name), HOVER_MS);
+  }
+
+  function leaveLive(entry: Entry) {
+    clearTimeout(hoverTimer);
+    if (moving === entry.name) moving = null;
+  }
+
+  onDestroy(() => clearTimeout(hoverTimer));
 
   function src(entry: Entry): string | undefined {
     if (!isTauri()) return undefined;
@@ -523,6 +543,8 @@
             title={entry.name}
             tabindex="-1"
             data-name={entry.name}
+            onpointerenter={() => hoverLive(entry)}
+            onpointerleave={() => leaveLive(entry)}
           >
             {#if failed.has(entry.name)}
               <svg class="unreadable" viewBox="0 0 24 24" aria-hidden="true">
@@ -564,6 +586,17 @@
               <span class="edited" title={t("edit.edited")} aria-hidden="true">
                 <svg viewBox="0 0 16 16"><path d="M2 14h3l7.5-7.5-3-3L2 11z M10.5 2.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
               </span>
+            {/if}
+            {#if moving === entry.name}
+              <video
+                class="motion"
+                src={motionSrc(fullPath(entry.name), entry)}
+                muted
+                playsinline
+                autoplay
+                onended={() => (moving = null)}
+                onerror={() => (moving = null)}
+              ></video>
             {/if}
             {#if entry.live || entry.motion}
               <span class="live" title={t("live.label")} aria-hidden="true">
@@ -882,6 +915,15 @@
     height: 100%;
   }
 
+  .motion {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
   /* Live and Motion Photos (#86): the rings in the top left corner. */
   .live {
     position: absolute;
@@ -889,8 +931,8 @@
     top: var(--space-1);
     display: grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
     color: var(--slideshow-text);
     filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--slideshow) 60%, transparent));
     pointer-events: none;
