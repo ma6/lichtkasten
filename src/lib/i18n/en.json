@@ -305,7 +305,8 @@
     "add": "Add to Tray",
     "added": "Added {n} photos to the tray",
     "added_one": "Added 1 photo to the tray",
-    "already": "Already in the tray"
+    "already": "Already in the tray",
+    "dropHere": "Drop photos here"
   },
   "albums": {
     "title": "Albums",

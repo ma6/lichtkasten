@@ -67,6 +67,7 @@
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import DragGhost from "$lib/components/DragGhost.svelte";
+  import { drag as dragState, dragging } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
@@ -1447,10 +1448,10 @@
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
-        if (drag.type === "enter" || drag.type === "over") dropping = true;
-        else if (drag.type === "leave") dropping = false;
+        if (drag.type === "enter" || drag.type === "over") dropping = dragState.external = true;
+        else if (drag.type === "leave") dropping = dragState.external = false;
         else {
-          dropping = false;
+          dropping = dragState.external = false;
           void onDrop(drag.paths);
         }
       }),
@@ -1780,7 +1781,7 @@
         </div>
       {/if}
     {/if}
-    {#if tray.items.length > 0}
+    {#if tray.items.length > 0 || dragging()}
       <Tray
         onshow={showFromTray}
         actions={[

@@ -219,7 +219,8 @@ in. A notice says how many files went where and stays until you close it.
 The tray is a bar at the bottom of the window for photos from any folder,
 for example the best ones of a trip spread over several folders. Press A to
 add the selected photos, choose **Add to Tray** in the right-click menu, or
-drag photos onto the bar. Click a photo in the tray to show it in its
+drag photos onto the bar. While you drag, the tray shows up even when it is
+empty or folded. Click a photo in the tray to show it in its
 folder; the small ✕ takes it out, and **Clear Tray** empties it. The photos
 stay where they are: the tray only remembers where they are, also after you
 quit. A photo moved or deleted in the Finder shows as “not found”.

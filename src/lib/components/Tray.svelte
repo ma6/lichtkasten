@@ -6,6 +6,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
   import { clearTray, removeFromTray, tray, type TrayItem } from "$lib/tray.svelte";
+  import { dragging } from "$lib/drag.svelte";
 
   interface Action {
     label: string;
@@ -22,6 +23,10 @@
 
   let { onshow, actions = [] }: Props = $props();
 
+  /** Open while photos are dragged, so they can be put here (#71). */
+  const open = $derived(!tray.folded || dragging());
+  const empty = $derived(tray.items.length === 0);
+
   const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
   function src(item: TrayItem): string | undefined {
@@ -36,21 +41,25 @@
     <button
       type="button"
       class="fold"
-      aria-expanded={!tray.folded}
+      aria-expanded={open}
       onclick={() => (tray.folded = !tray.folded)}
     >
-      <svg class={["chevron", { folded: tray.folded }]} viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" /></svg>
+      <svg class={["chevron", { folded: !open }]} viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" /></svg>
       {t("tray.title")}
       <span class="text-secondary">{formatNumber(tray.items.length, i18n.locale)}</span>
     </button>
-    <div class="actions">
-      {#each actions as action (action.label)}
-        <button type="button" class="button" disabled={action.enabled === false} onclick={action.run}>{action.label}</button>
-      {/each}
-      <button type="button" class="button" onclick={() => void clearTray()}>{t("tray.clear")}</button>
-    </div>
+    {#if !empty}
+      <div class="actions">
+        {#each actions as action (action.label)}
+          <button type="button" class="button" disabled={action.enabled === false} onclick={action.run}>{action.label}</button>
+        {/each}
+        <button type="button" class="button" onclick={() => void clearTray()}>{t("tray.clear")}</button>
+      </div>
+    {/if}
   </header>
-  {#if !tray.folded}
+  {#if open && empty}
+    <p class="hint text-secondary">{t("tray.dropHere")}</p>
+  {:else if open}
     <ul class="items">
       {#each tray.items as item (item.path)}
         <li class={["item", { missing: !item.exists }]} title={item.path}>
@@ -131,6 +140,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  .hint {
+    margin: 0;
+    padding: var(--space-3) var(--space-6) var(--space-4);
   }
 
   .items {

@@ -305,7 +305,8 @@
     "add": "In die Ablage",
     "added": "{n} Fotos in die Ablage gelegt",
     "added_one": "1 Foto in die Ablage gelegt",
-    "already": "Schon in der Ablage"
+    "already": "Schon in der Ablage",
+    "dropHere": "Fotos hier ablegen"
   },
   "albums": {
     "title": "Alben",
