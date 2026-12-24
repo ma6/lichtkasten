@@ -167,6 +167,7 @@ auftauchen.
 | Als Kopie speichern … | Save as Copy… | bearbeitetes Bild als neue Datei, ⇧⌘S; Sichern-Dialog mit Vorschlag „bild (bearbeitet).jpg“ bzw. „image (edited).jpg“ neben dem Original, sonst mit Zahl; ersetzt nie eine Datei |
 | Collage | Collage | „Collage …“ im Kontextmenü, „Collage“ in der Ablage; „Anordnung“ (Layout) mit „Raster“, „Nebeneinander“, „Untereinander“, „Groß links“, „Groß oben“, „Mosaik“; „Abstand“ (Spacing), „Hintergrund“ (Background), „Sichern …“ (Save…) |
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
+| Drucken | Print | „Drucken …“ ⌘P; „Aufteilung“ (Layout) mit „Ganze Seite“, „2 pro Seite“, „4 pro Seite“, „Kontaktbogen“ (Contact Sheet: kleine Fotos mit Dateinamen); „Ränder“ (Margins). Hoch-/Querformat (Portrait/Landscape) |
 | Fotoordner | photo folders | Ordner, deren Fotos samt Unterordnern Zeitleiste, Karte und Personen zeigen; Einstellungen › „Fotoordner“ (Photo Folders), „Ordner hinzufügen …“ (Add Folder…), „Zu den Fotoordnern hinzufügen“ (Add to Photo Folders); nicht mit „gemerkter Ordner“ vermischen |
 | Ort | place | Ortsname zu einem Foto mit GPS-Daten, „Lissabon, Distrikt Lissabon, Portugal“; in den Infos in der Zeile „Ort“ |
 | Live-Foto | Live Photo | bewegtes Foto: iPhone-Paar aus Foto und MOV oder Motion Photo (Video im JPEG); Symbol mit Ringen, „Bewegung abspielen (L)“ (Play the motion); Fachwort „Motion Photo“ nur in der README |

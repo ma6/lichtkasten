@@ -815,5 +815,29 @@
   },
   "notice": {
     "close": "Close"
+  },
+  "print": {
+    "menu": "Print…",
+    "trayAction": "Print…",
+    "title": "Print {n} Photos",
+    "title_one": "Print 1 Photo",
+    "preview": "Preview of the page",
+    "page": "Page {page} of {pages}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "layout": "Layout",
+    "layouts": {
+      "full": "Full Page",
+      "two": "2 per Page",
+      "four": "4 per Page",
+      "sheet": "Contact Sheet"
+    },
+    "margins": "Margins",
+    "marginsHint": "A white border around the page.",
+    "portrait": "Portrait suits these photos best. You can change it in the next step.",
+    "landscape": "Landscape suits these photos best. You can change it in the next step.",
+    "cancel": "Cancel",
+    "run": "Print…",
+    "failed": "Printing could not be started."
   }
 }

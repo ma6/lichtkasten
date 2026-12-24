@@ -7,6 +7,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { CELL_DEFAULT, CELL_MAX, CELL_MIN } from "$lib/grid/layout";
+import { PRINT_LAYOUTS, type PrintLayout } from "$lib/print/layout";
 
 /** Light or dark; "system" follows the operating system. */
 export type ColourScheme = "system" | "light" | "dark";
@@ -44,6 +45,9 @@ export interface Settings {
   showInfo: boolean;
   exportChoice: ExportChoice;
   slideInterval: number;
+  /** What the print dialog chose last (#82). */
+  printLayout: PrintLayout;
+  printMargins: boolean;
   /** Captions under the photos of the slideshow (#80). */
   slideCaptions: boolean;
   /** "On This Day" above the timeline is unfolded (#83). */
@@ -83,6 +87,8 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
     );
   },
   slideInterval: oneOf(SLIDE_INTERVALS),
+  printLayout: oneOf<PrintLayout>(PRINT_LAYOUTS),
+  printMargins: isBoolean,
   slideCaptions: isBoolean,
   onThisDayOpen: isBoolean,
   mapAllowed: isBoolean,
@@ -116,6 +122,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showInfo: false,
   exportChoice: { longEdge: 2048, format: "jpeg", quality: 85, stripLocation: false, target: null },
   slideInterval: 5,
+  printLayout: "full",
+  printMargins: true,
   slideCaptions: true,
   onThisDayOpen: true,
   mapAllowed: false,

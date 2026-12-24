@@ -83,6 +83,9 @@
   /* The slideshow is dark in both schemes, like a cinema. */
   --slideshow: #000000;
   --slideshow-text: #f2f2f2;
+  /* Printing (#82) is on white paper in both schemes, and so its preview. */
+  --paper: #ffffff;
+  --paper-text: #000000;
 }
 
 :root[data-theme="dark"] {

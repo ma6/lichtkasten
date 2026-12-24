@@ -62,6 +62,10 @@
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
   import ExportDialog from "$lib/components/ExportDialog.svelte";
+  import PrintDialog, { type PrintChoice } from "$lib/components/PrintDialog.svelte";
+  import PrintPages from "$lib/components/PrintPages.svelte";
+  import type { PrintPhoto } from "$lib/components/PrintPage.svelte";
+  import { printSize } from "$lib/print/layout";
   import Slideshow, { type Slide } from "$lib/components/Slideshow.svelte";
   import CleanupView from "$lib/components/CleanupView.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
@@ -155,6 +159,10 @@
   let editView = $state<ReturnType<typeof EditView>>();
   /** The photos the export dialog (#25) is open for, as full paths. */
   let exporting = $state<string[] | null>(null);
+  /** The photos of the print dialog (#82), while it is open. */
+  let printing = $state<PrintPhoto[] | null>(null);
+  /** The pages handed to the system print dialog. */
+  let printJob = $state<{ photos: PrintPhoto[]; choice: PrintChoice } | null>(null);
   /** "Tidy Up" (#42, #43): the photos it works on, fixed while it is open. */
   let cleaning = $state<Entry[] | null>(null);
   /** The slideshow (#26) and where it starts. */
@@ -457,6 +465,7 @@
       revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
       copyEnabled: editing === null && copyTarget() !== null,
       exportEnabled: editing === null && exportTargets().length > 0,
+      printEnabled: editing === null && exportTargets().length > 0,
       slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
       cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
     };
@@ -1104,6 +1113,52 @@
     if (paths.length > 0 && !exporting) exporting = paths;
   }
 
+  // --- Print (#82) ------------------------------------------------------------
+
+  /** The photos of these names in the open folder, as printing wants them. */
+  function printOf(names: string[]): PrintPhoto[] {
+    return names
+      .map((n) => folder.entries.find((e) => e.name === n))
+      .filter((e): e is Entry => e !== undefined && e.kind !== "video")
+      .map((e) => ({ path: pathOf(e.name), modified: e.modified, edit: e.edit }));
+  }
+
+  /** ⌘P, the context menu, the tray: opens the dialog for these photos. */
+  function startPrint(photos = printOf(exportTargets())) {
+    if (photos.length > 0 && !printing && !printJob) printing = photos;
+  }
+
+  function printThumb(photo: PrintPhoto): string {
+    return thumbOf(photo.path, photo.modified, photo.edit);
+  }
+
+  /** The photo as printed: edited like an export, big enough for the layout. */
+  function printImage(size: number) {
+    return (photo: PrintPhoto) => {
+      if (!isTauri()) return "";
+      if (size <= 640) return printThumb(photo);
+      const edit = photo.edit ? `&e=${photo.edit}` : "";
+      return `${convertFileSrc(photo.path, "lk-image")}?s=${size}&m=${photo.modified ?? 0}${edit}`;
+    };
+  }
+
+  function runPrint(choice: PrintChoice) {
+    const photos = printing ?? [];
+    printing = null;
+    void setSetting("printLayout", choice.layout);
+    void setSetting("printMargins", choice.margins);
+    if (photos.length > 0) printJob = { photos, choice };
+  }
+
+  /** The system print dialog is open (or failed); the pages may go. */
+  function printDone(error: string | null) {
+    if (error !== null) showNotice(t("print.failed"));
+    // The system dialog renders the pages while it is open: keep them until it closes.
+    const clear = () => (printJob = null);
+    window.addEventListener("afterprint", clear, { once: true });
+    setTimeout(clear, error !== null ? 0 : 10 * 60_000);
+  }
+
   type ExportEvent =
     | { event: "progress"; data: { done: number; total: number } }
     | { event: "finished"; data: { written: string[]; failed: { path: string; error: string }[]; cancelled: boolean } };
@@ -1378,6 +1433,7 @@
         ? [{ text: t("collage.menu"), enabled: collageOf(names).length >= COLLAGE_MIN, action: () => startCollage(collageOf(names)) }]
         : []),
       { text: t("export.menu"), enabled: photos, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport(names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video")).map(pathOf)) },
+      { text: t("print.menu"), enabled: photos, accelerator: "CmdOrCtrl+P", action: () => startPrint(printOf(names)) },
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
@@ -1589,6 +1645,7 @@
       listen("menu://revert", () => void revertAndTell()),
       listen("menu://save-copy", () => void saveCopyAndTell()),
       listen("menu://export", () => startExport()),
+      listen("menu://print", () => startPrint()),
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
       listen("menu://intake", () => void startIntake()),
@@ -1976,6 +2033,11 @@
             run: () => startExport(tray.items.filter((i) => i.exists && !i.video).map((i) => i.path)),
           },
           {
+            label: t("print.trayAction"),
+            run: () =>
+              startPrint(tray.items.filter((i) => i.exists && !i.video).map((i) => ({ path: i.path, modified: i.modified, edit: i.edit ?? null }))),
+          },
+          {
             label: t("collage.trayAction"),
             run: () =>
               startCollage(
@@ -2001,6 +2063,25 @@
         initial={settings.exportChoice}
         onexport={(choice) => void runExport(choice)}
         oncancel={() => (exporting = null)}
+      />
+    {/if}
+    {#if printing}
+      <PrintDialog
+        photos={printing}
+        initial={{ layout: settings.printLayout, margins: settings.printMargins }}
+        thumb={printThumb}
+        onprint={runPrint}
+        oncancel={() => (printing = null)}
+      />
+    {/if}
+    {#if printJob}
+      <PrintPages
+        photos={printJob.photos}
+        layout={printJob.choice.layout}
+        orientation={printJob.choice.orientation}
+        margins={printJob.choice.margins}
+        src={printImage(printSize(printJob.choice.layout))}
+        ondone={printDone}
       />
     {/if}
     {#if namingPeople}

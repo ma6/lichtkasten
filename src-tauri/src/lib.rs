@@ -144,6 +144,14 @@ fn set_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// "Print…" (#82): the system print dialog for what the window shows. The
+/// frontend has laid out the pages for print (`@media print`) and waited
+/// for the photos. Async, so the call is handed to the main thread.
+#[tauri::command]
+async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
 /// The main window reports what the menu should offer now (Move to Trash,
 /// Show/Hide Info). Changes only those items: rebuilding the menu on every
 /// arrow key would be wasteful.
@@ -174,6 +182,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::REVERT_ID, state.revert_enabled),
             (menu::SAVE_COPY_ID, state.copy_enabled),
             (menu::EXPORT_ID, state.export_enabled),
+            (menu::PRINT_ID, state.print_enabled),
             (menu::SLIDESHOW_ID, state.slideshow_enabled),
             (menu::CLEANUP_ID, state.cleanup_enabled && cfg!(target_os = "macos")),
         ] {
@@ -471,6 +480,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://save-copy", ());
             } else if id == menu::EXPORT_ID {
                 let _ = app.emit_to("main", "menu://export", ());
+            } else if id == menu::PRINT_ID {
+                let _ = app.emit_to("main", "menu://print", ());
             } else if id == menu::SLIDESHOW_ID {
                 let _ = app.emit_to("main", "menu://slideshow", ());
             } else if id == menu::INTAKE_ID {
@@ -555,6 +566,7 @@ pub fn run() {
             cleanup::cleanup_plan,
             awake::keep_awake,
             set_photo_menu,
+            print_page,
             trash::trash_photos,
             tray::tray_items,
             tray::set_tray,

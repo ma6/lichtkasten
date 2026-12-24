@@ -815,5 +815,29 @@
   },
   "notice": {
     "close": "Schließen"
+  },
+  "print": {
+    "menu": "Drucken …",
+    "trayAction": "Drucken …",
+    "title": "{n} Fotos drucken",
+    "title_one": "1 Foto drucken",
+    "preview": "Vorschau der Seite",
+    "page": "Seite {page} von {pages}",
+    "previous": "Vorige Seite",
+    "next": "Nächste Seite",
+    "layout": "Aufteilung",
+    "layouts": {
+      "full": "Ganze Seite",
+      "two": "2 pro Seite",
+      "four": "4 pro Seite",
+      "sheet": "Kontaktbogen"
+    },
+    "margins": "Ränder",
+    "marginsHint": "Ein weißer Rand rund um die Seite.",
+    "portrait": "Hochformat passt am besten. Im nächsten Schritt kannst du es ändern.",
+    "landscape": "Querformat passt am besten. Im nächsten Schritt kannst du es ändern.",
+    "cancel": "Abbrechen",
+    "run": "Drucken …",
+    "failed": "Das Drucken ließ sich nicht starten."
   }
 }
