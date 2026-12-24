@@ -35,6 +35,7 @@
   import { EMPTY, click, forMenu, moveTo, type Selection } from "$lib/grid/selection";
   import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
   import { markAt, yearMarks } from "$lib/timeline";
+  import { drag, pressToDrag } from "$lib/drag.svelte";
 
   interface Props {
     /** Folder path the entries are in. */
@@ -72,6 +73,8 @@
     onrenamed?: (name: string, stem: string | null) => void;
     /** Photos dropped on a folder in the sidebar (#27). */
     ondropfolder?: (names: string[], folder: string) => void;
+    /** Photos dropped with ⌥ on a folder in the sidebar: copied there (#74). */
+    oncopyfolder?: (names: string[], folder: string) => void;
     /** Key A or photos dropped on the tray (#18); without names the selection. */
     ontray?: (names?: string[]) => void;
     /** Photos dropped on an album in the sidebar (#19). */
@@ -98,6 +101,7 @@
     renaming = null,
     onrenamed = () => {},
     ondropfolder = () => {},
+    oncopyfolder = () => {},
     ontray = () => {},
     ondropalbum = () => {},
   }: Props = $props();
@@ -142,60 +146,28 @@
     onrenamed(name, (event.currentTarget as HTMLInputElement).value.trim());
   }
 
-  // --- Dragging onto a sidebar folder (#27) ----------------------------
-
-  /** Pointer events, not HTML drag and drop: Tauri takes that for files from outside. */
-  const DRAG_AFTER_PX = 6;
-  let press: { x: number; y: number; name: string; id: number } | null = null;
-  let drag = $state<{ names: string[]; x: number; y: number } | null>(null);
-  let dropTarget: HTMLElement | null = null;
-  let suppressClick = false;
-
-  function folderAt(x: number, y: number): HTMLElement | null {
-    const element = document.elementFromPoint(x, y);
-    const row = element?.closest<HTMLElement>("[data-drop-folder], [data-drop-tray], [data-drop-album]");
-    return row ?? null;
-  }
+  // --- Dragging onto a sidebar folder, album or the tray (#27, #71) ----
 
   function onpointerdown(event: PointerEvent) {
     stopPlacing();
-    if (event.button !== 0 || !writable || renaming) return;
+    if (event.button !== 0 || renaming || !scroller) return;
     const name = (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.name;
     if (!name || (event.target as Element).closest("[data-star]")) return;
-    press = { x: event.clientX, y: event.clientY, name, id: event.pointerId };
-  }
-
-  function onpointermove(event: PointerEvent) {
-    if (!press || event.pointerId !== press.id) return;
-    if (!drag) {
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_AFTER_PX) return;
-      const dragged = selection.chosen.has(press.name) ? names.filter((n) => selection.chosen.has(n)) : [press.name];
-      if (!selection.chosen.has(press.name)) onselect(click(selection, names, names.indexOf(press.name), {}));
-      drag = { names: dragged, x: event.clientX, y: event.clientY };
-      scroller?.setPointerCapture(event.pointerId);
-    }
-    drag = { ...drag, x: event.clientX, y: event.clientY };
-    const target = folderAt(event.clientX, event.clientY);
-    if (target !== dropTarget) {
-      dropTarget?.classList.remove("drop-target");
-      target?.classList.add("drop-target");
-      dropTarget = target;
-    }
-  }
-
-  function endDrag(event: PointerEvent, drop: boolean) {
-    if (press && event.pointerId === press.id && drag) {
-      suppressClick = true;
-      const folder = dropTarget?.dataset.dropFolder;
-      if (drop && folder) ondropfolder(drag.names, folder);
-      else if (drop && dropTarget?.dataset.dropTray !== undefined) ontray(drag.names);
-      else if (drop && dropTarget?.dataset.dropAlbum) ondropalbum(drag.names, dropTarget.dataset.dropAlbum);
-      if (scroller?.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
-    }
-    dropTarget?.classList.remove("drop-target");
-    dropTarget = null;
-    drag = null;
-    press = null;
+    pressToDrag(event, scroller, () => {
+      const dragged = selection.chosen.has(name) ? names.filter((n) => selection.chosen.has(n)) : [name];
+      if (!selection.chosen.has(name)) onselect(click(selection, names, names.indexOf(name), {}));
+      const base = (n: string) => n.slice(n.lastIndexOf("/") + 1);
+      return {
+        paths: dragged.map((n) => (path.endsWith("/") ? path + n : `${path}/${n}`)),
+        title: dragged.length === 1 ? base(dragged[0]) : t("files.dragMany", { n: dragged.length }),
+        movable: writable,
+        ondrop: (target, copy) => {
+          if (target.kind === "folder") (copy ? oncopyfolder : ondropfolder)(dragged, target.path);
+          else if (target.kind === "tray") ontray(dragged);
+          else ondropalbum(dragged, target.id);
+        },
+      };
+    });
   }
 
   const selected = $derived(selection.selected);
@@ -424,10 +396,6 @@
   /** One listener for all cells: they come and go while scrolling. A
    * click beside the photos clears the selection, as in the Finder. */
   function onclick(event: MouseEvent) {
-    if (suppressClick) {
-      suppressClick = false;
-      return;
-    }
     const star = (event.target as Element).closest<HTMLElement>("[data-star]");
     const cell = (event.target as Element).closest<HTMLElement>("[data-name]");
     if (star && cell?.dataset.name) {
@@ -496,7 +464,7 @@
 </script>
 
 <div
-  class={["grid", { dragging: drag !== null }]}
+  class={["grid", { dragging: drag.source !== null }]}
   role="grid"
   tabindex="0"
   aria-label={label}
@@ -512,9 +480,6 @@
   {onclick}
   {ondblclick}
   {onpointerdown}
-  {onpointermove}
-  onpointerup={(e) => endDrag(e, true)}
-  onpointercancel={(e) => endDrag(e, false)}
   {oncontextmenu}
   {onkeydown}
 >
@@ -639,11 +604,6 @@
   </div>
 {/if}
 
-{#if drag}
-  <div class="drag-ghost" style:transform="translate({drag.x + 12}px, {drag.y + 12}px)" aria-hidden="true">
-    {drag.names.length === 1 ? drag.names[0].slice(drag.names[0].lastIndexOf("/") + 1) : t("files.dragMany", { n: drag.names.length })}
-  </div>
-{/if}
 
 <style>
   .grid {
@@ -823,23 +783,6 @@
 
   .year.current {
     font-weight: var(--font-weight-semibold);
-  }
-
-  .drag-ghost {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 10;
-    max-width: 240px;
-    padding: var(--space-1) var(--space-2);
-    overflow: hidden;
-    border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    pointer-events: none;
   }
 
   .unreadable {

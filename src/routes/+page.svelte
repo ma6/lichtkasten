@@ -66,6 +66,7 @@
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
+  import DragGhost from "$lib/components/DragGhost.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
@@ -1863,6 +1864,8 @@
       onclose={() => (slideshow = null)}
     />
   {/if}
+
+  <DragGhost />
 
   {#if dropping}
     <div class="drop-overlay" aria-hidden="true">

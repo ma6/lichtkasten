@@ -76,6 +76,7 @@
           class={["album", { selected: current === album.id }]}
           aria-current={current === album.id ? "true" : undefined}
           data-drop-album={album.id}
+          data-drop-label={album.name}
           onclick={() => onopen(album)}
           oncontextmenu={(e) => {
             e.preventDefault();
