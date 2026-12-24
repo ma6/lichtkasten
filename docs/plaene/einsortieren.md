@@ -61,6 +61,15 @@ eine Bibliothek wandert.
 - **Schon einsortiert** merkt sich der Cache (Pfad, Größe, Änderungsdatum),
   damit liegengebliebene Originale nicht bei jedem Durchlauf neu geprüft
   werden. Ist der Cache weg, fängt die Duplikat-Prüfung das ab.
+- **Gedächtnis im Zielordner (#88):** `.lichtkasten-einsortiert` im
+  Wurzelordner jedes Ziels hält die SHA-256 jedes einsortierten Fotos und
+  Videos (eine Zeile je Datei, angehängt; Konfliktkopien der Synchronisation
+  werden mitgelesen). Steht ein Original dort und fehlt seine Kopie im Ziel,
+  wurde sie von Hand gelöscht: nicht kopieren, Original bleiben lassen (nie
+  Papierkorb, es könnte die letzte Kopie sein). Ausweg: „Trotzdem
+  einsortieren“ in Zusammenfassung und Hinweis, „Vergessen …“ in den
+  Einstellungen (Datei in den Papierkorb). Nicht nachträglich erfasst:
+  Was noch im Ziel liegt, kommt über den Duplikat-Vergleich hinzu.
 - **Keine Schleife:** Ein Ziel innerhalb einer Quelle (oder umgekehrt) wird
   abgelehnt.
 - **Überwachung (#60)** läuft, solange Lichtkasten läuft. Eine Datei wird

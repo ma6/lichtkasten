@@ -6,11 +6,13 @@
   import { onMount } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
+  import { ask } from "@tauri-apps/plugin-dialog";
   import { t } from "$lib/i18n/index.svelte";
   import {
     chooseFolder,
     exampleTarget,
     folderName,
+    forgetIntake,
     intake,
     INTAKE_FOLDERS,
     INTAKE_NAMINGS,
@@ -36,6 +38,21 @@
     });
     return () => void stop.then((f) => f());
   });
+
+  /** After "Forget…" (#88): what happened. */
+  let forgotText = $state<string | null>(null);
+
+  async function forget() {
+    const sure = await ask(t("intake.memory.confirm"), {
+      title: t("intake.memory.confirmTitle"),
+      kind: "warning",
+      okLabel: t("intake.memory.confirmOk"),
+      cancelLabel: t("intake.memory.cancel"),
+    });
+    if (!sure) return;
+    const count = await forgetIntake();
+    forgotText = t(count > 0 ? "intake.memory.forgotten" : "intake.memory.nothing");
+  }
 
   async function choosePhotoTarget() {
     const path = await chooseFolder(t("intake.choosePhotoTarget"), s.photoTarget);
@@ -175,6 +192,18 @@
             />
             {t("intake.originals.trash")}
           </label>
+        </div>
+      </li>
+      <li class="row">
+        <div class="row__text">
+          <span class="row__label">{t("intake.memory.label")}</span>
+          <p class="row__hint">{t("intake.memory.hint")}</p>
+          {#if forgotText}
+            <p class="row__hint" role="status">{forgotText}</p>
+          {/if}
+        </div>
+        <div class="row__actions">
+          <button class="button" type="button" onclick={() => void forget()}>{t("intake.memory.forget")}</button>
         </div>
       </li>
     </ul>

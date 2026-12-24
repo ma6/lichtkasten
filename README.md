@@ -206,6 +206,13 @@ originals follow your settings. The settings themselves stay as they are.
 - A file that is in the target already, byte for byte, is not copied again,
   even under another name. A photo that is twice in the source (downloaded
   twice, say) is copied once.
+- A photo you deleted from the target after it was sorted in does not come
+  back, whatever its name or date in the source. Lichtkasten keeps a
+  fingerprint of every photo and video it sorted in, in a hidden file
+  `.lichtkasten-einsortiert` in the target folder, and leaves such photos
+  alone; their originals are never moved to the Trash. The summary says how
+  many were skipped, and **Sort In Anyway** brings them back. **Forget…**
+  under **Settings → Sort In** moves that file to the Trash.
 - A photo and its RAW file (same name, other extension), a Live Photo's
   photo and video and their sidecar files keep one name together.
 - Every copy is checked against the original before it gets its name.
@@ -692,7 +699,9 @@ them together with the photos in the Finder.
   needs it. Everything you set lives in the sidecar files, so nothing is lost.
   Your photos are only read, never changed. It also remembers which
   originals were sorted in already and stayed where they were, so they are
-  not checked again each time. Edited photos you drag out of the window are
+  not checked again each time. What was sorted in for good is remembered in
+  the target folder itself, in `.lichtkasten-einsortiert` (fingerprints of
+  the files, nothing else). Edited photos you drag out of the window are
   rendered there too, and deleted the next time Lichtkasten starts.
 - The lists of saved and recent folders, the photos in the tray, new,
   still empty albums, the people you hid under **People** and the

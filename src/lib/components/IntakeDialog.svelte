@@ -16,6 +16,7 @@
     type IntakeProgress,
     type IntakeReason,
     trashOriginals,
+    intakeAgain,
   } from "$lib/intake.svelte";
 
   interface Props {
@@ -89,11 +90,26 @@
     announce(trashedText);
   }
 
+  /** After "Sort In Anyway" (#88): what it did; the button waits meanwhile. */
+  let againText = $state<string | null>(null);
+  let againRunning = $state(false);
+
+  async function sortInAnyway(paths: string[]) {
+    if (againRunning) return;
+    againRunning = true;
+    againText = t("intake.running");
+    announce(againText);
+    const done = await intakeAgain(source, paths, to).finally(() => (againRunning = false));
+    againText = done ? summary(done) : null;
+    if (againText) announce(againText);
+  }
+
   function summary(done: IntakeDone): string {
     if (done.problem) return t(`intake.problem.${done.problem}`);
     const parts = [t("intake.copied", { count: done.copied, n: n(done.copied) })];
     if (done.same > 0) parts.push(t("intake.same", { count: done.same, n: n(done.same) }));
     if (done.trashed > 0) parts.push(t("intake.trashed", { count: done.trashed, n: n(done.trashed) }));
+    if (done.known.length > 0) parts.push(t("intake.known", { count: done.known.length, n: n(done.known.length) }));
     return parts.join(" ");
   }
 
@@ -158,7 +174,13 @@
       {#if trashedText}
         <p>{trashedText}</p>
       {/if}
+      {#if againText}
+        <p>{againText}</p>
+      {/if}
       <div class="buttons">
+        {#if !result.problem && result.known.length > 0 && (againText === null || againRunning)}
+          <button class="button" type="button" disabled={againRunning} onclick={() => void sortInAnyway(result?.known ?? [])}>{t("intake.again")}</button>
+        {/if}
         {#if !result.problem && result.originals.length > 0 && (trashedText === null || trashing)}
           <button class="button" type="button" disabled={trashing} onclick={() => void trashKept(result?.originals ?? [])}>{t("intake.trashOriginals")}</button>
         {/if}

@@ -809,7 +809,21 @@
     "autoDone_one": "1 file from “{name}” sorted in.",
     "autoProblem": "“{name}” couldn't be sorted in. {problem}",
     "showSettings": "Settings…",
-    "trashOriginals": "Move Originals to Trash"
+    "trashOriginals": "Move Originals to Trash",
+    "known": "{n} files were sorted in before and were skipped.",
+    "known_one": "1 file was sorted in before and was skipped.",
+    "again": "Sort In Anyway",
+    "memory": {
+      "label": "Photos sorted in before",
+      "hint": "Lichtkasten remembers in the target folder what was sorted in, so photos you deleted there do not come back.",
+      "forget": "Forget…",
+      "confirmTitle": "Forget the photos sorted in before?",
+      "confirm": "Photos you deleted from the target folder will be sorted in again next time, as long as their originals are still there.",
+      "confirmOk": "Forget",
+      "cancel": "Cancel",
+      "forgotten": "Lichtkasten has forgotten what was sorted in.",
+      "nothing": "There was nothing to forget."
+    }
   },
   "notice": {
     "close": "Close"

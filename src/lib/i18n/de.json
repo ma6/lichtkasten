@@ -809,7 +809,21 @@
     "autoDone_one": "1 Datei aus „{name}“ einsortiert.",
     "autoProblem": "„{name}“ konnte nicht einsortiert werden. {problem}",
     "showSettings": "Einstellungen …",
-    "trashOriginals": "Originale in den Papierkorb legen"
+    "trashOriginals": "Originale in den Papierkorb legen",
+    "known": "{n} Dateien waren schon einmal einsortiert und wurden übersprungen.",
+    "known_one": "1 Datei war schon einmal einsortiert und wurde übersprungen.",
+    "again": "Trotzdem einsortieren",
+    "memory": {
+      "label": "Schon einsortierte Fotos",
+      "hint": "Lichtkasten merkt sich im Zielordner, was schon einmal einsortiert war. So kommen Fotos, die du dort gelöscht hast, nicht wieder.",
+      "forget": "Vergessen …",
+      "confirmTitle": "Schon einsortierte Fotos vergessen?",
+      "confirm": "Fotos, die du im Zielordner gelöscht hast, werden dann beim nächsten Einsortieren wieder übernommen, solange ihre Originale noch da sind.",
+      "confirmOk": "Vergessen",
+      "cancel": "Abbrechen",
+      "forgotten": "Lichtkasten hat vergessen, was schon einsortiert war.",
+      "nothing": "Es gab nichts zu vergessen."
+    }
   },
   "notice": {
     "close": "Schließen"

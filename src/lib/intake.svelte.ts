@@ -72,6 +72,8 @@ export interface IntakeDone {
   targets: string[];
   /** Originals that are in place now and stayed where they were. */
   originals: string[];
+  /** Left alone: sorted in before and deleted from the target since (#88). */
+  known: string[];
 }
 
 export interface IntakeTrashed {
@@ -83,6 +85,18 @@ export interface IntakeTrashed {
 export async function trashOriginals(paths: string[]): Promise<IntakeTrashed> {
   if (!isTauri()) return { trashed: 0, kept: [] };
   return invoke<IntakeTrashed>("intake_trash_originals", { paths });
+}
+
+/** "Sort In Anyway" (#88): sorts in `paths` from `folder` all the same. */
+export async function intakeAgain(folder: string, paths: string[], to: string | null = null): Promise<IntakeDone | null> {
+  if (!isTauri()) return null;
+  return invoke<IntakeDone>("intake_again", { folder, paths, to });
+}
+
+/** "Forget" in the settings (#88): how many memory files went to the Trash. */
+export async function forgetIntake(): Promise<number> {
+  if (!isTauri()) return 0;
+  return invoke<number>("intake_forget");
 }
 
 export const intake = $state<{ settings: IntakeSettings }>({ settings: { ...DEFAULT_INTAKE } });

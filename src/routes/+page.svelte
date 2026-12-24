@@ -100,6 +100,7 @@
     loadIntake,
     showIntakeSettings,
     trashOriginals,
+    intakeAgain,
     type IntakeDone,
     type IntakeTrashed,
     type IntakePreview,
@@ -1303,9 +1304,10 @@
       showNotice(t("intake.autoProblem", { name, problem: t(`intake.problem.${done.problem}`) }), [settingsAction], true);
       return;
     }
-    if (done.copied === 0 && done.kept.length === 0) return;
+    if (done.copied === 0 && done.kept.length === 0 && done.known.length === 0) return;
     const parts = done.copied > 0 ? [t("intake.autoDone", { count: done.copied, n: formatNumber(done.copied, i18n.locale), name })] : [];
     parts.push(...keptTexts(done.kept));
+    if (done.known.length > 0) parts.push(t("intake.known", { count: done.known.length, n: formatNumber(done.known.length, i18n.locale) }));
     const target = done.targets[0];
     const actions: NoticeAction[] = [];
     if (target) {
@@ -1316,7 +1318,25 @@
       const originals = done.originals;
       actions.push({ label: t("intake.trashOriginals"), run: () => void trashOriginalsAndTell(originals) });
     }
+    if (done.known.length > 0) {
+      const { source, known } = done;
+      actions.push({ label: t("intake.again"), run: () => void sortInAnywayAndTell(source, known) });
+    }
     showNotice(parts.join(" "), actions, true);
+  }
+
+  /** "Sort In Anyway" from the notice (#88). */
+  async function sortInAnywayAndTell(source: string, paths: string[]) {
+    showNotice(t("intake.running"), [], true);
+    const done = await intakeAgain(source, paths);
+    if (!done) return;
+    if (done.problem) {
+      showNotice(t("intake.autoProblem", { name: folderName(source), problem: t(`intake.problem.${done.problem}`) }), [], true);
+      return;
+    }
+    const parts = [t("intake.autoDone", { count: done.copied, n: formatNumber(done.copied, i18n.locale), name: folderName(source) })];
+    parts.push(...keptTexts(done.kept));
+    showNotice(parts.join(" "), [], true);
   }
 
   /** Why files stayed, one sentence per reason. */
