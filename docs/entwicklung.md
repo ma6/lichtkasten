@@ -510,8 +510,8 @@ werden einmal neu gelesen) und schickt `motion` mit `index://updated`.
 `lk-video://…?motion=1` liefert nur den Videoteil als eigene Datei.
 Einsortieren (`Group.motion`) hängt bei Namen nach Datum `.MP` vor die
 Endung. Im Frontend: Ringe in `PhotoGrid`, nach 400 ms Verweilen spielt dort
-ein `video.motion` in der Zelle; in `SingleView` nur auf Anforderung (#89): Knopf
-`play-live` in der Leiste, Klick auf `live-badge` oder L. Die URL baut `src/lib/view/motion.ts`.
+ein `video.motion` in der Zelle; in `SingleView` nur auf Anforderung (#89): Klick auf
+`live-badge` (sitzt in der Ecke des Fotos, `badgeAt` aus `shown`) oder L. Die URL baut `src/lib/view/motion.ts`.
 
 **Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
 den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.

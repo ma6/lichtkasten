@@ -566,9 +566,7 @@
   },
   "live": {
     "label": "Live Photo",
-    "play": "Play the motion (L)",
-    "playShort": "Play",
-    "stop": "Stop"
+    "play": "Play the motion (L)"
   },
   "map": {
     "title": "Map",

@@ -155,11 +155,22 @@
   /** The motion of the photo shown is playing. */
   let moving = $state(false);
   const isLive = $derived(!!entry && (!!entry.live || !!entry.motion));
-  // Only on request (#89): "Play" in the bar, the badge on the photo or L.
+  // Only on request (#89): the button in the photo's corner or L.
   // Leafing through stays calm.
   $effect(() => {
     void entry?.name;
     moving = false;
+  });
+
+  /** The Live Photo button sits in the top left corner of the photo itself,
+   * not of the window, so it is in view also beside a portrait photo. */
+  const badgeAt = $derived.by(() => {
+    const inset = 12;
+    if (!shown) return { x: inset, y: inset };
+    return {
+      x: Math.max(inset, (viewWidth - shown.width) / 2 + panX + inset),
+      y: Math.max(inset, (viewHeight - shown.height) / 2 + panY + inset),
+    };
   });
 
   /** The video of a Live Photo next to it, or the one inside a Motion Photo. */
@@ -453,19 +464,6 @@
       {/if}
     </div>
     <div class="tools">
-    {#if entry && isLive && !isVideo && !failed}
-      <button
-        class={["button", "play-live", { moving }]}
-        type="button"
-        aria-pressed={moving}
-        title={t("live.play")}
-        disabled={zoomed}
-        onclick={() => (moving = !moving)}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
-        {moving ? t("live.stop") : t("live.playShort")}
-      </button>
-    {/if}
     {#if entry && !isVideo}
       <button
         class="button"
@@ -611,13 +609,19 @@
       <button
         class={["live-badge", { moving }]}
         type="button"
+        style:left="{badgeAt.x}px"
+        style:top="{badgeAt.y}px"
         title={t("live.play")}
-        aria-label={t("live.play")}
         aria-pressed={moving}
         onclick={() => (moving = !moving)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
         {t("live.label")}
+        {#if moving}
+          <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /></svg>
+        {:else}
+          <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor" /></svg>
+        {/if}
       </button>
     {/if}
 
@@ -724,25 +728,8 @@
     background: var(--window);
   }
 
-  .play-live {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .play-live svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .play-live.moving {
-    color: var(--accent-ink);
-  }
-
   .live-badge {
     position: absolute;
-    left: var(--space-3);
-    top: var(--space-3);
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -760,6 +747,11 @@
   .live-badge svg {
     width: 18px;
     height: 18px;
+  }
+
+  .live-badge svg.state {
+    width: 12px;
+    height: 12px;
   }
 
   .live-badge.moving {
