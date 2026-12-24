@@ -9,7 +9,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import { i18n, t } from "$lib/i18n/index.svelte";
-  import { formatNumber } from "$lib/format";
+  import { formatNumber, formatPercent } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import { loadSettings, setSetting, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
@@ -159,6 +159,8 @@
   let editView = $state<ReturnType<typeof EditView>>();
   /** The photos the export dialog (#25) is open for, as full paths. */
   let exporting = $state<string[] | null>(null);
+  /** The video shown can be trimmed (#81): the single view says so. */
+  let videoTrimmable = $state(false);
   /** The photos of the print dialog (#82), while it is open. */
   let printing = $state<PrintPhoto[] | null>(null);
   /** The pages handed to the system print dialog. */
@@ -466,6 +468,7 @@
       copyEnabled: editing === null && copyTarget() !== null,
       exportEnabled: editing === null && exportTargets().length > 0,
       printEnabled: editing === null && exportTargets().length > 0,
+      trimEnabled: editing === null && viewing && videoTrimmable,
       slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
       cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
     };
@@ -1159,6 +1162,45 @@
     setTimeout(clear, error !== null ? 0 : 10 * 60_000);
   }
 
+  // --- Trim (#81) -------------------------------------------------------------
+
+  type TrimEvent = { event: "started" } | { event: "progress"; data: { fraction: number } };
+
+  /** "Save as Copy…" of the trim bar: asks where, writes, tells. True once saved. */
+  async function trimAndTell(start: number, end: number): Promise<boolean> {
+    const name = folder.selected;
+    if (name === null || !isTauri()) return false;
+    const cancel = { label: t("trim.cancel"), run: () => void invoke("cancel_trim") };
+    const onEvent = new Channel<TrimEvent>();
+    // In steps of a tenth, so the screen reader is not flooded.
+    let shown = -1;
+    onEvent.onmessage = (message) => {
+      const step = Math.floor((message.event === "progress" ? message.data.fraction : 0) * 10) / 10;
+      if (step === shown) return;
+      shown = step;
+      showNotice(t("trim.progress", { percent: formatPercent(step, i18n.locale) }), [cancel], true);
+    };
+    try {
+      const copy = await invoke<string | null>("trim_video", {
+        path: pathOf(name),
+        start,
+        end,
+        suffix: t("trim.suffix"),
+        title: t("trim.saveTitle"),
+        onEvent,
+      });
+      if (copy === null) return false;
+      void refreshFolder();
+      const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [copy]) };
+      showNotice(t("trim.saved", { name: baseName(copy) }), [reveal]);
+      return true;
+    } catch (error) {
+      const known = ["notFound", "readOnly", "unreadable", "exists", "cancelled"].includes(String(error));
+      showNotice(t(`trim.error.${known ? String(error) : "other"}`));
+      return false;
+    }
+  }
+
   type ExportEvent =
     | { event: "progress"; data: { done: number; total: number } }
     | { event: "finished"; data: { written: string[]; failed: { path: string; error: string }[]; cancelled: boolean } };
@@ -1646,6 +1688,7 @@
       listen("menu://save-copy", () => void saveCopyAndTell()),
       listen("menu://export", () => startExport()),
       listen("menu://print", () => startPrint()),
+      listen("menu://trim", () => singleView?.startTrim()),
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
       listen("menu://intake", () => void startIntake()),
@@ -1863,6 +1906,8 @@
         onedit={() => void startEdit()}
         onshowplace={showPlace}
         onshowperson={showPerson}
+        ontrim={trimAndTell}
+        ontrimmable={(ok) => (videoTrimmable = ok)}
       />
     {:else}
       <header class="folder-head">

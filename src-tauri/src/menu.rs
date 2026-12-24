@@ -54,6 +54,8 @@ pub const ROTATE_RIGHT_ID: &str = "rotate:right";
 pub const ROTATE_LEFT_ID: &str = "rotate:left";
 pub const ROTATE_PREFIX: &str = "rotate:";
 pub const REVERT_ID: &str = "revert";
+/// "Trim…" for the video shown (#81): the frontend opens the trim bar.
+pub const TRIM_ID: &str = "trim";
 /// File › Save as Copy…, Export… (#24, #25); the frontend does it.
 pub const SAVE_COPY_ID: &str = "save-copy";
 pub const EXPORT_ID: &str = "export";
@@ -128,6 +130,8 @@ pub struct MenuState {
     pub export_enabled: bool,
     /// Photos are chosen or shown that may be printed.
     pub print_enabled: bool,
+    /// A playable video is shown that may be trimmed.
+    pub trim_enabled: bool,
     /// There are photos to show in a slideshow.
     pub slideshow_enabled: bool,
     /// A folder with photos is open and Tidy Up works on this system.
@@ -212,6 +216,7 @@ pub struct Labels {
     pub rotate_right: &'static str,
     pub rotate_left: &'static str,
     pub revert: &'static str,
+    pub trim: &'static str,
     pub window: &'static str,
     pub minimize: &'static str,
     pub zoom: &'static str,
@@ -274,6 +279,7 @@ pub fn labels(lang: Lang) -> Labels {
             rotate_right: "Nach rechts drehen",
             rotate_left: "Nach links drehen",
             revert: "Auf Original zurücksetzen",
+            trim: "Video kürzen\u{202f}…",
             window: "Fenster",
             minimize: "Im Dock ablegen",
             zoom: "Zoomen",
@@ -333,6 +339,7 @@ pub fn labels(lang: Lang) -> Labels {
             rotate_right: "Rotate Clockwise",
             rotate_left: "Rotate Anticlockwise",
             revert: "Revert to Original",
+            trim: "Trim Video…",
             window: "Window",
             minimize: "Minimize",
             zoom: "Zoom",
@@ -479,6 +486,8 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, ROTATE_LEFT_ID, l.rotate_left, state.rotate_enabled, Some("CmdOrCtrl+Alt+R"))?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, REVERT_ID, l.revert, state.revert_enabled, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, TRIM_ID, l.trim, state.trim_enabled, Some("CmdOrCtrl+T"))?,
         ],
     )?;
 
@@ -608,11 +617,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.print, de.cleanup, de.intake, de.intake_to] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.print, de.trim, de.cleanup, de.intake, de.intake_to] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.print, en.cleanup, en.intake, en.intake_to] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.print, en.trim, en.cleanup, en.intake, en.intake_to] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

@@ -27,6 +27,7 @@ mod thumbs;
 mod trash;
 mod tray;
 mod video;
+mod video_trim;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -183,6 +184,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::SAVE_COPY_ID, state.copy_enabled),
             (menu::EXPORT_ID, state.export_enabled),
             (menu::PRINT_ID, state.print_enabled),
+            (menu::TRIM_ID, state.trim_enabled),
             (menu::SLIDESHOW_ID, state.slideshow_enabled),
             (menu::CLEANUP_ID, state.cleanup_enabled && cfg!(target_os = "macos")),
         ] {
@@ -480,6 +482,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://save-copy", ());
             } else if id == menu::EXPORT_ID {
                 let _ = app.emit_to("main", "menu://export", ());
+            } else if id == menu::TRIM_ID {
+                let _ = app.emit_to("main", "menu://trim", ());
             } else if id == menu::PRINT_ID {
                 let _ = app.emit_to("main", "menu://print", ());
             } else if id == menu::SLIDESHOW_ID {
@@ -561,6 +565,8 @@ pub fn run() {
             edit::collage::save_collage,
             edit::export::export_photos,
             edit::export::cancel_export,
+            video_trim::trim_video,
+            video_trim::cancel_trim,
             cleanup::analyze_photos,
             cleanup::cancel_analysis,
             cleanup::cleanup_plan,

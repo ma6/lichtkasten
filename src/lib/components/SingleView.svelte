@@ -15,6 +15,8 @@
   import type { Entry } from "$lib/folder/folder.svelte";
   import PhotoInfo, { type Captioning, type Tagging } from "$lib/components/PhotoInfo.svelte";
   import StarRating from "$lib/components/StarRating.svelte";
+  import TrimBar from "$lib/components/TrimBar.svelte";
+  import { canTrim, type TrimRange } from "$lib/view/trim";
   import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
@@ -63,6 +65,10 @@
     onshowplace?: (lat: number, lon: number) => void;
     /** A click on a name in the details (#53). */
     onshowperson?: (person: Person) => void;
+    /** "Save as Copy…" of the trim bar (#81); resolves true once saved. */
+    ontrim?: (start: number, end: number) => Promise<boolean>;
+    /** Whether the video shown can be trimmed now (for the menu). */
+    ontrimmable?: (trimmable: boolean) => void;
   }
 
   let {
@@ -83,6 +89,8 @@
     onedit = () => {},
     onshowplace,
     onshowperson,
+    ontrim,
+    ontrimmable = () => {},
   }: Props = $props();
 
   /** Formats WebKit shows itself, sent unchanged (see WEB_FORMATS in Rust). */
@@ -106,6 +114,10 @@
   let duration = $state(0);
   /** WebKit cannot play this video (codec): offer the default app. */
   let unplayable = $state(false);
+  /** The trim bar is open (#81). */
+  let trimming = $state(false);
+  /** The trimmed copy is being written. */
+  let trimBusy = $state(false);
 
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio;
   const index = $derived(entries.findIndex((e) => e.name === name));
@@ -180,6 +192,7 @@
       currentTime = 0;
       duration = 0;
       unplayable = false;
+      trimming = false;
       announce(`${current.name}, ${position}`);
       if (current.kind !== "video" && isTauri()) {
         void invoke<[number, number] | null>("photo_size", { path: fullPath(current.name) }).then((size) => {
@@ -192,6 +205,26 @@
       }
     });
   });
+
+  const trimmable = $derived(isVideo && !unplayable && !!ontrim && canTrim(duration));
+  $effect(() => ontrimmable(trimmable));
+
+  /** ⌘T and the scissors button: the trim bar for the video shown. */
+  export function startTrim() {
+    if (!trimmable) return;
+    player?.pause();
+    trimming = true;
+  }
+
+  async function saveTrim(range: TrimRange) {
+    if (!ontrim || trimBusy) return;
+    trimBusy = true;
+    try {
+      if (await ontrim(range.start, range.end)) trimming = false;
+    } finally {
+      trimBusy = false;
+    }
+  }
 
   // The grid's current photo was removed (Trash) and nothing is left.
   $effect(() => {
@@ -279,6 +312,11 @@
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape" && trimming) {
+      event.preventDefault();
+      trimming = false;
+      return;
+    }
     if (/^[0-5]$/.test(event.key)) {
       event.preventDefault();
       onrate(Number(event.key));
@@ -504,7 +542,21 @@
                 }}
               />
               <span class="time">{clock(duration)}</span>
+              {#if trimmable && !trimming}
+                <button class="button" type="button" onclick={startTrim} aria-label={t("trim.open")} title={t("trim.open")}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="4" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.4" />
+                    <circle cx="12" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.4" />
+                    <path d="M5.4 10.6 12 2.5M10.6 10.6 4 2.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+                  </svg>
+                </button>
+              {/if}
             </div>
+            {#if trimming}
+              <div class="controls trimbar">
+                <TrimBar {duration} {player} busy={trimBusy} onsave={(range) => void saveTrim(range)} oncancel={() => (trimming = false)} />
+              </div>
+            {/if}
           {/if}
         {:else}
         {#key entry.name}
@@ -766,6 +818,12 @@
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--surface) 85%, transparent);
     border: var(--border-width) solid var(--separator);
+  }
+
+  /* Above the playback controls while trimming. */
+  .controls.trimbar {
+    bottom: calc(var(--space-4) + var(--control-height) + 2 * var(--space-2) + var(--space-2) + 2 * var(--border-width));
+    width: min(720px, calc(100% - 2 * var(--space-6)));
   }
 
   .controls svg {

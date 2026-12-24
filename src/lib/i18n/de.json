@@ -839,5 +839,28 @@
     "cancel": "Abbrechen",
     "run": "Drucken …",
     "failed": "Das Drucken ließ sich nicht starten."
+  },
+  "trim": {
+    "open": "Video kürzen",
+    "label": "Video kürzen",
+    "start": "Anfang",
+    "end": "Ende",
+    "length": "Länge {time}",
+    "preview": "Vorschau",
+    "stop": "Anhalten",
+    "cancel": "Abbrechen",
+    "save": "Als Kopie sichern …",
+    "suffix": "gekürzt",
+    "saveTitle": "Gekürzte Kopie sichern",
+    "progress": "Gekürzte Kopie wird gesichert … {percent}",
+    "saved": "„{name}“ gesichert",
+    "error": {
+      "notFound": "Das Video ist nicht mehr da.",
+      "readOnly": "In diesen Ordner kann Lichtkasten nicht schreiben. Wähle einen anderen.",
+      "unreadable": "Dieses Video lässt sich nicht kürzen.",
+      "exists": "Eine Datei mit diesem Namen gibt es schon. Lichtkasten ersetzt keine Dateien, wähle einen anderen Namen.",
+      "cancelled": "Kürzen abgebrochen.",
+      "other": "Die gekürzte Kopie ließ sich nicht sichern."
+    }
   }
 }

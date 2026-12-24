@@ -117,6 +117,7 @@ src-tauri/               Rust-Kern
   src/thumbs/            Vorschaubilder: ImageBackend (macos.rs: ImageIO, AVFoundation), Cache, Warteschlange, lk-thumb, lk-image
   src/edit/              Bearbeiten: Rezept (mod.rs), Rendern mit Core Image (macos.rs), Vorschau, Drehen, neue Dateien (export.rs)
   src/video.rs           Videos über lk-video mit HTTP-Range
+  src/video_trim.rs      Videos kürzen: AVAssetExportSession ohne Neukodieren, Kopie daneben
   src/awake.rs           Bildschirm wach halten während der Diashow
   src/cleanup/           Aufräumen: Messen (measure.rs, rein), Vision (macos.rs), Gruppen, Vorschlag, Befehle (mod.rs)
   Info.plist, InfoPlist/ Texte der Rückfragen von macOS zum Dateizugriff, de/en
@@ -517,6 +518,17 @@ mit dem Papier. Die Fotos kommen über `lk-image` mit `&e=` (bearbeitet wie
 beim Export). Sind alle geladen, öffnet `print_page` (`WebviewWindow::print`,
 WKWebView `printOperationWithPrintInfo`) den Druckdialog von macOS.
 `--paper`/`--paper-text` sind in beiden Schemata weiß und schwarz.
+
+**Videos kürzen (#81):** `video_trim.rs`. `AVAssetExportSession` mit
+`AVAssetExportPresetPassthrough` und `timeRange` kopiert den Bereich ohne
+Neukodieren (der Anfang rastet auf das Schlüsselbild davor), Container wie
+das Original (mov, mp4, m4v). Geschrieben wird in eine versteckte Datei im
+Zielordner, dann per `hard_link` (sonst `create_new` und Kopieren) an den
+Namen: nie überschreiben. `clip.mov.xmp` eines anderen Programms geht als
+`clip (gekürzt).mov.xmp` mit. Die Leiste ist `TrimBar.svelte`, die Regeln
+für die Griffe stehen rein in `src/lib/view/trim.ts`. Der echte Test
+(`cargo test trims_a_real_video -- --ignored`) erzeugt sein Video mit
+`scripts/make-test-video.swift`.
 
 **An diesem Tag (#83):** `onThisDay` in `timeline.ts` sucht aus den
 Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag

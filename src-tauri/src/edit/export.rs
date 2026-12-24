@@ -81,7 +81,7 @@ pub struct ExportOptions {
 
 /// `stem (suffix).ext`, then `stem (suffix 2).ext` …: the names "Save as
 /// Copy" tries in turn.
-fn copy_names<'a>(stem: &'a str, suffix: &'a str, ext: &'a str) -> impl Iterator<Item = String> + 'a {
+pub(crate) fn copy_names<'a>(stem: &'a str, suffix: &'a str, ext: &'a str) -> impl Iterator<Item = String> + 'a {
     (1..).map(move |n| if n == 1 { format!("{stem} ({suffix}).{ext}") } else { format!("{stem} ({suffix} {n}).{ext}") })
 }
 

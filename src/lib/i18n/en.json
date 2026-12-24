@@ -839,5 +839,28 @@
     "cancel": "Cancel",
     "run": "Print…",
     "failed": "Printing could not be started."
+  },
+  "trim": {
+    "open": "Trim video",
+    "label": "Trim video",
+    "start": "Start",
+    "end": "End",
+    "length": "Length {time}",
+    "preview": "Preview",
+    "stop": "Stop",
+    "cancel": "Cancel",
+    "save": "Save as Copy…",
+    "suffix": "trimmed",
+    "saveTitle": "Save Trimmed Copy",
+    "progress": "Saving trimmed copy… {percent}",
+    "saved": "“{name}” saved",
+    "error": {
+      "notFound": "The video is no longer there.",
+      "readOnly": "Lichtkasten cannot write to this folder. Choose another one.",
+      "unreadable": "This video cannot be trimmed.",
+      "exists": "A file of this name exists already. Lichtkasten never replaces files: choose another name.",
+      "cancelled": "Trimming cancelled.",
+      "other": "The trimmed copy could not be saved."
+    }
   }
 }

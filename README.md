@@ -416,6 +416,16 @@ another point, Esc returns to the grid. If a video uses a format the Mac
 cannot play there, **Open with Default App** hands it to the app your Mac
 uses for it.
 
+To keep only part of a video, click the scissors in the bar or choose
+**Image → Trim Video…** (⌘T). Drag the two handles (or use the arrow keys,
+with ⇧ for whole seconds) to the new start and end; the video jumps to the
+handle you move, and **Preview** plays just that part. **Save as Copy…**
+proposes “clip (trimmed).mov” next to the original. The copy keeps the
+format and the quality, since the video is not encoded again, so it is
+ready in a moment; its start may lie a fraction of a second earlier than
+the handle. The original stays as it is, and an existing file is never
+replaced.
+
 ### Live Photos and Motion Photos
 
 Photos that move are shown as one photo with a small rings symbol in the
