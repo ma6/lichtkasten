@@ -728,34 +728,45 @@
     background: var(--window);
   }
 
+  /* Over the photo, light and dark alike: white on a dark glass, as the
+     overlays of a video player, so it stands out on any photo. */
   .live-badge {
     position: absolute;
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    height: var(--control-height);
-    padding: 0 var(--space-3);
+    height: 36px;
+    padding: 0 var(--space-4) 0 var(--space-3);
     font: inherit;
-    font-weight: var(--font-weight-medium);
-    color: var(--text);
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
-    border: var(--border-width) solid var(--separator);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    color: var(--slideshow-text);
+    background: color-mix(in srgb, var(--slideshow) 60%, transparent);
+    border: 0;
     border-radius: 999px;
+    box-shadow: 0 1px 6px color-mix(in srgb, var(--slideshow) 40%, transparent);
+    backdrop-filter: blur(8px);
     cursor: default;
+    transition: background var(--duration-fast) var(--easing);
+  }
+
+  .live-badge:hover {
+    background: color-mix(in srgb, var(--slideshow) 75%, transparent);
   }
 
   .live-badge svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 
   .live-badge svg.state {
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
   }
 
   .live-badge.moving {
-    color: var(--accent-ink);
+    background: var(--accent);
+    color: var(--accent-text);
   }
 
   .live-badge:focus-visible {
