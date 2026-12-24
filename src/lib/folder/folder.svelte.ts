@@ -539,6 +539,7 @@ type Step =
   | { kind: "tags"; folder: string; previous: [string, string[]][] }
   | { kind: "rename"; folder: string; from: string; to: string }
   | { kind: "move"; moves: { from: string; to: string }[] }
+  | { kind: "copy"; copies: string[] }
   | { kind: "edit"; folder: string; name: string; before: Recipe | null }
   | { kind: "rotate"; folder: string; names: string[]; quarters: number };
 
@@ -635,6 +636,7 @@ export type UndoResult =
   | { kind: "tags"; names: string[] }
   | { kind: "rename"; ok: boolean; name: string }
   | { kind: "move"; back: number; failed: number }
+  | { kind: "copy"; trashed: number }
   | { kind: "edit"; ok: boolean; names: string[] }
   | { kind: "nothing" };
 
@@ -681,6 +683,21 @@ export async function undoLast(): Promise<UndoResult> {
     }
     await refreshFolder();
     return { kind: "move", back, failed };
+  }
+  if (step.kind === "copy") {
+    // Copies go to the Trash, never away for good.
+    let trashed = 0;
+    const byDir = new Map<string, string[]>();
+    for (const copy of step.copies) byDir.set(parentOf(copy), [...(byDir.get(parentOf(copy)) ?? []), baseName(copy)]);
+    for (const [dir, names] of byDir) {
+      try {
+        trashed += isTauri() ? (await invoke<string[]>("trash_photos", { folder: dir, names })).length : 0;
+      } catch {
+        // Gone or read-only meanwhile: what is left stays.
+      }
+    }
+    await refreshFolder();
+    return { kind: "copy", trashed };
   }
   if (step.kind === "tags") {
     const names = step.previous.map(([n]) => n);
@@ -878,6 +895,20 @@ export async function movePaths(paths: string[], target: string): Promise<MoveRe
   const failed = results.filter((r) => r.error !== null).map((r) => ({ name: r.from, error: r.error as FileError }));
   if (done.length > 0) {
     remember({ kind: "move", moves: done.map((r) => ({ from: r.from, to: r.to as string })) });
+    void refreshFolder();
+  }
+  return { moved: done.map((r) => r.from), failed };
+}
+
+/** Copies photos into `target` (⌥-drag onto a folder, #74); ⌘Z puts the
+ * copies in the Trash. `moved` names the originals by their paths. */
+export async function copyPaths(paths: string[], target: string): Promise<MoveResult> {
+  if (paths.length === 0 || !isTauri()) return { moved: [], failed: [] };
+  const results = await invoke<Moved[]>("copy_photos", { paths, target });
+  const done = results.filter((r) => r.to !== null);
+  const failed = results.filter((r) => r.error !== null).map((r) => ({ name: r.from, error: r.error as FileError }));
+  if (done.length > 0) {
+    remember({ kind: "copy", copies: done.map((r) => r.to as string) });
     void refreshFolder();
   }
   return { moved: done.map((r) => r.from), failed };

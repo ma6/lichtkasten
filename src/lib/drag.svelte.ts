@@ -11,6 +11,7 @@
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "$lib/i18n/index.svelte";
 
 export type DropTarget =
   | { kind: "folder"; path: string; name: string }
@@ -66,6 +67,14 @@ export function targetOf(element: Element | null): { element: HTMLElement; targe
 export function accepts(target: DropTarget | null, movable: boolean, copy: boolean): boolean {
   if (!target) return false;
   return target.kind !== "folder" || movable || copy;
+}
+
+/** What the label at the pointer says (#74): what a drop here does. */
+export function labelFor(title: string, target: DropTarget | null, copy: boolean): string {
+  if (!target) return title;
+  if (target.kind === "tray") return t("drag.toTray");
+  if (target.kind === "album") return t("drag.toAlbum", { album: target.name });
+  return t(copy ? "drag.copyTo" : "drag.moveTo", { folder: target.name });
 }
 
 let marked: HTMLElement | null = null;

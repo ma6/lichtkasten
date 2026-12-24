@@ -169,10 +169,13 @@ selected photo in a field under its thumbnail. Type the new name and press
 Return; Esc keeps the old one. The extension stays as it is.
 
 **File → Move To…** asks for a folder and moves the selected photos there.
-You can also drag photos from the grid onto a folder in the sidebar.
-Lichtkasten never overwrites a file: if the name is taken, the photo stays
-where it is and you are told why. Sidecar files go along in both cases, and
-**Edit → Undo** (⌘Z) or **Undo** in the notice puts everything back.
+You can also drag photos from the grid onto a folder in the sidebar; hold
+⌥ (Option) while you let go to copy them there instead, stars and tags
+included. The label at the pointer says what will happen. Esc cancels the
+drag. Lichtkasten never overwrites a file: if the name is taken, the photo
+stays where it is and you are told why. Sidecar files go along in both cases, and
+**Edit → Undo** (⌘Z) or **Undo** in the notice puts everything back; for
+a copy, it moves the copy to the Trash.
 
 ### Sort in photos
 

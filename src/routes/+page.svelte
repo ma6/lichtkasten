@@ -36,6 +36,7 @@
     commonTags,
     movePhotos,
     movePaths,
+    copyPaths,
     renamePhoto,
     renamed,
     loadRecipe,
@@ -298,7 +299,14 @@
     else if (done.kind === "rename")
       showNotice(done.ok ? t("files.undoneRename", { name: done.name }) : t("files.undoFailed"));
     else if (done.kind === "edit") showNotice(done.ok ? t("edit.undoneEdit") : t("edit.failed"));
-    else if (done.kind === "move") {
+    else if (done.kind === "copy") {
+      refreshStats(folder.path);
+      showNotice(
+        done.trashed === 0
+          ? t("files.error.other")
+          : t("files.undoneCopy", { count: done.trashed, n: formatNumber(done.trashed, i18n.locale) }),
+      );
+    } else if (done.kind === "move") {
       refreshStats(folder.path);
       showNotice(
         done.failed > 0 && done.back === 0
@@ -755,8 +763,14 @@
     tellMoved(result, target);
   }
 
-  /** The notice after moving; `result` names photos by name or path. */
-  function tellMoved(result: MoveResult, target: string) {
+  /** ⌥-drag onto a folder (#74): copies, the originals stay. */
+  async function copyPathsAndTell(paths: string[], target: string) {
+    const result = await copyPaths(paths, target);
+    tellMoved(result, target, true);
+  }
+
+  /** The notice after moving or copying; `result` names photos by name or path. */
+  function tellMoved(result: MoveResult, target: string, copied = false) {
     refreshStats(target);
     const where = target.slice(target.lastIndexOf("/") + 1) || target;
     const n = result.moved.length;
@@ -769,7 +783,7 @@
     const reveal = { label: t("files.showInFinder"), run: () => void onPaths("reveal_paths", [target]) };
     if (result.failed.length > 0) {
       showNotice(
-        t("files.movedSome", {
+        t(copied ? "files.copiedSome" : "files.movedSome", {
           n: formatNumber(n, i18n.locale),
           failed: formatNumber(result.failed.length, i18n.locale),
         }),
@@ -777,7 +791,12 @@
       );
     } else {
       showNotice(
-        t("files.moved", { count: n, n: formatNumber(n, i18n.locale), name: baseName(result.moved[0]), folder: where }),
+        t(copied ? "files.copied" : "files.moved", {
+          count: n,
+          n: formatNumber(n, i18n.locale),
+          name: baseName(result.moved[0]),
+          folder: where,
+        }),
         [undoAction(), reveal],
       );
     }
@@ -789,12 +808,13 @@
       paths,
       title: paths.length === 1 ? baseName(paths[0]) : t("files.dragMany", { n: paths.length }),
       movable,
-      ondrop: (target) => {
+      ondrop: (target, copy) => {
         if (target.kind === "tray") void addToTray(paths);
         else if (target.kind === "album") {
           const album = albums.list.find((a) => a.id === target.id);
           if (album) void albumAndTell(paths, album);
-        } else void movePathsAndTell(paths, target.path);
+        } else if (copy) void copyPathsAndTell(paths, target.path);
+        else void movePathsAndTell(paths, target.path);
       },
     };
   }
@@ -1805,6 +1825,7 @@
             {renaming}
             onrenamed={(name, stem) => void onRenamed(name, stem)}
             ondropfolder={(names, target) => void moveAndTell(names, target)}
+            oncopyfolder={(names, target) => void copyPathsAndTell(names.map(pathOf), target)}
             ontray={(names) => void trayAndTell(names)}
             ondropalbum={(names, id) => {
               const album = albums.list.find((a) => a.id === id);

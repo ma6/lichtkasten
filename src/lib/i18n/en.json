@@ -295,7 +295,18 @@
       "readOnly": "This folder is read-only, so Lichtkasten can’t rename or move anything in it.",
       "notFound": "The photo is no longer there. Maybe it was moved or deleted in the Finder.",
       "other": "That didn’t work. Try again."
-    }
+    },
+    "copied": "Copied {n} photos to “{folder}”.",
+    "copied_one": "Copied “{name}” to “{folder}”.",
+    "copiedSome": "Copied {n} photos; {failed} weren’t because files with those names are already there or they’re gone.",
+    "undoneCopy": "The {n} copies are in the Trash now.",
+    "undoneCopy_one": "The copy is in the Trash now."
+  },
+  "drag": {
+    "moveTo": "Move to “{folder}”",
+    "copyTo": "Copy to “{folder}”",
+    "toAlbum": "Add to album “{album}”",
+    "toTray": "Add to tray"
   },
   "tray": {
     "title": "Tray",

@@ -50,8 +50,11 @@ jede Funktion:
 5. **Originaldateien werden nie verändert.** Kein Schreiben in Bilddateien,
    auch nicht in deren Metadaten. Verschieben, Umbenennen und Löschen nur auf
    ausdrücklichen Befehl, Löschen nur in den Papierkorb. Neue Bilddateien
-   entstehen nur durch „Exportieren“, „Als Kopie speichern“ oder
-   „Einsortieren“, nie unter dem Namen eines Originals.
+   entstehen nur durch „Exportieren“, „Als Kopie speichern“, „Einsortieren“
+   oder „Kopieren“ (⌥-Ziehen auf einen Ordner, mit Begleitdaten, #74), nie
+   anstelle eines Originals und nie über eine vorhandene Datei.
+   Herausziehen aus dem Fenster gilt als Export: Der Finder bekommt nur eine
+   Kopie, bearbeitete Fotos werden im Cache gerechnet (#72).
 
 **Einsortieren (Ausnahme zu 1 und 5, #59, #60):** Fotos und Videos aus einem
 Quellordner (Speicherkarte, Downloads) werden in einen selbst gewählten

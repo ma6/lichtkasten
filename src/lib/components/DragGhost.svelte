@@ -1,12 +1,12 @@
 <script lang="ts">
   // The label at the pointer while photos are dragged inside the window
-  // (src/lib/drag.svelte.ts).
-  import { drag } from "$lib/drag.svelte";
+  // (src/lib/drag.svelte.ts): what they are, or what a drop does (#74).
+  import { drag, labelFor } from "$lib/drag.svelte";
 </script>
 
 {#if drag.source}
   <div class="drag-ghost" style:transform="translate({drag.x + 12}px, {drag.y + 12}px)" aria-hidden="true">
-    {drag.source.title}
+    {labelFor(drag.source.title, drag.target, drag.copy)}
   </div>
 {/if}
 

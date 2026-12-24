@@ -295,7 +295,18 @@
       "readOnly": "Dieser Ordner ist schreibgeschützt. Lichtkasten kann darin nichts umbenennen oder verschieben.",
       "notFound": "Das Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
       "other": "Das hat nicht geklappt. Versuch es noch einmal."
-    }
+    },
+    "copied": "{n} Fotos nach „{folder}“ kopiert.",
+    "copied_one": "„{name}“ nach „{folder}“ kopiert.",
+    "copiedSome": "{n} Fotos kopiert, {failed} nicht: Dort gibt es schon Dateien mit diesen Namen, oder sie sind nicht mehr da.",
+    "undoneCopy": "{n} Kopien liegen jetzt im Papierkorb.",
+    "undoneCopy_one": "Die Kopie liegt jetzt im Papierkorb."
+  },
+  "drag": {
+    "moveTo": "Nach „{folder}“ verschieben",
+    "copyTo": "Nach „{folder}“ kopieren",
+    "toAlbum": "Ins Album „{album}“",
+    "toTray": "In die Ablage"
   },
   "tray": {
     "title": "Ablage",

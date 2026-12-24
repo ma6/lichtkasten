@@ -14,7 +14,10 @@ in [CLAUDE.md](../../CLAUDE.md):
 - Der Cache unter `~/Library/Caches` ist löschbar und nie die Quelle der
   Wahrheit.
 - Originale werden nie verändert. Verschieben, Umbenennen und Löschen gibt es
-  nur auf ausdrücklichen Befehl, Löschen nur in den Papierkorb.
+  nur auf ausdrücklichen Befehl, Löschen nur in den Papierkorb. Neue
+  Bilddateien entstehen nur durch Exportieren, Als Kopie speichern,
+  Einsortieren und Kopieren (⌥-Ziehen auf einen Ordner, #74); Herausziehen
+  aus dem Fenster gilt als Export ([drag-and-drop.md](drag-and-drop.md)).
 
 Nicht Teil der App: eigene Bibliothek oder Import, Cloud, Sync, Konto,
 Hochladen, Teilen in sozialen Netzen, RAW-Entwicklung für Profis, Mediathek

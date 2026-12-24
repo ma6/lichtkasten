@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accepts } from "./drag.svelte";
+import { accepts, labelFor } from "./drag.svelte";
 
 describe("drag", () => {
   const folder = { kind: "folder", path: "/a", name: "a" } as const;
@@ -15,5 +15,12 @@ describe("drag", () => {
     expect(accepts(tray, false, false)).toBe(true);
     expect(accepts({ kind: "album", id: "x", name: "Oma" }, false, false)).toBe(true);
     expect(accepts(null, true, false)).toBe(false);
+  });
+
+  it("says what a drop does", () => {
+    expect(labelFor("a.jpg", null, false)).toBe("a.jpg");
+    expect(labelFor("a.jpg", folder, false)).toMatch(/a/);
+    expect(labelFor("a.jpg", folder, true)).not.toBe(labelFor("a.jpg", folder, false));
+    expect(labelFor("a.jpg", { kind: "album", id: "x", name: "Oma" }, false)).toContain("Oma");
   });
 });

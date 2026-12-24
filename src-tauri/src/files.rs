@@ -1,7 +1,8 @@
-//! Renaming and moving photos (#27), only on an explicit command. The
-//! sidecars that belong to a photo go with it (trash.rs `own_sidecars`), a
-//! name that is taken is never overwritten, and every step can be taken
-//! back: the frontend keeps where things went and moves them back.
+//! Renaming, moving and copying photos (#27, #74), only on an explicit
+//! command. The sidecars that belong to a photo go with it (trash.rs
+//! `own_sidecars`), a name that is taken is never overwritten, and every
+//! step can be taken back: the frontend keeps where things went and moves
+//! them back, or puts copies in the Trash.
 
 use std::fs;
 use std::io;
@@ -175,6 +176,48 @@ pub fn move_into(path: &Path, target: &Path) -> Result<PathBuf, FileError> {
     Ok(target.join(name))
 }
 
+/// Copies a file to `to`, which must not exist yet (also not one that
+/// appears meanwhile), with the original's modification time.
+fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
+    let mut source = fs::File::open(from)?;
+    let mut target = fs::File::options().write(true).create_new(true).open(to)?;
+    let copied = io::copy(&mut source, &mut target).and_then(|_| {
+        let modified = source.metadata()?.modified()?;
+        target.set_modified(modified)
+    });
+    copied.inspect_err(|_| {
+        let _ = fs::remove_file(to);
+    })
+}
+
+/// Copies the photo at `path` into `target` (⌥-drag onto a folder, #74),
+/// sidecars included, so stars and tags come along. Never overwrites.
+pub fn copy_into(path: &Path, target: &Path) -> Result<PathBuf, FileError> {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
+        return Err(FileError::NotFound);
+    };
+    if !path.is_file() || !target.is_dir() {
+        return Err(FileError::NotFound);
+    }
+    if !folder::is_writable(target) {
+        return Err(FileError::ReadOnly);
+    }
+    let list = with_sidecars(dir, name, name)?;
+    for (_, to) in &list {
+        if fs::symlink_metadata(target.join(to)).is_ok() {
+            return Err(FileError::Occupied);
+        }
+    }
+    for (i, (from, to)) in list.iter().enumerate() {
+        if let Err(e) = copy_file(from, &target.join(to))
+            && i == 0
+        {
+            return Err(error_of(&e));
+        }
+    }
+    Ok(target.join(name))
+}
+
 /// Renames a photo of `folder` (#27). `name` may lie in a subfolder (#14).
 #[tauri::command]
 pub async fn rename_photo(app: tauri::AppHandle, folder: String, name: String, new_name: String) -> Result<(), FileError> {
@@ -220,6 +263,25 @@ pub async fn move_photos(app: tauri::AppHandle, paths: Vec<String>, target: Stri
         dirs.push(target.to_path_buf());
         reindex(&app, dirs);
         moved
+    })
+    .await
+}
+
+/// Copies photos (full paths) into `target`. Every photo is tried; `to`
+/// is the copy's path.
+#[tauri::command]
+pub async fn copy_photos(app: tauri::AppHandle, paths: Vec<String>, target: String) -> Vec<Moved> {
+    crate::blocking(move || {
+        let target = Path::new(&target);
+        let copied: Vec<Moved> = paths
+            .into_iter()
+            .map(|from| match copy_into(Path::new(&from), target) {
+                Ok(to) => Moved { from, to: Some(to.to_string_lossy().into_owned()), error: None },
+                Err(error) => Moved { from, to: None, error: Some(error) },
+            })
+            .collect();
+        reindex(&app, [target.to_path_buf()]);
+        copied
     })
     .await
 }
@@ -303,5 +365,24 @@ mod tests {
         fs::remove_file(dir.path().join("a.jpg")).unwrap();
         move_into(&to, dir.path()).unwrap();
         assert!(dir.path().join("a.jpg.xmp").exists());
+    }
+
+    #[test]
+    fn copies_with_sidecars_and_never_overwrites() {
+        let dir = setup(&["a.jpg", "a.jpg.xmp"]);
+        let target = dir.path().join("Ziel");
+        fs::create_dir(&target).unwrap();
+        let to = copy_into(&dir.path().join("a.jpg"), &target).unwrap();
+        assert_eq!(to, target.join("a.jpg"));
+        assert_eq!(fs::read(&to).unwrap(), b"a.jpg");
+        assert_eq!(fs::read(target.join("a.jpg.xmp")).unwrap(), b"a.jpg.xmp", "stars and tags come along");
+        assert!(dir.path().join("a.jpg").exists(), "the original stays");
+        let original = fs::metadata(dir.path().join("a.jpg")).unwrap().modified().unwrap();
+        assert_eq!(fs::metadata(&to).unwrap().modified().unwrap(), original);
+        fs::write(target.join("a.jpg"), b"other").unwrap();
+        assert_eq!(copy_into(&dir.path().join("a.jpg"), &target), Err(FileError::Occupied));
+        assert_eq!(fs::read(target.join("a.jpg")).unwrap(), b"other");
+        assert_eq!(copy_into(&dir.path().join("a.jpg"), dir.path()), Err(FileError::Occupied), "not onto itself");
+        assert_eq!(copy_into(&dir.path().join("gone.jpg"), &target), Err(FileError::NotFound));
     }
 }
