@@ -79,12 +79,15 @@ export function labelFor(title: string, target: DropTarget | null, copy: boolean
 
 let marked: HTMLElement | null = null;
 
-/** Finds the target under the pointer and marks it with `.drop-target`. */
-export function hover(x: number, y: number, movable = (drag.source ?? drag.native)?.movable ?? true): DropTarget | null {
+/** Finds the target under the pointer and marks it with `.drop-target`.
+ * `external`: files from outside, which only the tray and albums take (#75). */
+export function hover(x: number, y: number, external = false): DropTarget | null {
   drag.x = x;
   drag.y = y;
+  const movable = (drag.source ?? drag.native)?.movable ?? true;
   const hit = targetOf(document.elementFromPoint(x, y));
-  const ok = hit && accepts(hit.target, movable, drag.copy) ? hit : null;
+  const fits = hit && (external ? hit.target.kind !== "folder" : accepts(hit.target, movable, drag.copy));
+  const ok = fits ? hit : null;
   if (ok?.element !== marked) {
     marked?.classList.remove("drop-target");
     ok?.element.classList.add("drop-target");
@@ -227,6 +230,12 @@ function cssPoint(position: { x: number; y: number }): { x: number; y: number } 
 export function nativeOver(position: { x: number; y: number }): void {
   const { x, y } = cssPoint(position);
   hover(x, y);
+}
+
+/** Files from outside over the window (#75): the tray or album under them. */
+export function externalOver(position: { x: number; y: number }): DropTarget | null {
+  const { x, y } = cssPoint(position);
+  return hover(x, y, true);
 }
 
 /** Our own photos were dropped back into the window: the same targets as inside. */

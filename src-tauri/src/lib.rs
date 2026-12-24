@@ -515,6 +515,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             drag::prepare_native_drag,
             drag::start_native_drag,
+            drag::media_paths,
             files::copy_photos,
             open_settings,
             open_about,

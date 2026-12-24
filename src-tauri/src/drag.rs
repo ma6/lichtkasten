@@ -78,6 +78,19 @@ pub async fn prepare_native_drag(app: AppHandle, paths: Vec<String>) -> u64 {
     id
 }
 
+/// Of files dragged in from outside, the photos and videos (#75): what the
+/// tray or an album can take. Folders and other files are left out.
+#[tauri::command]
+pub fn media_paths(paths: Vec<String>) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter(|path| {
+            let path = Path::new(path);
+            path.is_file() && path.file_name().and_then(|n| n.to_str()).and_then(crate::folder::kind_of).is_some()
+        })
+        .collect()
+}
+
 #[cfg(target_os = "macos")]
 fn image_of(file: &Path) -> Option<Vec<u8>> {
     let image = crate::thumbs::macos::photo(file, IMAGE_PX).ok()?;
@@ -236,7 +249,20 @@ mod macos {
 
 #[cfg(test)]
 mod tests {
-    use super::files_for;
+    use super::{files_for, media_paths};
+
+    #[test]
+    fn takes_photos_and_videos_from_outside_but_no_folders() {
+        let dir = std::env::temp_dir().join(format!("lk-media-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Urlaub.jpg")).unwrap();
+        for name in ["a.JPG", "b.mov", "c.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let paths = ["a.JPG", "b.mov", "c.txt", "Urlaub.jpg", "gone.jpg"].map(|n| dir.join(n).to_string_lossy().into_owned());
+        let media = media_paths(paths.to_vec());
+        assert_eq!(media, paths[..2].to_vec());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn unedited_photos_go_out_as_they_are_and_missing_ones_not_at_all() {

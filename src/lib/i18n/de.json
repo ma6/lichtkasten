@@ -184,7 +184,8 @@
   },
   "drop": {
     "release": "Zum Öffnen loslassen",
-    "unsupported": "Lichtkasten zeigt nur Ordner, Bilder und Videos."
+    "unsupported": "Lichtkasten zeigt nur Ordner, Bilder und Videos.",
+    "onlyPhotos": "Hier lassen sich nur Fotos und Videos ablegen, keine Ordner oder anderen Dateien."
   },
   "settings": {
     "title": "Einstellungen",

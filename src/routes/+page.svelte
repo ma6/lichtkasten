@@ -70,7 +70,17 @@
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import DragGhost from "$lib/components/DragGhost.svelte";
-  import { drag as dragState, dragging, listenNativeDrag, nativeDrop, nativeOver, unmark, type DragSource } from "$lib/drag.svelte";
+  import {
+    drag as dragState,
+    dragging,
+    externalOver,
+    listenNativeDrag,
+    nativeDrop,
+    nativeOver,
+    unmark,
+    type DragSource,
+    type DropTarget,
+  } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
@@ -256,6 +266,22 @@
     dropNotice = t("drop.unsupported");
     announce(dropNotice);
     dropNoticeTimer = setTimeout(() => (dropNotice = ""), 5000);
+  }
+
+  /** Files from the Finder dropped on the tray or an album (#75). */
+  async function dropFromOutside(paths: string[], target: DropTarget) {
+    const media = isTauri() ? await invoke<string[]>("media_paths", { paths }) : [];
+    if (media.length === 0) {
+      showNotice(t("drop.onlyPhotos"));
+      return;
+    }
+    if (target.kind === "tray") {
+      const added = await addToTray(media);
+      announce(added === 0 ? t("tray.already") : t("tray.added", { count: added, n: formatNumber(added, i18n.locale) }));
+    } else if (target.kind === "album") {
+      const album = albums.list.find((a) => a.id === target.id);
+      if (album) await albumAndTell(media, album);
+    }
   }
 
   /** `stay`: until dismissed by an action (a failed write must not vanish). */
@@ -1509,11 +1535,19 @@
           if (drag.type === "over") nativeOver(drag.position);
           else if (drag.type === "drop") nativeDrop(drag.position);
           else if (drag.type === "leave") unmark();
-        } else if (drag.type === "enter" || drag.type === "over") dropping = dragState.external = true;
-        else if (drag.type === "leave") dropping = dragState.external = false;
-        else {
+        } else if (drag.type === "enter" || drag.type === "over") {
+          dragState.external = true;
+          // Over the tray or an album the files go in there (#75), not open.
+          dropping = externalOver(drag.position) === null;
+        } else if (drag.type === "leave") {
           dropping = dragState.external = false;
-          void onDrop(drag.paths);
+          unmark();
+        } else {
+          const target = externalOver(drag.position);
+          unmark();
+          dropping = dragState.external = false;
+          if (target) void dropFromOutside(drag.paths, target);
+          else void onDrop(drag.paths);
         }
       }),
       listen(UPDATE_FOUND, () => void updater.check(true)),

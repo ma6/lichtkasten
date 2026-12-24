@@ -184,7 +184,8 @@
   },
   "drop": {
     "release": "Release to open",
-    "unsupported": "Lichtkasten shows only folders, photos and videos."
+    "unsupported": "Lichtkasten shows only folders, photos and videos.",
+    "onlyPhotos": "Only photos and videos can go here, no folders or other files."
   },
   "settings": {
     "title": "Settings",

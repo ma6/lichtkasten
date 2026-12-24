@@ -87,6 +87,8 @@ they are. Opening a folder never imports, copies or moves anything.
 You can also open a folder, photo or video from the Finder: right-click it
 and choose **Open With → Lichtkasten**, or drag it onto the Lichtkasten
 window or its icon in the Dock. A single photo opens its folder with the photo highlighted.
+Photos dropped on the tray or on an album in the sidebar go in there
+instead of being opened.
 The Finder has no **Open With** for folders; right-click a folder and choose
 **Quick Actions → Open in Lichtkasten** (or **Services → Open in
 Lichtkasten**, depending on your macOS version) instead.
@@ -239,7 +241,8 @@ zoomed in.
 An album gathers photos from any folders without copying them. Click **+**
 next to **Albums** in the sidebar and type a name. To fill it, select photos
 and choose **Add to Album** in the right-click menu, drag them onto the
-album in the sidebar, or use **Add to Album** in the tray. Click the album
+album in the sidebar (also straight from the Finder), or use **Add to
+Album** in the tray. Click the album
 to see its photos, grouped by the folder they are in; **Remove from Album**
 in the right-click menu takes a photo out again. Right-click an album to
 rename or dissolve it: dissolving only removes the album, never a photo.
