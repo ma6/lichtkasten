@@ -23,7 +23,7 @@ the Apple Photos library.
 
 ## Status
 
-Version 0.1.7 is out. What comes next is in the
+Version 0.2.0 is out. What comes next is in the
 [issues](https://github.com/ma6/lichtkasten/issues).
 
 ## Requirements
