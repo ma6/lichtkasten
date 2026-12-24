@@ -20,6 +20,8 @@
 
   interface Props {
     source: string;
+    /** A target chosen for this run (#69), else the settings'. */
+    to?: string | null;
     preview: IntakePreview;
     /** Opens a folder in Lichtkasten. */
     onopen: (path: string) => void;
@@ -27,7 +29,7 @@
     onclose: () => void;
   }
 
-  let { source, preview, onopen, onreveal, onclose }: Props = $props();
+  let { source, to = null, preview, onopen, onreveal, onclose }: Props = $props();
 
   let phase = $state<"ask" | "running" | "done">("ask");
   let progress = $state({ done: 0, total: 0 });
@@ -64,7 +66,7 @@
     event.preventDefault();
     phase = "running";
     announce(t("intake.running"));
-    void invoke("intake_start", { folder: source });
+    void invoke("intake_start", { folder: source, to });
   }
 
   /** After "Move Originals to Trash": what it did. */

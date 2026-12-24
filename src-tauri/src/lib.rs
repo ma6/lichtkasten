@@ -468,6 +468,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://slideshow", ());
             } else if id == menu::INTAKE_ID {
                 let _ = app.emit_to("main", "menu://intake", ());
+            } else if id == menu::INTAKE_TO_ID {
+                let _ = app.emit_to("main", "menu://intake-to", ());
             } else if id == menu::CLEANUP_ID {
                 let _ = app.emit_to("main", "menu://cleanup", ());
             } else if id == menu::TIMELINE_ID {

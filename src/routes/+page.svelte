@@ -1013,20 +1013,23 @@
   // --- Sort in (#59) ----------------------------------------------------------
 
   /** The folder to sort in and what it holds, while the dialog is open. */
-  let intaking = $state<{ source: string; preview: IntakePreview } | null>(null);
+  let intaking = $state<{ source: string; to: string | null; preview: IntakePreview } | null>(null);
 
   /** File › Sort In Folder…: without a target folder, the settings first. */
-  async function startIntake() {
+  /** File › Sort In Folder…, or with `chooseTarget` Sort In Folder To… (#69). */
+  async function startIntake(chooseTarget = false) {
     if (intaking) return;
     await loadIntake();
-    if (!intake.settings.photoTarget) {
+    if (!chooseTarget && !intake.settings.photoTarget) {
       showIntakeSettings();
       return;
     }
     const source = await chooseIntakeFolder(t("intake.chooseSource"));
     if (!source) return;
+    const to = chooseTarget ? await chooseIntakeFolder(t("intake.chooseTo"), intake.settings.photoTarget) : null;
+    if (chooseTarget && !to) return;
     try {
-      intaking = { source, preview: await invoke<IntakePreview>("intake_preview", { folder: source }) };
+      intaking = { source, to, preview: await invoke<IntakePreview>("intake_preview", { folder: source, to }) };
     } catch (problem) {
       showNotice(t(`intake.problem.${problem as IntakeProblem}`));
     }
@@ -1438,6 +1441,7 @@
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
       listen("menu://intake", () => void startIntake()),
+      listen("menu://intake-to", () => void startIntake(true)),
       listen<IntakeDone>(INTAKE_DONE_EVENT, (event) => intakeDoneAuto(event.payload)),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {
@@ -1821,6 +1825,7 @@
     {#if intaking}
       <IntakeDialog
         source={intaking.source}
+        to={intaking.to}
         preview={intaking.preview}
         onopen={(path) => {
           intaking = null;

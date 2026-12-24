@@ -132,6 +132,7 @@ auftauchen.
 | Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
 | Einsortieren, Ordner einsortieren … | Sort In, Sort In Folder… | Fotos und Videos aus einem Ordner (Speicherkarte) nach Aufnahmedatum in den Zielordner kopieren; nie „Importieren“, denn es gibt keine Bibliothek |
+| Ordner einsortieren nach … | Sort In Folder To… | wie „Ordner einsortieren …“, fragt aber auch nach dem Zielordner; nur für diesen einen Lauf |
 | Neue Fotos automatisch einsortieren | Sort in new photos automatically | Schalter unter Einstellungen › Einsortieren; überwacht die Ordner der Liste, solange Lichtkasten geöffnet ist |
 | Zielordner | target folder | wohin beim Einsortieren kopiert wird, gewählt unter Einstellungen › Einsortieren |
 | Originale danach: Behalten / In den Papierkorb legen | Originals afterwards: Keep / Move to Trash | was nach dem Einsortieren mit den Originalen geschieht; Standard ist Behalten |

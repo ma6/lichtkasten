@@ -17,6 +17,7 @@ eine Bibliothek wandert.
 
 1. **#59** Ordner einsortieren: Regeln, Ablage, Befehl von Hand, Einstellungen
 2. **#60** Ordner überwachen und automatisch einsortieren (baut auf #59 auf)
+3. **#69** „Ordner einsortieren nach …“: Ziel für einen Lauf frei wählen
 
 ## Entscheidungen
 
@@ -33,6 +34,10 @@ eine Bibliothek wandert.
   anderer Inhalt belegt den Namen.
 - **Ein Ziel für alle Quellen.** Ein Zielordner für Fotos, optional ein
   eigener für Videos; ohne ihn landen Videos bei den Fotos.
+- **Ziel für einen Lauf (#69).** „Ordner einsortieren nach …“ fragt nach
+  Quelle und Ziel. Fotos und Videos gehen beide in dieses Ziel; Ablage,
+  Name und Originale kommen aus den Einstellungen. Das Ziel wird nicht
+  gespeichert, die Einstellungen bleiben unverändert.
 - **Datum:** Fotos aus EXIF `DateTimeOriginal` (ImageIO), Videos aus dem
   `mvhd`-Atom (UTC, in Ortszeit umgerechnet), sonst das Änderungsdatum.
 - **Namensgleichheit:** fortlaufend `-1`, `-2`, …; nie überschreiben. Kopiert

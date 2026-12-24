@@ -188,6 +188,11 @@ camera's name) under **Settings → Sort In**. The date comes from the photo's
 EXIF data (the details the camera stores in the file) or the video's own
 record, else from when the file was last changed.
 
+**File → Sort In Folder To…** asks for the target folder as well, for a
+one-off run, say an old memory card into an archive folder. Photos and
+videos both go there; subfolders, file names and what happens to the
+originals follow your settings. The settings themselves stay as they are.
+
 - Nothing is overwritten. If a name is taken, a number is added:
   `IMG_20261213-095620-1.jpg`.
 - With names by date the extension is tidied: `.jpeg` becomes `.jpg`,

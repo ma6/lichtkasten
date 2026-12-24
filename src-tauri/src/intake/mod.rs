@@ -74,13 +74,21 @@ fn real(path: &Path) -> PathBuf {
 }
 
 /// The rules for a run from `source`, or why there can be none.
-fn rules(settings: &Settings, source: &Path) -> Result<Rules, Problem> {
+/// The rules for a run from `source`: into the targets of the settings, or
+/// with `to` (Sort In Folder To…, #69) photos and videos into that folder.
+fn rules(settings: &Settings, source: &Path, to: Option<&Path>) -> Result<Rules, Problem> {
     if !source.is_dir() {
         return Err(Problem::SourceMissing);
     }
-    let photo = settings.photo_target.as_deref().filter(|s| !s.is_empty()).ok_or(Problem::NoTarget)?;
-    let photo = PathBuf::from(photo);
-    let video = settings.video_target.as_deref().filter(|s| !s.is_empty()).map_or_else(|| photo.clone(), PathBuf::from);
+    let (photo, video) = match to {
+        Some(to) => (to.to_path_buf(), to.to_path_buf()),
+        None => {
+            let photo = settings.photo_target.as_deref().filter(|s| !s.is_empty()).ok_or(Problem::NoTarget)?;
+            let photo = PathBuf::from(photo);
+            let video = settings.video_target.as_deref().filter(|s| !s.is_empty()).map_or_else(|| photo.clone(), PathBuf::from);
+            (photo, video)
+        }
+    };
     let source = real(source);
     for target in [&photo, &video] {
         if !target.is_dir() {
@@ -131,13 +139,24 @@ impl run::Outside for AppOutside {
 struct Job {
     source: PathBuf,
     auto: bool,
+    /// A target chosen for this run (#69), else the settings'.
+    to: Option<PathBuf>,
+}
+
+/// What tells two jobs apart in the queue: source, automatic, target.
+type JobKey = (PathBuf, bool, Option<PathBuf>);
+
+impl Job {
+    fn key(&self) -> JobKey {
+        (self.source.clone(), self.auto, self.to.clone())
+    }
 }
 
 /// The worker's queue. A folder waiting already is not queued twice (an
 /// automatic and a run by hand are told apart: the dialog waits for its own).
 pub struct Intake {
     tx: Mutex<mpsc::Sender<Job>>,
-    queued: Arc<Mutex<HashSet<(PathBuf, bool)>>>,
+    queued: Arc<Mutex<HashSet<JobKey>>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -168,7 +187,7 @@ pub fn start(app: &AppHandle) -> Intake {
         .name("intake".into())
         .spawn(move || {
             for job in rx {
-                waiting.lock().expect("intake lock").remove(&(job.source.clone(), job.auto));
+                waiting.lock().expect("intake lock").remove(&job.key());
                 work(&handle, &job);
             }
         })
@@ -178,15 +197,19 @@ pub fn start(app: &AppHandle) -> Intake {
 
 /// Puts a folder in the queue.
 pub fn enqueue(app: &AppHandle, source: PathBuf, auto: bool) {
+    enqueue_job(app, Job { source, auto, to: None });
+}
+
+fn enqueue_job(app: &AppHandle, job: Job) {
     let Some(intake) = app.try_state::<Intake>() else { return };
-    if intake.queued.lock().expect("intake lock").insert((source.clone(), auto)) {
-        let _ = intake.tx.lock().expect("intake lock").send(Job { source, auto });
+    if intake.queued.lock().expect("intake lock").insert(job.key()) {
+        let _ = intake.tx.lock().expect("intake lock").send(job);
     }
 }
 
 fn work(app: &AppHandle, job: &Job) {
     let source_text = job.source.to_string_lossy().into_owned();
-    let rules = match rules(&load(app), &job.source) {
+    let rules = match rules(&load(app), &job.source, job.to.as_deref()) {
         Ok(rules) => rules,
         Err(problem) => {
             let done = Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() };
@@ -300,7 +323,7 @@ pub async fn intake_trash_originals(app: AppHandle, paths: Vec<String>) -> Trash
 /// adding a watched folder.
 #[tauri::command]
 pub fn intake_check(app: AppHandle, folder: String) -> Option<Problem> {
-    rules(&load(&app), Path::new(&folder)).err()
+    rules(&load(&app), Path::new(&folder), None).err()
 }
 
 /// What a run from `folder` would do, for the dialog before it starts.
@@ -315,9 +338,9 @@ pub struct Preview {
 }
 
 #[tauri::command]
-pub async fn intake_preview(app: AppHandle, folder: String) -> Result<Preview, Problem> {
+pub async fn intake_preview(app: AppHandle, folder: String, to: Option<String>) -> Result<Preview, Problem> {
     crate::blocking(move || {
-        let rules = rules(&load(&app), Path::new(&folder))?;
+        let rules = rules(&load(&app), Path::new(&folder), to.as_deref().map(Path::new))?;
         let (mut photos, mut videos) = (0, 0);
         for group in run::groups(Path::new(&folder)) {
             for (_, kind) in &group.files {
@@ -341,8 +364,8 @@ pub async fn intake_preview(app: AppHandle, folder: String) -> Result<Preview, P
 
 /// Sorts `folder` in, in the background; the end comes as `intake://done`.
 #[tauri::command]
-pub fn intake_start(app: AppHandle, folder: String) {
-    enqueue(&app, PathBuf::from(folder), false);
+pub fn intake_start(app: AppHandle, folder: String, to: Option<String>) {
+    enqueue_job(&app, Job { source: PathBuf::from(folder), auto: false, to: to.map(PathBuf::from) });
 }
 
 #[cfg(test)]
@@ -354,23 +377,39 @@ mod tests {
         let source = tempfile::tempdir().unwrap();
         let target = tempfile::tempdir().unwrap();
         let mut settings = Settings::default();
-        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::NoTarget);
+        assert_eq!(rules(&settings, source.path(), None).unwrap_err(), Problem::NoTarget);
         settings.photo_target = Some(target.path().join("gone").to_string_lossy().into_owned());
-        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetMissing);
+        assert_eq!(rules(&settings, source.path(), None).unwrap_err(), Problem::TargetMissing);
         settings.photo_target = Some(source.path().to_string_lossy().into_owned());
-        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetInSource);
+        assert_eq!(rules(&settings, source.path(), None).unwrap_err(), Problem::TargetInSource);
         let inner = source.path().join("sorted");
         std::fs::create_dir(&inner).unwrap();
         settings.photo_target = Some(inner.to_string_lossy().into_owned());
-        assert_eq!(rules(&settings, source.path()).unwrap_err(), Problem::TargetInSource);
+        assert_eq!(rules(&settings, source.path(), None).unwrap_err(), Problem::TargetInSource);
         settings.photo_target = Some(target.path().to_string_lossy().into_owned());
-        let rules = rules(&settings, source.path()).unwrap();
+        let rules = rules(&settings, source.path(), None).unwrap();
         assert_eq!(rules.video_target, target.path());
         assert!(!rules.trash_originals, "originals stay unless you choose otherwise");
         // A source inside the target is fine: Pictures/Inbox into Pictures.
         let inbox = target.path().join("Inbox");
         std::fs::create_dir(&inbox).unwrap();
-        assert!(super::rules(&settings, &inbox).is_ok());
+        assert!(super::rules(&settings, &inbox, None).is_ok());
+    }
+
+    #[test]
+    fn a_chosen_target_takes_photos_and_videos() {
+        let source = tempfile::tempdir().unwrap();
+        let chosen = tempfile::tempdir().unwrap();
+        let mut settings = Settings { trash_originals: true, ..Settings::default() };
+        settings.video_target = Some("/somewhere/else".into());
+        // No target in the settings needed.
+        let rules = rules(&settings, source.path(), Some(chosen.path())).unwrap();
+        assert_eq!(rules.photo_target, chosen.path());
+        assert_eq!(rules.video_target, chosen.path());
+        assert!(rules.trash_originals, "the settings still say what happens to originals");
+        let inner = source.path().join("sorted");
+        std::fs::create_dir(&inner).unwrap();
+        assert_eq!(super::rules(&settings, source.path(), Some(&inner)).unwrap_err(), Problem::TargetInSource);
     }
 
     #[test]

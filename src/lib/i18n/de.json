@@ -714,6 +714,7 @@
       "trash": "In den Papierkorb legen"
     },
     "chooseSource": "Ordner zum Einsortieren wählen",
+    "chooseTo": "Wohin sollen die Fotos und Videos?",
     "dialogTitle": "„{name}“ einsortieren",
     "empty": "In „{name}“ liegen keine Fotos oder Videos.",
     "photos": "{n} Fotos",

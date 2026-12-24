@@ -714,6 +714,7 @@
       "trash": "Move to Trash"
     },
     "chooseSource": "Choose Folder to Sort In",
+    "chooseTo": "Where should the photos and videos go?",
     "dialogTitle": "Sort In “{name}”",
     "empty": "There are no photos or videos in “{name}”.",
     "photos": "{n} photos",
