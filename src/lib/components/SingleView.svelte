@@ -13,7 +13,7 @@
   import { formatNumber } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
   import type { Entry } from "$lib/folder/folder.svelte";
-  import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
+  import PhotoInfo, { type Captioning, type Tagging } from "$lib/components/PhotoInfo.svelte";
   import StarRating from "$lib/components/StarRating.svelte";
   import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
@@ -49,6 +49,10 @@
     onmenu: (menu: ViewMenu) => void;
     /** The tags field in the details panel (#16). */
     tagging?: Tagging | null;
+    /** The caption field in the details panel (#80). */
+    captioning?: Captioning | null;
+    /** A click on the caption under the photo: into the caption field. */
+    oncaption?: () => void;
     /** Key A: the photo shown into the tray (#18). */
     ontray?: () => void;
     /** The photo dragged out of the view (#73); null: nothing to drag. */
@@ -72,6 +76,8 @@
     onrate,
     onmenu,
     tagging = null,
+    captioning = null,
+    oncaption = () => {},
     ontray = () => {},
     ondrag,
     onedit = () => {},
@@ -500,6 +506,10 @@
       {/if}
     {/if}
 
+    {#if entry && !isVideo && entry.caption && !zoomed}
+      <button class="caption-overlay" type="button" title={t("caption.edit")} onclick={oncaption}>{entry.caption}</button>
+    {/if}
+
     {#if index > 0}
       <button class="side previous" type="button" aria-label={t("view.previous")} title={t("view.previous")} onclick={() => go(-1)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
@@ -512,7 +522,7 @@
     {/if}
   </div>
   {#if showInfo && entry}
-    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} {onshowplace} {onshowperson} />
+    <PhotoInfo path={fullPath(entry.name)} {entry} {tagging} {captioning} {onshowplace} {onshowperson} />
   {/if}
   </div>
 </section>
@@ -588,6 +598,26 @@
     overflow: hidden;
     background: var(--surface-sunken);
     touch-action: none;
+  }
+
+  .caption-overlay {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-4);
+    transform: translateX(-50%);
+    max-width: min(80%, 60ch);
+    padding: var(--space-1) var(--space-3);
+    font: inherit;
+    text-align: center;
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: var(--border-width) solid var(--separator);
+    border-radius: var(--radius);
+    cursor: default;
+  }
+
+  .caption-overlay:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
   }
 
   .stage.zoomed {

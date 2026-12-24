@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, baseName, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, baseName, folder, oneLine, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -95,5 +95,33 @@ describe("folder", () => {
     expect(baseName("2023/IMG_1.jpg")).toBe("IMG_1.jpg");
     expect(parentOf("/Fotos/2023/IMG_1.jpg")).toBe("/Fotos/2023");
     expect(parentOf("/a.jpg")).toBe("/");
+  });
+});
+
+describe("caption (#80)", () => {
+  const photo = (name: string, kind: Entry["kind"] = "image"): Entry => ({
+    name,
+    kind,
+    size: 1,
+    modified: null,
+    hasSidecar: false,
+    rating: 0,
+    taken: null,
+    tags: [],
+    albums: [],
+    edit: null,
+  });
+
+  it("sets it as one line, takes it back and leaves videos alone", async () => {
+    Object.assign(folder, { status: "done", path: "/Fotos", writable: true, entries: [photo("a.jpg"), photo("b.mov", "video")] });
+    expect(oneLine("  Oma &\n Opa  ")).toBe("Oma & Opa");
+    expect(await setCaption("a.jpg", " Am  Hafen ")).toEqual({ ok: true, changed: true });
+    expect(folder.entries[0].caption).toBe("Am Hafen");
+    expect(await setCaption("a.jpg", "Am Hafen")).toEqual({ ok: true, changed: false });
+    expect(await setCaption("b.mov", "x")).toEqual({ ok: false, error: "nothing" });
+    expect(await undoLast()).toEqual({ kind: "caption", ok: true });
+    expect(folder.entries[0].caption).toBeUndefined();
+    folder.writable = false;
+    expect(await setCaption("a.jpg", "x")).toEqual({ ok: false, error: "readOnly" });
   });
 });

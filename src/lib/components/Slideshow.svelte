@@ -6,6 +6,8 @@
     modified: number | null;
     /** The edit tag (#20), so edits show. */
     edit: string | null;
+    /** The caption (#80), if it has one. */
+    caption?: string;
   }
 </script>
 
@@ -28,10 +30,14 @@
     /** Seconds per photo. */
     interval: number;
     oninterval: (seconds: number) => void;
+    /** Captions are shown (#80). */
+    captions: boolean;
+    oncaptions: (on: boolean) => void;
     onclose: () => void;
   }
 
-  let { slides, start, interval, oninterval, onclose }: Props = $props();
+  let { slides, start, interval, oninterval, captions, oncaptions, onclose }: Props = $props();
+  const hasCaptions = $derived(slides.some((s) => s.caption));
 
   let index = $state(untrack(() => Math.min(Math.max(0, start), slides.length - 1)));
   /** The slide fading out under the current one. */
@@ -180,6 +186,12 @@
     {/if}
   {/each}
 
+  {#if captions && slide?.caption && !slide.video}
+    {#key index}
+      <p class="caption">{slide.caption}</p>
+    {/key}
+  {/if}
+
   <div class="bar" role="toolbar" aria-label={t("slideshow.controls")}>
     <button class="control" type="button" onclick={() => show(index - 1)} aria-label={t("view.previous")} title={t("view.previous")}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
@@ -205,6 +217,11 @@
         {/each}
       </select>
     </label>
+    {#if hasCaptions}
+      <button class="control" type="button" aria-pressed={captions} onclick={() => oncaptions(!captions)}>
+        {t("slideshow.captions")}
+      </button>
+    {/if}
     <button class="control end" type="button" onclick={onclose}>{t("slideshow.end")}</button>
   </div>
 </section>
@@ -243,6 +260,26 @@
     from {
       opacity: 0;
     }
+  }
+
+  /* Above the bar, so both can show at once. */
+  .caption {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--space-6) + var(--control-height) + var(--space-6));
+    transform: translateX(-50%);
+    max-width: min(80%, 60ch);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    text-align: center;
+    font-size: var(--font-size-md);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--slideshow) 60%, transparent);
+    animation: fade-in var(--duration-slide) var(--easing);
+  }
+
+  .control[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--slideshow-text) 22%, transparent);
   }
 
   .bar {

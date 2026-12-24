@@ -275,6 +275,15 @@
     "added": "Tag “{tag}” added",
     "removed": "Tag “{tag}” removed"
   },
+  "caption": {
+    "title": "Caption",
+    "add": "Add a caption",
+    "edit": "Change caption",
+    "readOnly": "This folder is read-only, so captions can’t be set here.",
+    "failed": "The caption couldn’t be saved.",
+    "saved": "Caption saved",
+    "undone": "Caption undone"
+  },
   "files": {
     "rename": "Rename…",
     "move": "Move To…",
@@ -489,7 +498,8 @@
     "end": "End",
     "started": "Slideshow of {n} pictures. Space pauses, Esc ends.",
     "trayAction": "Slideshow",
-    "menu": "Slideshow"
+    "menu": "Slideshow",
+    "captions": "Captions"
   },
   "cleanup": {
     "menu": "Tidy Up…",

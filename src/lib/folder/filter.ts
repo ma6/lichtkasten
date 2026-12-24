@@ -1,7 +1,8 @@
 /**
  * The search field (#17): narrows the grid while typing. Each word must
- * match the file name, a tag, a person's name (#28) or the date taken ("2019", "2019-07",
- * "2019-07-14"). Case and accents are ignored. Pure, see filter.test.ts.
+ * match the file name, a tag, a person's name (#28), the caption (#80) or the
+ * date taken ("2019", "2019-07", "2019-07-14"). Case and accents are ignored.
+ * Pure, see filter.test.ts.
  */
 
 import { dateOf } from "./sort";
@@ -10,6 +11,7 @@ interface Searchable {
   name: string;
   tags: string[];
   people?: string[];
+  caption?: string;
   taken: string | null;
   modified: number | null;
 }
@@ -37,11 +39,13 @@ export function matches(entry: Searchable, words: readonly string[]): boolean {
   if (words.length === 0) return true;
   const name = fold(entry.name);
   const tags = [...entry.tags, ...(entry.people ?? [])].map(fold);
+  const caption = fold(entry.caption ?? "");
   const date = dateOf(entry);
   return words.every(
     (word) =>
       name.includes(word) ||
       tags.some((tag) => tag.includes(word)) ||
+      caption.includes(word) ||
       (DATE.test(word) && date.startsWith(dateTerm(word))),
   );
 }

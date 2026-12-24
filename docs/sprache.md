@@ -142,9 +142,10 @@ auftauchen.
 | Sterne | rating | Bewertung mit 0 bis 5 Sternen; im Englischen sichtbar als „stars“; Tasten 0–5, „3 Sterne“, „1 Stern“, „keine Sterne“ |
 | nicht gespeichert | not saved | Sterne, die sich nicht schreiben ließen; Hinweis mit „Erneut versuchen“ (Try Again) und „Verwerfen“ (Discard) |
 | Tag | tag | Stichwort an einem Bild; Feld „Tags“ in der Infoleiste, „Tag hinzufügen“, Kontextmenü „Tags …“; Groß- und Kleinschreibung zählen nicht |
+| Bildunterschrift | caption | kurzer Text zu einem Foto; Feld „Bildunterschrift“ in der Infoleiste, steht unter dem Foto und in der Diashow („Bildunterschriften“ blendet sie ein oder aus); nie „Beschreibung“ oder „Titel“ |
 | Reihenfolge, Sortieren nach | Order (Auswahl), Sort By (Menü) | Name, Aufnahmedatum oder Größe, auf- oder absteigend; im Aufklappmenü als „Aufnahmedatum (neueste zuerst)“ usw. |
 | Aufnahmedatum | date taken | wann das Foto aufgenommen wurde, laut Kamera; fehlt es, zählt die letzte Änderung der Datei |
-| Suchen, Suche löschen | Find (Menü), Search (Feld), Clear Search | Menü „Bearbeiten“, ⌘F; sucht im Namen, in Tags und im Datum (2019, 2019-07, 2019-07-14) |
+| Suchen, Suche löschen | Find (Menü), Search (Feld), Clear Search | Menü „Bearbeiten“, ⌘F; sucht im Namen, in Tags, Personen, der Bildunterschrift und im Datum (2019, 2019-07, 2019-07-14) |
 | Mit Unterordnern | Include subfolders | Schalter über dem Raster: zeigt auch die Fotos aller Unterordner, mit einer Überschrift je Ordner |
 | Ordnerdatei | folder file | versteckte Datei `.lichtkasten` mit Einstellungen des Ordners (Reihenfolge); nie Bilddaten |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts; „Neues Album“, „Zum Album hinzufügen“, „Aus dem Album entfernen“, „Album auflösen …“ (Dissolve Album…, nie „löschen“: die Fotos bleiben) |

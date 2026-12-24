@@ -4,6 +4,8 @@
 //!
 //! - `xmp:Rating`: stars (#12), read by Lightroom, darktable and digiKam
 //! - `dc:subject`: tags as an `rdf:Bag` (#16), the field every program uses
+//! - `dc:description`: the caption (#80) as an `rdf:Alt`; Lichtkasten reads
+//!   and writes the `x-default` item (or the first) and keeps the others
 //! - `lichtkasten:albums`: album membership as a bag of "id name" (#19)
 //! - `lichtkasten:edit`: the edit recipe as JSON in an attribute (#20)
 //! - `mwg-rs:Regions`: named faces (#28), as the Metadata Working Group
@@ -52,15 +54,17 @@ pub enum Prop {
     Edit,
     /// Written whole: Lichtkasten owns the element when it changes it.
     Regions,
+    /// A language alternative (`rdf:Alt`), one item read and written.
+    Caption,
 }
 
 impl Prop {
-    const ALL: [Prop; 5] = [Prop::Rating, Prop::Tags, Prop::Albums, Prop::Edit, Prop::Regions];
+    const ALL: [Prop; 6] = [Prop::Rating, Prop::Tags, Prop::Albums, Prop::Edit, Prop::Regions, Prop::Caption];
 
     fn ns(self) -> &'static str {
         match self {
             Prop::Rating => XMP_NS,
-            Prop::Tags => DC_NS,
+            Prop::Tags | Prop::Caption => DC_NS,
             Prop::Albums | Prop::Edit => LK_NS,
             Prop::Regions => MWG_RS_NS,
         }
@@ -73,6 +77,7 @@ impl Prop {
             Prop::Albums => "albums",
             Prop::Edit => "edit",
             Prop::Regions => "Regions",
+            Prop::Caption => "description",
         }
     }
 
@@ -80,7 +85,7 @@ impl Prop {
     fn usual_prefix(self) -> &'static str {
         match self {
             Prop::Rating => "xmp",
-            Prop::Tags => "dc",
+            Prop::Tags | Prop::Caption => "dc",
             Prop::Albums | Prop::Edit => "lichtkasten",
             Prop::Regions => "mwg-rs",
         }
@@ -93,6 +98,11 @@ impl Prop {
     /// A structure Lichtkasten writes as a whole element.
     fn is_whole(self) -> bool {
         self == Prop::Regions
+    }
+
+    /// A language alternative: its text sits in an `rdf:li` of an `rdf:Alt`.
+    fn is_alt(self) -> bool {
+        self == Prop::Caption
     }
 
     fn of(ns: &str, local: &str) -> Option<Prop> {
@@ -138,6 +148,8 @@ pub struct Fields {
     pub regions: Vec<Region>,
     /// The size the regions were set for, pixels.
     pub region_size: Option<(u32, u32)>,
+    /// A short text about the photo (#80).
+    pub caption: Option<String>,
 }
 
 impl Fields {
@@ -192,6 +204,7 @@ pub fn read(xml: &[u8]) -> Fields {
         edit: text(Prop::Edit).filter(|e| !e.is_empty()),
         regions,
         region_size,
+        caption: text(Prop::Caption).filter(|c| !c.is_empty()),
     }
 }
 
@@ -357,9 +370,19 @@ pub fn with(xml: &[u8], prop: Prop, value: &Value) -> Result<Vec<u8>, XmpError> 
         (false, Value::Simple(new)) => {
             let place = found.simple.get(&prop);
             match (place, new) {
+                (Some(place), Some(text)) if place.rebuild => {
+                    let element = alt_element(&place.qname, &description.rdf_prefix, text, &place.indent);
+                    Ok(splice(xml, vec![(place.whole.clone(), element)]))
+                }
                 (Some(place), Some(text)) => Ok(splice(xml, vec![(place.value.clone(), escape(text).into_owned())])),
                 (Some(place), None) => Ok(splice(xml, vec![(place.whole.clone(), String::new())])),
                 (None, None) => Ok(xml.to_vec()),
+                (None, Some(text)) if prop.is_alt() => {
+                    let (prefix, declare) = description.prefix(prop.ns(), prop.usual_prefix());
+                    let qname = format!("{prefix}:{}", prop.local());
+                    let element = alt_element(&qname, &description.rdf_prefix, text, &format!("{} ", description.indent));
+                    Ok(append_element(xml, description, declare, element))
+                }
                 (None, Some(text)) => {
                     let (prefix, declare) = description.prefix(prop.ns(), prop.usual_prefix());
                     let attribute = format!("{declare} {prefix}:{}=\"{}\"", prop.local(), escape(text));
@@ -385,18 +408,7 @@ pub fn with(xml: &[u8], prop: Prop, value: &Value) -> Result<Vec<u8>, XmpError> 
             let qname = format!("{prefix}:{}", prop.local());
             let child_indent = format!("{} ", description.indent);
             let element = bag_element(&qname, rdf, items, &child_indent);
-            let at = description.attributes_end;
-            match description.end_tag {
-                Some(end) => {
-                    let before_end = trim_back(xml, end);
-                    Ok(splice(xml, vec![(at..at, declare), (before_end..before_end, element)]))
-                }
-                // `<rdf:Description …/>` becomes an element with content.
-                None => Ok(splice(
-                    xml,
-                    vec![(at..at + 2, format!("{declare}>{element}\n{}</{rdf}:Description>", description.indent))],
-                )),
-            }
+            Ok(append_element(xml, description, declare, element))
         }
         (false, Value::Regions(regions, size)) if prop.is_whole() => {
             let existing = found.whole.get(&prop);
@@ -480,6 +492,30 @@ pub fn album_items(albums: &[Album]) -> Vec<String> {
     albums.iter().map(|a| format!("{} {}", a.id, a.name)).collect()
 }
 
+/// `element` at the end of the first description, `declare` on its tag.
+fn append_element(xml: &[u8], description: &Description, declare: String, element: String) -> Vec<u8> {
+    let at = description.attributes_end;
+    match description.end_tag {
+        Some(end) => {
+            let before_end = trim_back(xml, end);
+            splice(xml, vec![(at..at, declare), (before_end..before_end, element)])
+        }
+        // `<rdf:Description …/>` becomes an element with content.
+        None => splice(
+            xml,
+            vec![(at..at + 2, format!("{declare}>{element}\n{}</{}:Description>", description.indent, description.rdf_prefix))],
+        ),
+    }
+}
+
+/// A language alternative with only the default item.
+fn alt_element(qname: &str, rdf: &str, text: &str, indent: &str) -> String {
+    format!(
+        "\n{indent}<{qname}>\n{indent} <{rdf}:Alt>\n{indent}  <{rdf}:li xml:lang=\"x-default\">{}</{rdf}:li>\n{indent} </{rdf}:Alt>\n{indent}</{qname}>",
+        escape(text)
+    )
+}
+
 fn bag_element(qname: &str, rdf: &str, items: &[String], indent: &str) -> String {
     let mut out = format!("\n{indent}<{qname}>\n{indent} <{rdf}:Bag>");
     for item in items {
@@ -504,6 +540,11 @@ fn splice(xml: &[u8], mut edits: Vec<(Range<usize>, String)>) -> Vec<u8> {
 struct Place {
     value: Range<usize>,
     whole: Range<usize>,
+    /// A language alternative without an item to write into: written anew.
+    rebuild: bool,
+    /// Its name as written and its indentation, for `rebuild`.
+    qname: String,
+    indent: String,
 }
 
 #[derive(Clone, Debug)]
@@ -585,6 +626,10 @@ struct Capture {
     /// Bag: the items so far, and the one being read.
     items: Vec<String>,
     item: Option<String>,
+    /// Language alternative: the item being read (depth, default, text so
+    /// far) and the one chosen (text, default).
+    li: Option<(usize, bool, Option<Range<usize>>)>,
+    chosen: Option<(Range<usize>, bool)>,
 }
 
 fn scan(xml: &[u8]) -> Result<Found, XmpError> {
@@ -626,6 +671,12 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                             c.items.push(String::new());
                             c.item = None;
                         }
+                    } else if c.prop.is_alt() && ns == RDF_NS && local == "li" && !empty && c.li.is_none() {
+                        let default = tag.attributes().flatten().any(|a| {
+                            let key: &str = a.key.as_ref();
+                            key == "xml:lang" && a.value.eq_ignore_ascii_case("x-default")
+                        });
+                        c.li = Some((stack.len() + 1, default, None));
                     }
                 } else if ns == RDF_NS && local == "Description" && parent_is_rdf {
                     if found.first_description.is_none() {
@@ -653,6 +704,8 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                             value: Some(end..end),
                             items: Vec::new(),
                             item: None,
+                            li: None,
+                            chosen: None,
                         }, end);
                     } else {
                         capture = Some(Capture {
@@ -663,6 +716,8 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                             value: None,
                             items: Vec::new(),
                             item: None,
+                            li: None,
+                            chosen: None,
                         });
                     }
                 }
@@ -675,7 +730,12 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                     let raw: &str = t.as_ref();
                     if let Some(item) = c.item.as_mut() {
                         item.push_str(&unescape(raw).map_err(|_| XmpError::Malformed)?);
-                    } else if !c.prop.is_bag() && stack.len() == c.depth {
+                    } else if let Some((depth, _, text)) = c.li.as_mut() {
+                        if stack.len() == *depth {
+                            let at = offset(raw)?;
+                            *text = Some(text.as_ref().map_or(at, |v| v.start)..at + raw.len());
+                        }
+                    } else if !c.prop.is_bag() && !c.prop.is_alt() && stack.len() == c.depth {
                         let at = offset(raw)?;
                         c.value = Some(c.value.as_ref().map_or(at, |v| v.start)..at + raw.len());
                     }
@@ -687,7 +747,11 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                     let name: &str = r.as_ref();
                     if let Some(item) = c.item.as_mut() {
                         item.push_str(&unescape(&format!("&{name};")).map_err(|_| XmpError::Malformed)?);
-                    } else if !c.prop.is_bag() && stack.len() == c.depth {
+                    } else if let Some((depth, _, text)) = c.li.as_mut() {
+                        if stack.len() == *depth {
+                            *text = Some(text.as_ref().map_or(start, |v| v.start)..end);
+                        }
+                    } else if !c.prop.is_bag() && !c.prop.is_alt() && stack.len() == c.depth {
                         c.value = Some(c.value.as_ref().map_or(start, |v| v.start)..end);
                     }
                 }
@@ -711,9 +775,21 @@ fn scan(xml: &[u8]) -> Result<Found, XmpError> {
                         let item = c.item.take().unwrap_or_default();
                         c.items.push(item.trim().to_owned());
                     }
+                    if let Some((depth, default, text)) = c.li.clone()
+                        && stack.len() + 1 == depth
+                    {
+                        c.li = None;
+                        // An empty item: the text goes right before its end tag.
+                        let text = text.unwrap_or(start..start);
+                        if c.chosen.is_none() || (default && !c.chosen.as_ref().is_some_and(|(_, d)| *d)) {
+                            c.chosen = Some((text, default));
+                        }
+                    }
                     if stack.len() + 1 == c.depth {
                         let mut c = capture.take().unwrap();
-                        if c.value.is_none() && !c.prop.is_bag() {
+                        if c.prop.is_alt() {
+                            c.value = c.chosen.as_ref().map(|(text, _)| text.clone());
+                        } else if c.value.is_none() && !c.prop.is_bag() {
                             // An empty element: the value goes right before its end tag.
                             let close = xml[..end].iter().rposition(|b| *b == b'<').unwrap_or(end);
                             c.value = Some(close..close);
@@ -739,7 +815,10 @@ fn record(found: &mut Found, xml: &[u8], c: Capture, end: usize) {
     } else if c.prop.is_bag() {
         found.bags.insert(c.prop, BagPlace { whole, items: c.items, qname: c.qname, indent: indent_at(xml, c.began) });
     } else {
-        found.simple.insert(c.prop, Place { value: c.value.unwrap_or(end..end), whole });
+        // A language alternative without an item gets one when written.
+        let rebuild = c.prop.is_alt() && c.value.is_none();
+        let indent = indent_at(xml, c.began);
+        found.simple.insert(c.prop, Place { value: c.value.unwrap_or(end..end), whole, rebuild, qname: c.qname, indent });
     }
 }
 
@@ -784,7 +863,7 @@ fn attributes(
         let value = value_start..value_start + raw.len();
         // The closing quote ends the attribute.
         let whole = trim_back(xml, key_start)..value.end + 1;
-        found.simple.insert(prop, Place { value, whole });
+        found.simple.insert(prop, Place { value, whole, rebuild: false, qname: String::new(), indent: String::new() });
     }
     Ok(())
 }
@@ -1140,5 +1219,77 @@ mod tests {
         let text = String::from_utf8(out.clone()).unwrap();
         assert_eq!(text.matches("recognised=").count(), 1, "only on the recognised one: {text}");
         assert_eq!(read(&out).regions, [set, found]);
+    }
+
+    fn set_caption(xml: &str, caption: Option<&str>) -> String {
+        String::from_utf8(with(xml.as_bytes(), Prop::Caption, &Value::Simple(caption.map(str::to_owned))).unwrap()).unwrap()
+    }
+
+    /// Lightroom's caption with a second language beside the default.
+    const CAPTION: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">
+   <dc:description>
+    <rdf:Alt>
+     <rdf:li xml:lang="de-DE">Am Strand</rdf:li>
+     <rdf:li xml:lang="x-default">Oma &amp; Opa am Strand</rdf:li>
+    </rdf:Alt>
+   </dc:description>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>"#;
+
+    #[test]
+    fn reads_the_default_caption_else_the_first() {
+        assert_eq!(read(CAPTION.as_bytes()).caption.as_deref(), Some("Oma & Opa am Strand"));
+        let no_default = CAPTION.replace(" xml:lang=\"x-default\"", " xml:lang=\"en\"");
+        assert_eq!(read(no_default.as_bytes()).caption.as_deref(), Some("Am Strand"));
+        let attribute = NO_RATING.replace("digiKam:ColorLabel=\"0\"", "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" dc:description=\"Hund\"");
+        assert_eq!(read(attribute.as_bytes()).caption.as_deref(), Some("Hund"));
+        assert_eq!(read(LIGHTROOM.as_bytes()).caption, None);
+        let empty = CAPTION.replace("Oma &amp; Opa am Strand", "").replace("Am Strand", "");
+        assert_eq!(read(empty.as_bytes()).caption, None);
+    }
+
+    #[test]
+    fn changes_only_the_default_caption() {
+        let out = set_caption(CAPTION, Some("Oma <3"));
+        assert_eq!(out, CAPTION.replace("Oma &amp; Opa am Strand", "Oma &lt;3"));
+        assert_eq!(read(out.as_bytes()).caption.as_deref(), Some("Oma <3"));
+        assert_eq!(set_caption(CAPTION, Some("Oma & Opa am Strand")), CAPTION, "same text: same bytes");
+        let empty_item = CAPTION.replace("Oma &amp; Opa am Strand", "");
+        assert_eq!(read(set_caption(&empty_item, Some("Neu")).as_bytes()).caption.as_deref(), Some("Neu"));
+    }
+
+    #[test]
+    fn adds_and_removes_a_caption() {
+        for xml in [LIGHTROOM, DARKTABLE, NO_RATING, ELEMENT] {
+            let out = set_caption(xml, Some("Am See"));
+            let fields = read(out.as_bytes());
+            assert_eq!(fields.caption.as_deref(), Some("Am See"), "{out}");
+            assert_eq!(fields.rating, read(xml.as_bytes()).rating);
+            assert_eq!(fields.tags, read(xml.as_bytes()).tags);
+            assert!(out.contains("xml:lang=\"x-default\""));
+            let back = set_caption(&out, None);
+            assert_eq!(read(back.as_bytes()).caption, None);
+            assert!(!back.contains("description"), "{back}");
+        }
+        assert_eq!(set_caption(LIGHTROOM, None), LIGHTROOM, "nothing to remove");
+        let rebuilt = set_caption(&CAPTION.replace("<rdf:Alt>", "<rdf:Alt/>").replace(r#"     <rdf:li xml:lang="de-DE">Am Strand</rdf:li>
+     <rdf:li xml:lang="x-default">Oma &amp; Opa am Strand</rdf:li>
+    </rdf:Alt>
+"#, ""), Some("Neu"));
+        assert_eq!(read(rebuilt.as_bytes()).caption.as_deref(), Some("Neu"), "{rebuilt}");
+    }
+
+    #[test]
+    fn caption_and_tags_live_side_by_side() {
+        let out = with(&empty_sidecar(), Prop::Caption, &Value::Simple(Some("Hafen".into()))).unwrap();
+        let out = with(&out, Prop::Tags, &Value::Bag(vec!["Meer".into()])).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert_eq!(text.matches("xmlns:dc=").count(), 1, "{text}");
+        let fields = read(&out);
+        assert_eq!(fields.caption.as_deref(), Some("Hafen"));
+        assert_eq!(fields.tags, ["Meer"]);
     }
 }

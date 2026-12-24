@@ -28,6 +28,8 @@ export interface Entry {
   edit: string | null;
   /** Names of the people in it, from the sidecar (#28). */
   people?: string[];
+  /** Its caption, from the sidecar (#80). */
+  caption?: string;
 }
 
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
@@ -537,6 +539,7 @@ type Step =
   | { kind: "trash" }
   | { kind: "stars"; folder: string; previous: [string, number][] }
   | { kind: "tags"; folder: string; previous: [string, string[]][] }
+  | { kind: "caption"; folder: string; name: string; before: string }
   | { kind: "rename"; folder: string; from: string; to: string }
   | { kind: "move"; moves: { from: string; to: string }[] }
   | { kind: "copy"; copies: string[] }
@@ -634,6 +637,7 @@ export type UndoResult =
   | { kind: "trash"; result: TrashResult }
   | { kind: "stars"; names: string[] }
   | { kind: "tags"; names: string[] }
+  | { kind: "caption"; ok: boolean }
   | { kind: "rename"; ok: boolean; name: string }
   | { kind: "move"; back: number; failed: number }
   | { kind: "copy"; trashed: number }
@@ -698,6 +702,9 @@ export async function undoLast(): Promise<UndoResult> {
     }
     await refreshFolder();
     return { kind: "copy", trashed };
+  }
+  if (step.kind === "caption") {
+    return { kind: "caption", ok: await writeCaption(step.folder, step.name, step.before) };
   }
   if (step.kind === "tags") {
     const names = step.previous.map(([n]) => n);
@@ -789,6 +796,52 @@ export async function changeTags(change: TagChange, names: string[]): Promise<Ta
   if (failed.length > 0) await reloadFields(path, failed.map((f) => f.name));
   remember({ kind: "tags", folder: path, previous });
   return { ok: true, names: targets, failed: failed.map((f) => f.name) };
+}
+
+// --- Caption (#80) --------------------------------------------------------
+
+/** A caption as one line, the way Rust writes it (sidecar.rs `one_line`). */
+export function oneLine(text: string): string {
+  return text.split(/\s+/).filter(Boolean).join(" ");
+}
+
+function setCaptionLocally(path: string, name: string, caption: string) {
+  if (folder.path !== path) return;
+  folder.entries = folder.entries.map((e) =>
+    e.name === name && (e.caption ?? "") !== caption ? { ...e, caption: caption || undefined } : e,
+  );
+}
+
+/** Writes the caption, shown at once; false (and the old one back) if it failed. */
+async function writeCaption(path: string, name: string, caption: string): Promise<boolean> {
+  const before = folder.entries.find((e) => e.name === name)?.caption ?? "";
+  setCaptionLocally(path, name, caption);
+  if (!isTauri()) return true;
+  const [result] = await invoke<{ name: string; error: SidecarError | null }[]>("update_sidecars", {
+    folder: path,
+    names: [name],
+    change: { kind: "caption", caption },
+  });
+  if (!result || result.error === null) return true;
+  if (result.error === "readOnly" && folder.path === path) folder.writable = false;
+  setCaptionLocally(path, name, before);
+  return false;
+}
+
+export type CaptionResult = { ok: true; changed: boolean } | { ok: false; error: "readOnly" | "nothing" | "failed" };
+
+/** Gives the photo `name` a caption (empty takes it away); ⌘Z takes it back. */
+export async function setCaption(name: string, text: string): Promise<CaptionResult> {
+  const path = folder.path;
+  const entry = folder.entries.find((e) => e.name === name);
+  if (folder.status !== "done" || !entry || entry.kind === "video") return { ok: false, error: "nothing" };
+  if (!folder.writable) return { ok: false, error: "readOnly" };
+  const caption = oneLine(text);
+  const before = entry.caption ?? "";
+  if (caption === before) return { ok: true, changed: false };
+  if (!(await writeCaption(path, name, caption))) return { ok: false, error: folder.writable ? "failed" : "readOnly" };
+  remember({ kind: "caption", folder: path, name, before });
+  return { ok: true, changed: true };
 }
 
 // --- Rename and move (#27) ----------------------------------------------

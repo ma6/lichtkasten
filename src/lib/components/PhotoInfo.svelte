@@ -19,6 +19,7 @@
   } from "$lib/format";
   import type { Entry } from "$lib/folder/folder.svelte";
   import TagField from "$lib/components/TagField.svelte";
+  import CaptionField from "$lib/components/CaptionField.svelte";
   import MiniMap from "$lib/components/MiniMap.svelte";
   import type { Person } from "$lib/components/PeopleView.svelte";
   import { namesInPhoto, type NameInPhoto } from "$lib/people";
@@ -31,6 +32,13 @@
     writable: boolean;
     onadd: (tag: string) => void;
     onremove: (tag: string) => void;
+  }
+
+  /** The caption of the one photo shown or chosen (#80). */
+  export interface Captioning {
+    caption: string;
+    writable: boolean;
+    onsave: (text: string) => void;
   }
 
   /** What photo_info sends (thumbs/backend.rs PhotoInfo). */
@@ -62,13 +70,15 @@
     note?: string;
     /** The tags field (#16); none for videos. */
     tagging?: Tagging | null;
+    /** The caption field (#80); none for videos or several photos. */
+    captioning?: Captioning | null;
     /** A click on the small map (#48): the big map at this place. */
     onshowplace?: (lat: number, lon: number) => void;
     /** A click on a name (#53): that person's photos. */
     onshowperson?: (person: Person) => void;
   }
 
-  let { path, entry, note, tagging = null, onshowplace, onshowperson }: Props = $props();
+  let { path, entry, note, tagging = null, captioning = null, onshowplace, onshowperson }: Props = $props();
 
   $effect(() => watchPeople());
 
@@ -218,6 +228,10 @@
 
     {#if info?.latitude != null && info.longitude != null}
       <MiniMap lat={info.latitude} lon={info.longitude} onopen={() => onshowplace?.(info!.latitude!, info!.longitude!)} />
+    {/if}
+
+    {#if captioning}
+      <CaptionField {...captioning} />
     {/if}
 
     {#if tagging}

@@ -275,6 +275,15 @@
     "added": "Tag „{tag}“ hinzugefügt",
     "removed": "Tag „{tag}“ entfernt"
   },
+  "caption": {
+    "title": "Bildunterschrift",
+    "add": "Bildunterschrift hinzufügen",
+    "edit": "Bildunterschrift ändern",
+    "readOnly": "In diesem Ordner lassen sich keine Bildunterschriften setzen, er ist schreibgeschützt.",
+    "failed": "Die Bildunterschrift ließ sich nicht speichern.",
+    "saved": "Bildunterschrift gespeichert",
+    "undone": "Bildunterschrift zurückgenommen"
+  },
   "files": {
     "rename": "Umbenennen …",
     "move": "Verschieben nach …",
@@ -489,7 +498,8 @@
     "end": "Beenden",
     "started": "Diashow mit {n} Bildern. Leertaste hält an, Esc beendet.",
     "trayAction": "Diashow",
-    "menu": "Diashow"
+    "menu": "Diashow",
+    "captions": "Bildunterschriften"
   },
   "cleanup": {
     "menu": "Aufräumen …",

@@ -73,6 +73,8 @@ pub enum Change {
     SetAlbums { albums: Vec<Album> },
     /// The edit recipe as JSON; None goes back to the original.
     Edit { recipe: Option<String> },
+    /// The caption (#80), one line; empty takes it away.
+    Caption { caption: String },
     /// Names the face in this area (#28), MWG's centre and size from 0 to
     /// 1; None takes the name away. `size`: the photo's pixels, for a
     /// sidecar that has no regions yet. `recognised` (#54): named by face
@@ -114,6 +116,7 @@ impl Change {
             | Change::SetAlbums { .. } => Prop::Albums,
             Change::Edit { .. } => Prop::Edit,
             Change::Face { .. } => Prop::Regions,
+            Change::Caption { .. } => Prop::Caption,
         }
     }
 
@@ -127,6 +130,7 @@ impl Change {
                 return Value::Simple((stars > 0).then(|| stars.to_string()));
             }
             Change::Edit { recipe } => return Value::Simple(recipe.clone().filter(|r| !r.is_empty())),
+            Change::Caption { caption } => return Value::Simple(Some(one_line(caption)).filter(|c| !c.is_empty())),
             Change::Face { x, y, w, h, name, size, recognised } => {
                 let area = (*x, *y, *w, *h);
                 let mut regions = now.regions.clone();
@@ -184,6 +188,11 @@ impl Change {
     }
 }
 
+/// A caption as one line: line breaks and runs of spaces become one space.
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Tags are the same when they differ only in case ("Meer", "meer", "ÜBER", "über").
 fn same_tag(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
@@ -194,6 +203,7 @@ fn current(prop: Prop, now: &Fields) -> Value {
     match prop {
         Prop::Rating => Value::Simple(now.rating.filter(|r| *r != 0).map(|r| r.to_string())),
         Prop::Edit => Value::Simple(now.edit.clone()),
+        Prop::Caption => Value::Simple(now.caption.clone()),
         Prop::Tags => Value::Bag(now.tags.clone()),
         Prop::Albums => Value::Bag(xmp::album_items(&now.albums)),
         Prop::Regions => Value::Regions(now.regions.clone(), now.region_size),
@@ -308,11 +318,19 @@ pub struct SidecarFields {
     pub tags: Vec<String>,
     pub albums: Vec<Album>,
     pub edit: Option<String>,
+    pub caption: Option<String>,
 }
 
 impl SidecarFields {
     pub fn of(name: String, fields: Fields) -> Self {
-        SidecarFields { rating: stars(&fields), tags: fields.tags, albums: fields.albums, edit: fields.edit, name }
+        SidecarFields {
+            rating: stars(&fields),
+            tags: fields.tags,
+            albums: fields.albums,
+            edit: fields.edit,
+            caption: fields.caption,
+            name,
+        }
     }
 }
 
@@ -449,6 +467,24 @@ mod tests {
         let fields = fields_of(dir.path(), "a.jpg");
         assert!(fields.albums.is_empty() && fields.edit.is_none());
         assert_eq!(fields.rating, Some(4));
+    }
+
+    #[test]
+    fn sets_changes_and_removes_a_caption() {
+        let dir = folder_with(&["a.jpg"]);
+        let caption = |text: &str| apply(dir.path(), "a.jpg", &Change::Caption { caption: text.into() });
+        assert_eq!(caption("  "), Ok(false));
+        assert_eq!(names(dir.path()), ["a.jpg"], "no sidecar for no caption");
+        assert_eq!(caption(" Oma &\n Opa  am Strand "), Ok(true));
+        assert_eq!(fields_of(dir.path(), "a.jpg").caption.as_deref(), Some("Oma & Opa am Strand"));
+        assert_eq!(caption("Oma & Opa am Strand"), Ok(false), "same text: file untouched");
+        set_rating(dir.path(), "a.jpg", 3).unwrap();
+        assert_eq!(caption(""), Ok(true));
+        let fields = fields_of(dir.path(), "a.jpg");
+        assert_eq!((fields.caption, fields.rating), (None, Some(3)));
+        assert_eq!(fs::read(dir.path().join("a.jpg")).unwrap(), b"photo bytes", "photo untouched");
+        let change: Change = serde_json::from_str(r#"{"kind":"caption","caption":"Hafen"}"#).unwrap();
+        assert_eq!(change, Change::Caption { caption: "Hafen".into() });
     }
 
     #[test]

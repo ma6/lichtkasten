@@ -385,4 +385,19 @@ mod tests {
         assert_eq!(copy_into(&dir.path().join("a.jpg"), dir.path()), Err(FileError::Occupied), "not onto itself");
         assert_eq!(copy_into(&dir.path().join("gone.jpg"), &target), Err(FileError::NotFound));
     }
+
+    #[test]
+    fn the_caption_survives_rename_move_and_copy() {
+        use crate::sidecar::{apply, fields_of, Change};
+        let dir = setup(&["a.jpg"]);
+        apply(dir.path(), "a.jpg", &Change::Caption { caption: "Am Hafen".into() }).unwrap();
+        rename(dir.path(), "a.jpg", "b.jpg").unwrap();
+        assert_eq!(fields_of(dir.path(), "b.jpg").caption.as_deref(), Some("Am Hafen"));
+        let target = dir.path().join("Ziel");
+        fs::create_dir(&target).unwrap();
+        move_into(&dir.path().join("b.jpg"), &target).unwrap();
+        assert_eq!(fields_of(&target, "b.jpg").caption.as_deref(), Some("Am Hafen"));
+        copy_into(&target.join("b.jpg"), dir.path()).unwrap();
+        assert_eq!(fields_of(dir.path(), "b.jpg").caption.as_deref(), Some("Am Hafen"));
+    }
 }

@@ -370,7 +370,8 @@ arrive within a few seconds after the thumbnails, and later opens are
 instant.
 
 The search field next to it (**Edit → Find**, ⌘F) narrows the grid while you
-type: it finds part of a file name, a tag, or a date such as `2019`,
+type: it finds part of a file name, a tag, a person’s name, a word of the
+caption, or a date such as `2019`,
 `2019-07` or `2019-07-14`. Several words must all match; case and accents
 don’t matter. Esc clears the search.
 
@@ -499,7 +500,8 @@ whole folder or album as the grid shows it (sorted and searched), from the
 current photo on. **Slideshow** in the tray shows the tray. The left and
 right arrow keys leaf, Space pauses, Esc ends. Move the pointer to see the
 controls, where you can also choose 3, 5 or 10 seconds per photo. Videos
-play to their end. Edits show, and your Mac neither dims the screen nor
+play to their end. Edits show, and so do captions; **Captions** in the
+controls hides or shows them. Your Mac neither dims the screen nor
 starts the screen saver while the slideshow runs.
 
 ### Tidy up
@@ -547,6 +549,15 @@ share, and what you add or remove applies to all of them. **Tags…** in the
 right-click menu jumps to the field, and ⌘Z takes back the last change. Tags
 differ only in case count as one (“beach” and “Beach”).
 
+### Add a caption
+
+A caption is a short text about a photo, such as “Grandma’s 80th birthday
+at the lake”. Type it into **Caption** in the info panel (⌘I) and press
+Return or click elsewhere; Esc puts back what was there. The caption shows
+under the photo in the single view (click it to change it), in the
+slideshow, and the search field finds photos by its words. Delete the text
+to remove the caption. ⌘Z takes back the last change.
+
 ### Right-click
 
 Right-click (or Control-click, or press ⇧F10) for what you can do right
@@ -561,7 +572,7 @@ in a read-only folder, is greyed out.
 
 ### Sidecar files
 
-Lichtkasten never writes into your photos. Stars, tags and albums go into a
+Lichtkasten never writes into your photos. Stars, tags, captions and albums go into a
 small sidecar file next to the photo, named after it with `.xmp` added:
 
 ```
@@ -571,8 +582,9 @@ Urlaub/
 ```
 
 The file is XMP, the format Lightroom, darktable, digiKam and many other
-programs use, so they see the same stars (`xmp:Rating`) and tags
-(`dc:subject`, called keywords there), and what they set shows up in
+programs use, so they see the same stars (`xmp:Rating`), tags
+(`dc:subject`, called keywords there) and captions (`dc:description`,
+called caption or description there), and what they set shows up in
 Lichtkasten, as do the names of people (`mwg-rs:Regions`, the format of the
 Metadata Working Group; names Lichtkasten recognised by itself are marked
 `lichtkasten:recognised`). Albums and edits are Lichtkasten’s own (`lichtkasten:albums`,
@@ -580,7 +592,7 @@ and `lichtkasten:edit` with the recipe as JSON); other programs leave them alone
 changed and leaves everything else in it untouched. If another program
 left a sidecar named `IMG_0042.xmp`, Lichtkasten reads it; when you change
 the stars, it copies its content into `IMG_0042.jpg.xmp` and leaves the
-other file alone. A photo without stars, tags, albums or edits gets no sidecar. Sidecars travel
+other file alone. A photo without stars, tags, captions, albums or edits gets no sidecar. Sidecars travel
 with their photo when you move it to the Trash, and you can copy or move
 them together with the photos in the Finder.
 

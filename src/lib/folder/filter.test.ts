@@ -27,6 +27,14 @@ describe("filter", () => {
     expect(names("KOLN")).toEqual(["Brücke.heic"]);
   });
 
+  it("finds words of the caption, without case or accents", () => {
+    const withCaption = [...list, { ...e("IMG_7.jpg"), caption: "Oma & Opa am Bodensee, Überlingen" }];
+    const found = (query: string) => filterEntries(withCaption, query).map((x) => x.name);
+    expect(found("bodensee")).toEqual(["IMG_7.jpg"]);
+    expect(found("uberlingen oma")).toEqual(["IMG_7.jpg"]);
+    expect(found("bodensee meer")).toEqual([]);
+  });
+
   it("finds people by name", () => {
     const people = [{ ...e("a.jpg"), people: ["Anna Müller", "Ben"] }, e("b.jpg")];
     expect(filterEntries(people, "muller").map((x) => x.name)).toEqual(["a.jpg"]);

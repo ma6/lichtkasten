@@ -44,7 +44,9 @@ Umfang und Tiefe ist Apple Fotos, nicht Lightroom. Für die Tickets heißt das:
 - **Bilddaten stehen in XMP-Sidecars `bild.jpg.xmp`** (Konvention von
   darktable und digiKam). Der Name ist eindeutig, auch wenn `IMG_1.jpg` und
   `IMG_1.CR2` nebeneinander liegen.
-  - Sterne in `xmp:Rating`, Tags in `dc:subject`: Standardfelder, die auch
+  - Sterne in `xmp:Rating`, Tags in `dc:subject`, die Bildunterschrift
+    (#80) in `dc:description` als `rdf:Alt` (geschrieben wird das Element
+    `x-default`, andere Sprachen bleiben stehen): Standardfelder, die auch
     andere Programme lesen.
   - Bearbeitungen und Albenzugehörigkeit im eigenen Namensraum
     `lichtkasten:`. Die Bearbeitung ist ein Rezept als Liste von Schritten,

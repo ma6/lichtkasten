@@ -100,6 +100,9 @@ pub struct Entry {
     pub edit: Option<String>,
     /// The names of the people in it, from the sidecar (#28).
     pub people: Vec<String>,
+    /// Its caption, from the sidecar (#80).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caption: Option<String>,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -448,6 +451,7 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         albums: fields.albums.into_iter().map(|a| a.id).collect(),
         edit: crate::edit::tag_of(fields.edit.as_deref()),
         tags: fields.tags.clone(),
+        caption: fields.caption,
         name,
         kind,
         size: meta.len(),

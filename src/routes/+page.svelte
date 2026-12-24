@@ -30,6 +30,7 @@
     albumRenamed,
     baseName,
     changeTags,
+    setCaption,
     openAlbum,
     openCollection,
     isVirtual,
@@ -67,7 +68,7 @@
   import { Channel } from "@tauri-apps/api/core";
   import type { ExportChoice } from "$lib/settings.svelte";
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
-  import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
+  import PhotoInfo, { type Captioning, type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import DragGhost from "$lib/components/DragGhost.svelte";
   import {
@@ -322,6 +323,7 @@
     if (done.kind === "trash") afterTrash(done.result, "restored");
     else if (done.kind === "stars") showNotice(t("stars.undone"));
     else if (done.kind === "tags") showNotice(t("tags.undone"));
+    else if (done.kind === "caption") showNotice(done.ok ? t("caption.undone") : t("caption.failed"));
     else if (done.kind === "rename")
       showNotice(done.ok ? t("files.undoneRename", { name: done.name }) : t("files.undoFailed"));
     else if (done.kind === "edit") showNotice(done.ok ? t("edit.undoneEdit") : t("edit.failed"));
@@ -882,6 +884,38 @@
     announce(t(change.kind === "addTag" ? "tags.added" : "tags.removed", { tag: change.tag.trim() }));
   }
 
+  // --- Caption (#80) -----------------------------------------------------
+
+  /** The caption field: for exactly one photo, shown or chosen. */
+  const captioning = $derived.by((): Captioning | null => {
+    const names = tagTargets();
+    if (names.length !== 1) return null;
+    const entry = folder.entries.find((e) => e.name === names[0]);
+    if (!entry || entry.kind === "video") return null;
+    const name = entry.name;
+    return {
+      caption: entry.caption ?? "",
+      writable: folder.writable,
+      onsave: (text) => void captionAndTell(name, text),
+    };
+  });
+
+  async function captionAndTell(name: string, text: string) {
+    const result = await setCaption(name, text);
+    if (!result.ok) {
+      if (result.error === "readOnly") showNotice(t("caption.readOnly"));
+      else if (result.error === "failed") showNotice(t("caption.failed"));
+      return;
+    }
+    if (result.changed) announce(t("caption.saved"));
+  }
+
+  /** A click on the caption under the photo: the details panel, focus in the caption field. */
+  function focusCaption() {
+    if (!settings.showInfo) void setSetting("showInfo", true);
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>(".caption-input")?.focus(), 50);
+  }
+
   /** "Tags…" in a context menu: the details panel, with the focus in the tags field. */
   function focusTags() {
     if (!settings.showInfo) void setSetting("showInfo", true);
@@ -969,7 +1003,13 @@
   // --- Slideshow (#26) -------------------------------------------------------
 
   function slideOf(entry: Entry): Slide {
-    return { path: pathOf(entry.name), video: entry.kind === "video", modified: entry.modified, edit: entry.edit };
+    return {
+      path: pathOf(entry.name),
+      video: entry.kind === "video",
+      modified: entry.modified,
+      edit: entry.edit,
+      caption: entry.caption,
+    };
   }
 
   /** ⌥⌘P: the chosen photos, else the whole folder (filtered and sorted) from the current photo on. */
@@ -1732,6 +1772,8 @@
         onclose={closeView}
         onmenu={onViewMenu}
         {tagging}
+        {captioning}
+        oncaption={focusCaption}
         ontray={() => void trayAndTell()}
         ondrag={() => (folder.selected ? dragPaths([pathOf(folder.selected)], folder.writable) : null)}
         onedit={() => void startEdit()}
@@ -1871,6 +1913,7 @@
               path={folder.selected ? pathOf(folder.selected) : ""}
               entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
               {tagging}
+              {captioning}
               note={folder.chosen.size > 1 ? chosenText() : undefined}
               onshowplace={showPlace}
               onshowperson={showPerson}
@@ -1961,6 +2004,8 @@
       start={slideshow.start}
       interval={settings.slideInterval}
       oninterval={(seconds) => void setSetting("slideInterval", seconds)}
+      captions={settings.slideCaptions}
+      oncaptions={(on) => void setSetting("slideCaptions", on)}
       onclose={() => (slideshow = null)}
     />
   {/if}

@@ -477,6 +477,20 @@ mod tests {
     }
 
     #[test]
+    fn the_caption_comes_along() {
+        use crate::sidecar::{apply, fields_of, Change};
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        fs::write(src.path().join("DSC_2.JPG"), b"photo").unwrap();
+        apply(src.path(), "DSC_2.JPG", &Change::Caption { caption: "Am Hafen".into() }).unwrap();
+        let mut summary = Summary::default();
+        for group in groups(src.path()) {
+            sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
+        }
+        assert_eq!(fields_of(dst.path(), "DSC_2.jpg").caption.as_deref(), Some("Am Hafen"));
+    }
+
+    #[test]
     fn same_file_is_not_copied_twice_even_without_memory() {
         let (src, dst) = setup();
         let mut summary = Summary::default();
