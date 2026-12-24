@@ -508,6 +508,16 @@ Einsortieren (`Group.motion`) hängt bei Namen nach Datum `.MP` vor die
 Endung. Im Frontend: Ringe in `PhotoGrid`, `live-badge` und `video.motion`
 in `SingleView` (Überfahren, Klick oder L).
 
+**Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
+den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.
+`PrintPages.svelte` hängt die Seiten ans Ende von `<body>`; `@media print`
+blendet alles andere aus, jede Seite ist `100vw × 100vh` mit
+`break-after: page`, „2 pro Seite“ dreht sich per `orientation`-Media-Query
+mit dem Papier. Die Fotos kommen über `lk-image` mit `&e=` (bearbeitet wie
+beim Export). Sind alle geladen, öffnet `print_page` (`WebviewWindow::print`,
+WKWebView `printOperationWithPrintInfo`) den Druckdialog von macOS.
+`--paper`/`--paper-text` sind in beiden Schemata weiß und schwarz.
+
 **An diesem Tag (#83):** `onThisDay` in `timeline.ts` sucht aus den
 Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag
 früherer Jahre (am 28. Februar eines Gemeinjahrs auch den 29.).
