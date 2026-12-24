@@ -140,7 +140,7 @@ access it. If you declined, Lichtkasten says so and opens **System Settings
 → Privacy & Security → Files and Folders**, where you can allow it.
 
 Lichtkasten reads JPEG, PNG, HEIC, TIFF, GIF, WebP and BMP, the RAW formats
-macOS knows, and MOV and MP4 videos.
+macOS knows, and MOV, MP4 and M4V videos.
 
 ### Browse the photos
 
@@ -378,7 +378,7 @@ Size** (⌘0) and **Zoom to Fit** (⌘9) work as in Preview. Drag a zoomed photo
 or swipe with two fingers, to move around in it. In the grid, ⌘+ and ⌘−
 make the thumbnails larger and smaller.
 
-Videos (MOV, MP4) play in the same place: Space or a click plays and
+Videos (MOV, MP4, M4V) play in the same place: Space or a click plays and
 pauses them, the bar at the bottom shows the time and lets you jump to
 another point, Esc returns to the grid. If a video uses a format the Mac
 cannot play there, **Open with Default App** hands it to the app your Mac
