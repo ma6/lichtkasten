@@ -280,11 +280,13 @@ edge jump to a year; drag along them to scroll through the years. A photo
 without a capture date counts with the date it was last changed. Right-click
 a photo and choose **Show in Folder** to open the folder it is in.
 
-Above the grid, **On This Day** shows what you photographed on today’s date
-in earlier years, a row for each year (“3 years ago”). It appears only when
-there are such photos, and the arrow folds it away; Lichtkasten remembers
-that. Click a photo to see it large, with the other photos of those days as
-its neighbours. Only photos with a capture date from the camera count.
+### On This Day
+
+**On This Day** at the top of the sidebar (or **View → On This Day**) shows
+what you photographed on today’s date in earlier years in your photo
+folders, under a heading for each year (“3 years ago · 2023”). At midnight
+it moves on to the new day. Only photos with a capture date from the camera
+count.
 
 ### Map
 

@@ -9,6 +9,11 @@ export function monthKey(entry: { taken: string | null; modified: number | null 
   return dateOf(entry).slice(0, 7);
 }
 
+/** The year a photo belongs to, `2024`, for the headings of "On This Day" (#83). */
+export function yearKey(entry: { taken: string | null; modified: number | null }): string {
+  return dateOf(entry).slice(0, 4);
+}
+
 /** "Juli 2024" or "July 2024"; "" stays the heading of photos without any date. */
 export function monthLabel(key: string, locale: string, unknown: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(key);

@@ -1,6 +1,7 @@
 // The folder shown in the main window. Rust reads it (folder.rs) and sends
 // the photos in batches over a Channel; nothing is copied or imported.
 
+import { onThisDay } from "$lib/timeline";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 import { filterEntries } from "./filter";
@@ -171,7 +172,7 @@ export const folder = $state({
  * photos of a person. `paths` for a place or a person.
  */
 export type Collection = {
-  /** `day`: "On This Day" above the timeline (#83). */
+  /** `day`: "On This Day" (#83), the photos of today's day in earlier years. */
   kind: "timeline" | "place" | "person" | "day";
   name: string;
   paths?: string[];
@@ -1048,6 +1049,8 @@ const TIMELINE_SORT: SortOrder = { key: "taken", desc: true };
 
 function collectionEntries(collection: Collection): Promise<Entry[]> {
   if (!isTauri()) return Promise.resolve([]);
+  if (collection.kind === "day")
+    return invoke<Entry[]>("timeline_entries").then((all) => onThisDay(all, new Date()).flatMap((y) => y.entries));
   return collection.kind === "timeline"
     ? invoke<Entry[]>("timeline_entries")
     : invoke<Entry[]>("collection_entries", { paths: collection.paths ?? [] });
@@ -1061,7 +1064,7 @@ export async function openCollection(collection: Collection, select?: string): P
   const mine = ++generation;
   if (isTauri()) void invoke("cancel_scan");
   const timeline = collection.kind === "timeline";
-  // "On This Day" goes by date too, but without month headings.
+  // "On This Day" goes by date too, with a heading per year.
   const dated = timeline || collection.kind === "day";
   Object.assign(folder, {
     status: "loading",

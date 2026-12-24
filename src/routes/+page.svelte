@@ -109,8 +109,7 @@
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
-  import { monthKey, monthLabel, onThisDay } from "$lib/timeline";
-  import OnThisDay from "$lib/components/OnThisDay.svelte";
+  import { monthKey, monthLabel, yearKey } from "$lib/timeline";
   import {
     addToAlbum,
     albums,
@@ -626,13 +625,18 @@
 
   /** The overview shown, if any. */
   const overview = $derived<Overview | null>(
-    showing ?? (folder.collection?.kind === "timeline" ? "timeline" : null),
+    showing ??
+      (folder.collection?.kind === "timeline" ? "timeline" : folder.collection?.kind === "day" ? "day" : null),
   );
 
   function openOverview(which: Overview) {
     if (viewing) closeView();
     if (editing || cleaning) return;
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
+    else if (which === "day") {
+      today = new Date();
+      void openCollection({ kind: "day", name: t("onThisDay.title") });
+    }
     else {
       if (which === "map") mapFocus = null;
       showing = which;
@@ -728,28 +732,35 @@
 
   // --- On This Day (#83) ---------------------------------------------------
 
-  /** Today, for "On This Day"; set again when the timeline opens and at midnight. */
+  /** The day "On This Day" shows; set again at midnight while it is open. */
   let today = $state(new Date());
   $effect(() => {
-    if (overview !== "timeline") return;
-    untrack(() => (today = new Date()));
+    if (overview !== "day") return;
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
     const timer = setTimeout(() => (today = new Date()), midnight + 1000);
     return () => clearTimeout(timer);
   });
+  // A new day: "On This Day" shows that day's photos.
+  let shownDay = new Date().toDateString();
+  $effect(() => {
+    const day = today.toDateString();
+    if (day === shownDay) return;
+    shownDay = day;
+    untrack(() => {
+      if (folder.collection?.kind === "day" && !viewing) openOverview("day");
+    });
+  });
 
-  /** Photos of today's day in earlier years, while the timeline shows without a search. */
-  const dayYears = $derived(
-    overview === "timeline" && folder.status === "done" && folder.query.trim() === ""
-      ? onThisDay(folder.entries, today)
-      : [],
-  );
+  /** Year headings in "On This Day" while it is sorted by date. */
+  const byYear = $derived(folder.collection?.kind === "day" && folder.sort.key === "taken");
 
-  /** A photo of "On This Day": those photos as a collection, that one large. */
-  async function openDay(paths: string[], path: string) {
-    await openCollection({ kind: "day", name: t("onThisDay.title"), paths }, path);
-    if (folder.selected !== null) viewing = true;
+  /** "vor 3 Jahren · 2023" above a year of "On This Day". */
+  function yearHeading(key: string): string {
+    const year = Number(key);
+    if (!year) return t("timeline.noDate");
+    const ago = new Date().getFullYear() - year;
+    return `${t("onThisDay.ago", { count: ago, n: formatNumber(ago, i18n.locale) })} · ${key}`;
   }
 
   /** Month headings in the timeline while it is sorted by date. */
@@ -1674,6 +1685,7 @@
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
       listen("menu://timeline", () => openOverview("timeline")),
+      listen("menu://on-this-day", () => openOverview("day")),
       listen("menu://map", () => openOverview("map")),
       listen("menu://people", () => openOverview("people")),
       listen("index://albums", () => {
@@ -1913,8 +1925,6 @@
       <header class="folder-head">
         {#if folder.collection?.kind === "place"}
           <button class="button back" type="button" onclick={backToMap}>{t("map.back")}</button>
-        {:else if folder.collection?.kind === "day"}
-          <button class="button back" type="button" onclick={() => openOverview("timeline")}>{t("onThisDay.back")}</button>
         {/if}
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">
@@ -1992,6 +2002,8 @@
 
       {#if folder.status === "done" && folder.entries.length === 0 && overview === "timeline"}
         <NoPhotoFolders message={hasPhotoFolders() ? t("timeline.empty") : t("timeline.noFolders")} />
+      {:else if folder.status === "done" && folder.entries.length === 0 && overview === "day"}
+        <NoPhotoFolders message={hasPhotoFolders() ? t("onThisDay.empty") : t("timeline.noFolders")} />
       {:else if folder.status === "done" && folder.entries.length === 0}
         <div class="start">
           <p class="text-secondary">
@@ -2013,15 +2025,6 @@
           </div>
         </div>
       {:else}
-        {#if dayYears.length > 0}
-          <OnThisDay
-            years={dayYears}
-            {pathOf}
-            open={settings.onThisDayOpen}
-            ontoggle={(open) => void setSetting("onThisDayOpen", open)}
-            onshow={(paths, path) => void openDay(paths, path)}
-          />
-        {/if}
         <div class="grid-body">
           <PhotoGrid
             path={folder.path}
@@ -2037,8 +2040,8 @@
             onmenu={onGridMenu}
             headings={folder.deep}
             rootLabel={folder.name}
-            groupOf={byMonth ? monthKey : undefined}
-            groupLabel={monthHeading}
+            groupOf={byMonth ? monthKey : byYear ? yearKey : undefined}
+            groupLabel={byYear ? yearHeading : monthHeading}
             scrubber={byMonth}
             {renaming}
             onrenamed={(name, stem) => void onRenamed(name, stem)}

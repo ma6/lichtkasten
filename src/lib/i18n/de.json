@@ -560,11 +560,9 @@
   "onThisDay": {
     "title": "An diesem Tag",
     "note": "Fotos vom heutigen Tag aus früheren Jahren",
-    "count": "{n} Fotos",
-    "count_one": "1 Foto",
     "ago": "vor {n} Jahren",
     "ago_one": "vor einem Jahr",
-    "back": "Zurück zur Zeitleiste"
+    "empty": "Aus früheren Jahren gibt es keine Fotos von heute."
   },
   "live": {
     "label": "Live-Foto",

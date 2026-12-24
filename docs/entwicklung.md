@@ -542,9 +542,10 @@ für die Griffe stehen rein in `src/lib/view/trim.ts`. Der echte Test
 **An diesem Tag (#83):** `onThisDay` in `timeline.ts` sucht aus den
 Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag
 früherer Jahre (am 28. Februar eines Gemeinjahrs auch den 29.).
-`OnThisDay.svelte` steht über dem Raster, eingeklappt laut Einstellung
-`onThisDayOpen`; ein Klick öffnet die Sammlung `day` (nach Datum, ohne
-Monatsüberschriften) mit dem Foto groß.
+Es ist eine eigene Übersicht (`Overview` „day“ in `OverviewList`, Menü
+Darstellung): die Sammlung `day` holt `timeline_entries` und filtert mit
+`onThisDay`, das Raster gruppiert nach `yearKey` („vor 3 Jahren · 2023“).
+Um Mitternacht öffnet sie sich für den neuen Tag neu.
 
 **Fotoordner (#47):** `photo_folders.rs` hält die Liste unter `photoFolders`
 in `state.json`; fehlt der Schlüssel, gilt der Ordner Bilder

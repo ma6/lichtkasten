@@ -1,10 +1,10 @@
 <script lang="ts" module>
-  export type Overview = "timeline" | "map" | "people";
+  export type Overview = "timeline" | "day" | "map" | "people";
 </script>
 
 <script lang="ts">
   // The overviews of the saved folders at the top of the sidebar: the
-  // timeline (#31), later the map (#29) and people (#28).
+  // timeline (#31), "On This Day" (#83), the map (#29) and people (#28).
   import { t } from "$lib/i18n/index.svelte";
 
   interface Props {
@@ -17,6 +17,7 @@
 
   const ITEMS: { id: Overview; label: () => string }[] = [
     { id: "timeline", label: () => t("timeline.title") },
+    { id: "day", label: () => t("onThisDay.title") },
     { id: "map", label: () => t("map.title") },
     { id: "people", label: () => t("people.title") },
   ];
@@ -35,6 +36,12 @@
           <svg class="symbol" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="2" y="3" width="12" height="11" rx="1.5" />
             <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+          </svg>
+        {:else if item.id === "day"}
+          <svg class="symbol" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="3" width="12" height="11" rx="1.5" />
+            <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
+            <path d="M8 8.2l.8 1.6 1.7.2-1.3 1.1.4 1.7L8 12l-1.6.8.4-1.7-1.3-1.1 1.7-.2z" />
           </svg>
         {:else if item.id === "map"}
           <svg class="symbol" viewBox="0 0 16 16" aria-hidden="true">

@@ -50,8 +50,6 @@ export interface Settings {
   printMargins: boolean;
   /** Captions under the photos of the slideshow (#80). */
   slideCaptions: boolean;
-  /** "On This Day" above the timeline is unfolded (#83). */
-  onThisDayOpen: boolean;
   /** The map may load tiles from OpenFreeMap (#29); asked the first time. */
   mapAllowed: boolean;
   /** Faces are looked for in the saved folders (#28); off until switched on. */
@@ -90,13 +88,12 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   printLayout: oneOf<PrintLayout>(PRINT_LAYOUTS),
   printMargins: isBoolean,
   slideCaptions: isBoolean,
-  onThisDayOpen: isBoolean,
   mapAllowed: isBoolean,
   faces: isBoolean,
 };
 
 /** Former settings, deleted from the store at launch. */
-const REMOVED: readonly string[] = [];
+const REMOVED: readonly string[] = ["onThisDayOpen"];
 
 /** Values theme-init.js reads before the first paint. */
 const MIRRORED: readonly (keyof Settings)[] = ["colourScheme", "uiLanguage"];
@@ -125,7 +122,6 @@ export const DEFAULT_SETTINGS: Settings = {
   printLayout: "full",
   printMargins: true,
   slideCaptions: true,
-  onThisDayOpen: true,
   mapAllowed: false,
   faces: false,
 };

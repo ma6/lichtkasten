@@ -70,6 +70,7 @@ pub const INTAKE_ID: &str = "intake";
 pub const INTAKE_TO_ID: &str = "intake-to";
 /// The overviews of the saved folders (#31, #29, #28).
 pub const TIMELINE_ID: &str = "timeline";
+pub const ON_THIS_DAY_ID: &str = "on-this-day";
 pub const MAP_ID: &str = "map";
 pub const PEOPLE_ID: &str = "people";
 
@@ -209,6 +210,7 @@ pub struct Labels {
     pub intake: &'static str,
     pub intake_to: &'static str,
     pub timeline: &'static str,
+    pub on_this_day: &'static str,
     pub map: &'static str,
     pub people: &'static str,
     pub image: &'static str,
@@ -272,6 +274,7 @@ pub fn labels(lang: Lang) -> Labels {
             intake: "Ordner einsortieren\u{202f}…",
             intake_to: "Ordner einsortieren nach\u{202f}…",
             timeline: "Zeitleiste",
+            on_this_day: "An diesem Tag",
             map: "Karte",
             people: "Personen",
             image: "Bild",
@@ -332,6 +335,7 @@ pub fn labels(lang: Lang) -> Labels {
             intake: "Sort In Folder…",
             intake_to: "Sort In Folder To…",
             timeline: "Timeline",
+            on_this_day: "On This Day",
             map: "Map",
             people: "People",
             image: "Image",
@@ -451,6 +455,7 @@ pub fn build<R: Runtime>(
         true,
         &[
             &MenuItem::with_id(app, TIMELINE_ID, l.timeline, true, None::<&str>)?,
+            &MenuItem::with_id(app, ON_THIS_DAY_ID, l.on_this_day, true, None::<&str>)?,
             &MenuItem::with_id(app, MAP_ID, l.map, true, None::<&str>)?,
             &MenuItem::with_id(app, PEOPLE_ID, l.people, true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,

@@ -517,6 +517,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://cleanup", ());
             } else if id == menu::TIMELINE_ID {
                 let _ = app.emit_to("main", "menu://timeline", ());
+            } else if id == menu::ON_THIS_DAY_ID {
+                let _ = app.emit_to("main", "menu://on-this-day", ());
             } else if id == menu::MAP_ID {
                 let _ = app.emit_to("main", "menu://map", ());
             } else if id == menu::PEOPLE_ID {
