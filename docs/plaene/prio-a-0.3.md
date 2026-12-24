@@ -100,6 +100,7 @@ Jedes Ticket bekommt eigene Commits `[#N] …`. Nur der letzte Commit eines Tick
   - Damit gehen automatisch mit: `files.rs` `with_sidecars` (Umbenennen, Verschieben, Kopieren), Papierkorb und Rückgängig.
   - Beim Umbenennen behält die MOV-Datei ihre eigene Endung.
   - Einsortieren wird nur durch Tests belegt.
+- **Umbenennen bei Motion Photos:** Ein Motion Photo ist eine einzige Datei, und Lichtkasten erkennt es am Inhalt. Das `.MP` im Pixel-Namen ist nur eine Gewohnheit, manche Apps achten aber darauf. Deshalb behält Einsortieren mit Namen nach Datum die Markierung: `PXL_20261213_095620123.MP.jpg` wird zu `IMG_20261213-095620.MP.jpg`. Ob eine Datei ein Motion Photo ist, liest Einsortieren aus dem XMP-Kopf. Umbenennen von Hand übernimmt den getippten Namen.
 - **Export und Herausziehen:** nur das Foto, wie Apple Fotos standardmäßig. Steht so in der README.
 
 ## #82 Drucken
@@ -219,6 +220,7 @@ Testordner: JPGs mit und ohne GPS (Lissabon, Ostseeküste), ein Foto vom heutige
 - [ ] Umbenennen: Beide Dateien heißen neu, mit ihren eigenen Endungen.
 - [ ] Verschieben, ⌥-Kopieren und Papierkorb behandeln beide Dateien, ⌘Z holt beide zurück.
 - [ ] Einsortieren: Das Paar landet mit gleichem neuen Namen im Ziel.
+- [ ] Einsortieren mit Namen nach Datum: Aus `PXL_….MP.jpg` wird `IMG_….MP.jpg`, und die Datei ist byte-gleich.
 - [ ] Export und Herausziehen in den Finder liefern nur das Foto.
 - [ ] Ein einzelnes MOV ohne Bild erscheint weiter als Video.
 
