@@ -13,8 +13,3 @@ export function motionSrc(file: string, entry: Moving): string | undefined {
   if (entry.live) return convertFileSrc(`${file.slice(0, file.lastIndexOf("/") + 1)}${entry.live}`, "lk-video");
   return entry.motion ? `${convertFileSrc(file, "lk-video")}?motion=1` : undefined;
 }
-
-/** "Reduce motion" in the system settings: nothing moves by itself. */
-export function motionReduced(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}

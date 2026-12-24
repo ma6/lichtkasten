@@ -17,7 +17,7 @@
   import StarRating from "$lib/components/StarRating.svelte";
   import TrimBar from "$lib/components/TrimBar.svelte";
   import { canTrim, type TrimRange } from "$lib/view/trim";
-  import { motionReduced, motionSrc } from "$lib/view/motion";
+  import { motionSrc } from "$lib/view/motion";
   import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
@@ -155,17 +155,11 @@
   /** The motion of the photo shown is playing. */
   let moving = $state(false);
   const isLive = $derived(!!entry && (!!entry.live || !!entry.motion));
-  // As in Apple Photos, a Live Photo moves once when it is opened, unless
-  // "Reduce motion" is on; the badge, a click on it and L play it again.
+  // Only on request (#89): "Play" in the bar, the badge on the photo or L.
+  // Leafing through stays calm.
   $effect(() => {
-    const name = entry?.name;
-    const live = isLive;
+    void entry?.name;
     moving = false;
-    if (!name || !live || motionReduced()) return;
-    const timer = setTimeout(() => {
-      if (entry?.name === name && !zoomed) moving = true;
-    }, 300);
-    return () => clearTimeout(timer);
   });
 
   /** The video of a Live Photo next to it, or the one inside a Motion Photo. */
@@ -459,6 +453,19 @@
       {/if}
     </div>
     <div class="tools">
+    {#if entry && isLive && !isVideo && !failed}
+      <button
+        class={["button", "play-live", { moving }]}
+        type="button"
+        aria-pressed={moving}
+        title={t("live.play")}
+        disabled={zoomed}
+        onclick={() => (moving = !moving)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
+        {moving ? t("live.stop") : t("live.playShort")}
+      </button>
+    {/if}
     {#if entry && !isVideo}
       <button
         class="button"
@@ -607,7 +614,6 @@
         title={t("live.play")}
         aria-label={t("live.play")}
         aria-pressed={moving}
-        onpointerenter={() => (moving = true)}
         onclick={() => (moving = !moving)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
@@ -716,6 +722,21 @@
     height: 100%;
     object-fit: contain;
     background: var(--window);
+  }
+
+  .play-live {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .play-live svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .play-live.moving {
+    color: var(--accent-ink);
   }
 
   .live-badge {

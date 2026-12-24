@@ -566,7 +566,9 @@
   },
   "live": {
     "label": "Live-Foto",
-    "play": "Bewegung abspielen (L)"
+    "play": "Bewegung abspielen (L)",
+    "playShort": "Abspielen",
+    "stop": "Anhalten"
   },
   "map": {
     "title": "Karte",

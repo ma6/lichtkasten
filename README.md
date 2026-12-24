@@ -454,10 +454,9 @@ of the thumbnail:
   Samsung phones that don’t say so in the file are not recognised.
 
 Rest the pointer on such a thumbnail and its motion plays there, without
-sound. A photo you open moves once by itself, as in Apple Photos; to see
-it again, move the pointer over **Live Photo** at the top left, click it
-or press L. Then the photo returns. With **Reduce motion** on in the
-system settings, nothing moves by itself. Export and dragging out give only the photo, as Apple Photos does.
+sound. In the single view a photo only moves when you ask: click **Play**
+in the bar at the top (or **Live Photo** on the photo), or press L. Then
+the photo returns. Export and dragging out give only the photo, as Apple Photos does.
 
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and
