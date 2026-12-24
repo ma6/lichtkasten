@@ -1,5 +1,6 @@
 // Writes a 4-second H.264 test video, 320×240 at 30 fps, a key frame every
-// half second: `swift scripts/make-test-video.swift out.mov`.
+// half second. A white square crosses a dark background, so the motion is
+// plain to see: `swift scripts/make-test-video.swift out.mov`.
 // Used by the trim test in src-tauri/src/video_trim.rs (#81).
 import AVFoundation
 import CoreVideo
@@ -25,7 +26,11 @@ for frame in 0..<120 {
   var buffer: CVPixelBuffer?
   CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buffer)
   CVPixelBufferLockBaseAddress(buffer!, [])
-  memset(CVPixelBufferGetBaseAddress(buffer!), Int32(frame * 2), CVPixelBufferGetDataSize(buffer!))
+  let base = CVPixelBufferGetBaseAddress(buffer!)!.assumingMemoryBound(to: UInt8.self)
+  let row = CVPixelBufferGetBytesPerRow(buffer!)
+  memset(base, 40, CVPixelBufferGetDataSize(buffer!))
+  let left = frame * (320 - 60) / 119
+  for y in 90..<150 { memset(base + y * row + left * 4, 255, 60 * 4) }
   CVPixelBufferUnlockBaseAddress(buffer!, [])
   adaptor.append(buffer!, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
 }
