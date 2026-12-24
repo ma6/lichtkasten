@@ -1,6 +1,6 @@
 [package]
 name = "lichtkasten"
-version = "0.3.0"
+version = "0.3.1"
 description = "View, sort and lightly edit the photos in any folder, right where they are."
 authors = ["Martin Gude"]
 license = "MIT"
