@@ -566,6 +566,10 @@
     "ago_one": "1 year ago",
     "back": "Back to Timeline"
   },
+  "live": {
+    "label": "Live Photo",
+    "play": "Play the motion (L)"
+  },
   "map": {
     "title": "Map",
     "consent": "The map loads its tiles from OpenFreeMap over the internet. The service sees your IP address and the part of the map you look at; for the small map in the details, that is the area where the photo was taken. No photos and no coordinates are sent.",

@@ -489,6 +489,25 @@ Namen in der Sprache der App (`formatPlace`, Länder über
 eingecheckt; neu bauen mit `scripts/make-places.sh` (lädt etwa 220 MB,
 `PLACES_CACHE=<dir>` behält die Downloads), Stand: Dezember 2026.
 
+**Live und Motion Photos (#86):** `motion.rs`. `live_pairs` findet in den
+Namen eines Ordners Paare aus Foto (HEIC, HEIF, JPG, JPEG) und genau einer
+`.mov` mit gleichem Stamm (Groß- und Kleinschreibung egal, bei HEIC und JPG
+nimmt das HEIC das Video). `scan_dir`, `entries_at` und `entry_at` setzen
+`Entry.live` und lassen das Video weg, `stat` zählt es nicht mit. Das Video
+ist ein Begleiter wie die Sidecars: `trash::own_sidecars` gibt es samt
+`IMG_1.MOV.xmp` mit zurück, `files::with_sidecars` benennt alles nach dem
+Stamm um (`IMG_1.MOV` → `Strand.MOV`), so gehen Umbenennen, Verschieben,
+Kopieren, Papierkorb und Widerrufen gemeinsam. `embedded_video` liest den
+XMP-Kopf (256 KB) eines JPEG: `Camera:MotionPhoto` mit
+`Container:Item Item:Semantic="MotionPhoto" Item:Length` oder
+`GCamera:MicroVideo`/`MicroVideoOffset`, und prüft, dass dort ein `ftyp`
+beginnt. Der Index merkt sich das in `photos.motion` (Schema 8, JPEGs
+werden einmal neu gelesen) und schickt `motion` mit `index://updated`.
+`lk-video://…?motion=1` liefert nur den Videoteil als eigene Datei.
+Einsortieren (`Group.motion`) hängt bei Namen nach Datum `.MP` vor die
+Endung. Im Frontend: Ringe in `PhotoGrid`, `live-badge` und `video.motion`
+in `SingleView` (Überfahren, Klick oder L).
+
 **An diesem Tag (#83):** `onThisDay` in `timeline.ts` sucht aus den
 Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag
 früherer Jahre (am 28. Februar eines Gemeinjahrs auch den 29.).

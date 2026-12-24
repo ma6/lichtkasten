@@ -52,25 +52,34 @@ pub struct Restored {
     entries: Vec<Entry>,
 }
 
-/// The sidecars that belong to `name` alone: `name.xmp` always, `stem.xmp`
-/// only if no other photo or video shares the stem (IMG_1.jpg and
-/// IMG_1.dng share IMG_1.xmp, which must then stay). Case is ignored, as
-/// on the Mac's disks.
+/// The files that belong to `name` alone and go wherever it goes: its
+/// sidecars, `name.xmp` always, `stem.xmp` only if no other photo or video
+/// shares the stem (IMG_1.jpg and IMG_1.dng share IMG_1.xmp, which must
+/// then stay); and the video of a Live Photo (#86) with its own sidecar.
+/// Case is ignored, as on the Mac's disks.
 pub(crate) fn own_sidecars(names: &[String], name: &str) -> Vec<String> {
     let lower = name.to_lowercase();
     let stem = lower.rsplit_once('.').map(|(stem, _)| stem.to_owned());
     let stem_of = |n: &str| n.to_lowercase().rsplit_once('.').map(|(s, _)| s.to_owned());
-    let shared = names
-        .iter()
-        .any(|n| n.to_lowercase() != lower && folder::kind_of(n).is_some() && stem_of(n) == stem);
-    names
+    let live = crate::motion::live_pairs(names.iter().map(String::as_str)).remove(name);
+    let live_lower = live.as_ref().map(|v| v.to_lowercase());
+    let shared = names.iter().any(|n| {
+        let l = n.to_lowercase();
+        l != lower && Some(&l) != live_lower.as_ref() && folder::kind_of(n).is_some() && stem_of(n) == stem
+    });
+    let mut out: Vec<String> = names
         .iter()
         .filter(|n| {
             let l = n.to_lowercase();
             l == format!("{lower}.xmp") || (!shared && stem.as_ref().is_some_and(|s| l == format!("{s}.xmp")))
         })
         .cloned()
-        .collect()
+        .collect();
+    if let (Some(video), Some(video_lower)) = (live, live_lower) {
+        out.extend(names.iter().filter(|n| n.to_lowercase() == format!("{video_lower}.xmp")).cloned());
+        out.push(video);
+    }
+    out
 }
 
 /// Moves the photo and its sidecars with `mover`, which returns where a
@@ -230,6 +239,13 @@ mod tests {
         assert_eq!(own_sidecars(&all, "IMG_1.jpg"), ["IMG_1.jpg.xmp", "IMG_1.xmp"]);
         assert_eq!(own_sidecars(&all, "IMG_2.jpg"), ["IMG_2.xmp"]);
         assert!(own_sidecars(&names(&["a.jpg"]), "a.jpg").is_empty());
+    }
+
+    #[test]
+    fn takes_the_video_of_a_live_photo_along() {
+        let all = names(&["IMG_1.HEIC", "IMG_1.MOV", "IMG_1.xmp", "IMG_1.MOV.xmp", "CLIP.mov"]);
+        assert_eq!(own_sidecars(&all, "IMG_1.HEIC"), ["IMG_1.xmp", "IMG_1.MOV.xmp", "IMG_1.MOV"]);
+        assert!(own_sidecars(&all, "CLIP.mov").is_empty());
     }
 
     #[test]

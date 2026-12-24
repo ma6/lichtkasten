@@ -12,6 +12,7 @@ mod folderfile;
 mod index;
 mod intake;
 mod menu;
+mod motion;
 mod paths;
 mod recent;
 mod photo_folders;

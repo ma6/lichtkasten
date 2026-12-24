@@ -566,6 +566,10 @@
     "ago_one": "vor einem Jahr",
     "back": "Zurück zur Zeitleiste"
   },
+  "live": {
+    "label": "Live-Foto",
+    "play": "Bewegung abspielen (L)"
+  },
   "map": {
     "title": "Karte",
     "consent": "Die Karte lädt ihre Kacheln von OpenFreeMap aus dem Internet. Dabei sieht der Dienst deine IP-Adresse und den Kartenausschnitt; bei der kleinen Karte in den Infos ist das die Gegend, in der das Foto entstanden ist. Fotos und Koordinaten werden nicht gesendet.",

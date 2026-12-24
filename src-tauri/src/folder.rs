@@ -106,6 +106,13 @@ pub struct Entry {
     /// Where it was taken (#85), from the coordinates the index read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::places::Place>,
+    /// A Live Photo (#86): the name of its video in the same folder, which
+    /// is not listed on its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<String>,
+    /// A Motion Photo (#86): a video inside the JPEG, as the index found.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub motion: bool,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -166,6 +173,7 @@ pub async fn scan_folder(app: tauri::AppHandle, path: String, deep: Option<bool>
                     {
                         entry.taken.clone_from(&header.taken);
                         entry.place = crate::places::place_at(header.lat, header.lon);
+                        entry.motion = header.motion;
                     }
                 }
             }
@@ -289,6 +297,9 @@ fn scan_dir(
         }
     }
     let lower: HashSet<String> = names.iter().map(|(n, _)| n.to_lowercase()).collect();
+    // Live Photos (#86): the video goes with its photo, not into the grid.
+    let live = crate::motion::live_pairs(names.iter().map(|(n, _)| n.as_str()));
+    let live_videos: HashSet<&str> = live.values().map(String::as_str).collect();
 
     let mut folders = 0;
     for (name, entry) in names {
@@ -306,6 +317,9 @@ fn scan_dir(
             continue;
         }
         let Some(kind) = kind_of(&name) else { continue };
+        if live_videos.contains(name.as_str()) {
+            continue;
+        }
         // A link to a file counts as the file; links to folders are never
         // followed (no loops).
         let meta = if file_type.is_symlink() {
@@ -325,6 +339,7 @@ fn scan_dir(
             counts.images += 1;
         }
         let mut found = entry_for(path, name, kind, &meta, &lower);
+        found.live = live.get(&found.name).cloned();
         if !prefix.is_empty() {
             found.name = format!("{prefix}{}", found.name);
         }
@@ -405,6 +420,7 @@ pub fn stat(path: &Path) -> FolderStat {
     };
     let Ok(read) = std::fs::read_dir(path) else { return result };
     result.readable = true;
+    let mut names = Vec::new();
     for entry in read.flatten() {
         let Ok(name) = entry.file_name().into_string() else { continue };
         let Ok(file_type) = entry.file_type() else { continue };
@@ -417,8 +433,11 @@ pub fn stat(path: &Path) -> FolderStat {
                 Some(_) => result.images += 1,
                 None => {}
             }
+            names.push(name);
         }
     }
+    // A Live Photo counts once, as a photo (#86).
+    result.videos -= crate::motion::live_pairs(names.iter().map(String::as_str)).len();
     result
 }
 
@@ -457,6 +476,8 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         tags: fields.tags.clone(),
         caption: fields.caption,
         place: None,
+        live: None,
+        motion: false,
         name,
         kind,
         size: meta.len(),
@@ -471,36 +492,42 @@ pub fn entry_at(path: &Path) -> Option<Entry> {
     let name = path.file_name()?.to_str()?.to_owned();
     let kind = kind_of(&name)?;
     let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
-    let lower: HashSet<String> = std::fs::read_dir(path.parent()?)
-        .ok()?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .map(|n| n.to_lowercase())
-        .collect();
-    Some(entry_for(path.parent()?, name, kind, &meta, &lower))
+    let names: Vec<String> =
+        std::fs::read_dir(path.parent()?).ok()?.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+    let lower: HashSet<String> = names.iter().map(|n| n.to_lowercase()).collect();
+    let mut entry = entry_for(path.parent()?, name, kind, &meta, &lower);
+    entry.live = crate::motion::live_pairs(names.iter().map(String::as_str)).remove(&entry.name);
+    Some(entry)
 }
 
 /// The entries for many files in many folders, each folder read once
 /// (albums, the timeline #31). Files that are gone or no photo are left
 /// out; the order of `paths` stays.
 pub fn entries_at(paths: &[PathBuf]) -> Vec<(PathBuf, Entry)> {
-    let mut folders: std::collections::HashMap<PathBuf, Option<HashSet<String>>> = Default::default();
+    /// One folder's names in lower case and its Live Photos (#86).
+    type Listing = (HashSet<String>, std::collections::HashMap<String, String>, HashSet<String>);
+    let mut folders: std::collections::HashMap<PathBuf, Option<Listing>> = Default::default();
     paths
         .iter()
         .filter_map(|path| {
             let dir = path.parent()?;
             let name = path.file_name()?.to_str()?.to_owned();
             let kind = kind_of(&name)?;
-            let lower = folders.entry(dir.to_path_buf()).or_insert_with(|| {
-                std::fs::read_dir(dir).ok().map(|read| {
-                    read.filter_map(|e| e.ok()?.file_name().into_string().ok()).map(|n| n.to_lowercase()).collect()
-                })
+            let listing = folders.entry(dir.to_path_buf()).or_insert_with(|| {
+                let names: Vec<String> =
+                    std::fs::read_dir(dir).ok()?.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+                let live = crate::motion::live_pairs(names.iter().map(String::as_str));
+                let videos = live.values().cloned().collect();
+                Some((names.iter().map(|n| n.to_lowercase()).collect(), live, videos))
             });
-            let lower = lower.as_ref()?;
-            if !lower.contains(&name.to_lowercase()) {
+            let (lower, live, videos) = listing.as_ref()?;
+            if !lower.contains(&name.to_lowercase()) || videos.contains(&name) {
                 return None;
             }
             let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
-            Some((path.clone(), entry_for(dir, name, kind, &meta, lower)))
+            let mut entry = entry_for(dir, name, kind, &meta, lower);
+            entry.live = live.get(&entry.name).cloned();
+            Some((path.clone(), entry))
         })
         .collect()
 }
@@ -593,6 +620,26 @@ mod tests {
         assert_eq!(names, ["a.jpg", "b.HEIC", "c.cr3", "d.mp4"]);
         assert!(matches!(events.first(), Some(ScanEvent::Started { writable: true, .. })));
         assert_eq!(events.last(), Some(&ScanEvent::Finished { images: 3, videos: 1, folders: 1 }));
+    }
+
+    #[test]
+    fn shows_a_live_photo_as_one_photo() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["IMG_1.HEIC", "IMG_1.MOV", "CLIP.mov"] {
+            touch(dir.path(), name);
+        }
+        let events = collect(dir.path());
+        let mut list = entries(&events);
+        list.sort_by(|a, b| a.name.cmp(&b.name));
+        let names: Vec<_> = list.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["CLIP.mov", "IMG_1.HEIC"], "the Live Photo's video is not listed on its own");
+        assert_eq!(list[1].live.as_deref(), Some("IMG_1.MOV"));
+        assert_eq!(list[0].live, None);
+        assert_eq!(events.last(), Some(&ScanEvent::Finished { images: 1, videos: 1, folders: 0 }));
+        let at = entries_at(&[dir.path().join("IMG_1.HEIC"), dir.path().join("IMG_1.MOV")]);
+        assert_eq!(at.len(), 1);
+        assert_eq!(at[0].1.live.as_deref(), Some("IMG_1.MOV"));
+        assert_eq!(entry_at(&dir.path().join("IMG_1.HEIC")).unwrap().live.as_deref(), Some("IMG_1.MOV"));
     }
 
     #[test]

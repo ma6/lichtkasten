@@ -32,6 +32,10 @@ export interface Entry {
   caption?: string;
   /** Where it was taken (#85), worked out from the GPS data. */
   place?: Place;
+  /** A Live Photo (#86): its video's name in the same folder. */
+  live?: string;
+  /** A Motion Photo (#86): a video inside the JPEG. */
+  motion?: boolean;
 }
 
 /** A town, region and country (src-tauri/src/places.rs), names in English and German. */
@@ -45,7 +49,7 @@ export interface Place {
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
 export interface IndexUpdate {
   folder: string;
-  entries: { name: string; taken: string | null; place?: Place }[];
+  entries: { name: string; taken: string | null; place?: Place; motion?: boolean }[];
 }
 
 /** Puts capture dates and places from the index into the open folder's entries. */
@@ -56,9 +60,9 @@ export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entr
     const u = known.get(e.name);
     if (u === undefined) return e;
     const samePlace = JSON.stringify(u.place) === JSON.stringify(e.place);
-    if (u.taken === e.taken && samePlace) return e;
+    if (u.taken === e.taken && samePlace && !!u.motion === !!e.motion) return e;
     changed = true;
-    return { ...e, taken: u.taken, place: u.place };
+    return { ...e, taken: u.taken, place: u.place, motion: u.motion || undefined };
   });
   return changed ? next : null;
 }

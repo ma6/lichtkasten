@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -41,6 +41,8 @@ pub struct Header {
     /// Where it was taken (#29), degrees.
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    /// A Motion Photo with a video inside (#86).
+    pub motion: bool,
 }
 
 /// What the worker reads from a photo's file.
@@ -59,6 +61,7 @@ pub struct Indexed {
     pub taken: Option<String>,
     pub lat: Option<f64>,
     pub lon: Option<f64>,
+    pub motion: bool,
 }
 
 /// A capture date for the open folder's grid.
@@ -70,6 +73,9 @@ pub struct Taken {
     /// Where it was taken (#85), worked out from the coordinates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::places::Place>,
+    /// A Motion Photo (#86).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub motion: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -125,7 +131,7 @@ impl Index {
         let db = self.db.lock().unwrap();
         let mut out = HashMap::new();
         let Ok(mut statement) =
-            db.prepare_cached("SELECT name, size, mtime, taken, lat, lon FROM photos WHERE folder = ?1")
+            db.prepare_cached("SELECT name, size, mtime, taken, lat, lon, motion FROM photos WHERE folder = ?1")
         else {
             return out;
         };
@@ -138,6 +144,7 @@ impl Index {
                     taken: row.get(3)?,
                     lat: row.get(4)?,
                     lon: row.get(5)?,
+                    motion: row.get::<_, Option<i64>>(6)?.unwrap_or(0) > 0,
                 },
             ))
         });
@@ -150,8 +157,8 @@ impl Index {
     fn put_header(&self, folder: &Path, name: &str, header: &Header) {
         let db = self.db.lock().unwrap();
         let _ = db.execute(
-            "INSERT INTO photos (folder, name, size, mtime, taken, lat, lon) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-             ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5, lat = ?6, lon = ?7",
+            "INSERT INTO photos (folder, name, size, mtime, taken, lat, lon, motion) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5, lat = ?6, lon = ?7, motion = ?8",
             params![
                 folder.to_string_lossy(),
                 name,
@@ -159,7 +166,8 @@ impl Index {
                 header.mtime as i64,
                 header.taken,
                 header.lat,
-                header.lon
+                header.lon,
+                header.motion as i64
             ],
         );
     }
@@ -169,7 +177,7 @@ impl Index {
     pub fn photos_under(&self, roots: &[PathBuf]) -> Vec<Indexed> {
         let db = self.db.lock().unwrap();
         let Ok(mut statement) = db.prepare_cached(
-            "SELECT folder, name, mtime, taken, lat, lon FROM photos
+            "SELECT folder, name, mtime, taken, lat, lon, motion FROM photos
              WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
         ) else {
             return Vec::new();
@@ -188,6 +196,7 @@ impl Index {
                     taken: row.get(3)?,
                     lat: row.get(4)?,
                     lon: row.get(5)?,
+                    motion: row.get::<_, Option<i64>>(6)?.unwrap_or(0) > 0,
                 })
             });
             if let Ok(rows) = rows {
@@ -386,10 +395,11 @@ impl Index {
     }
 
     /// (folder, name, JSON list) of the rows whose `column` is not empty.
-    /// Date and place the index knows for these photos.
-    pub fn known_of(&self, paths: &[PathBuf]) -> std::collections::HashMap<PathBuf, Meta> {
+    /// Date and place the index knows for these photos, and whether each is a Motion Photo.
+    pub fn known_of(&self, paths: &[PathBuf]) -> std::collections::HashMap<PathBuf, (Meta, bool)> {
         let db = self.db.lock().unwrap();
-        let Ok(mut statement) = db.prepare_cached("SELECT taken, lat, lon FROM photos WHERE folder = ?1 AND name = ?2")
+        let Ok(mut statement) =
+            db.prepare_cached("SELECT taken, lat, lon, motion FROM photos WHERE folder = ?1 AND name = ?2")
         else {
             return Default::default();
         };
@@ -399,7 +409,10 @@ impl Index {
                 let folder = path.parent()?.to_string_lossy().into_owned();
                 let name = path.file_name()?.to_str()?;
                 let meta = statement
-                    .query_row(params![folder, name], |row| Ok(Meta { taken: row.get(0)?, lat: row.get(1)?, lon: row.get(2)? }))
+                    .query_row(params![folder, name], |row| {
+                        let meta = Meta { taken: row.get(0)?, lat: row.get(1)?, lon: row.get(2)? };
+                        Ok((meta, row.get::<_, Option<i64>>(3)?.unwrap_or(0) > 0))
+                    })
                     .optional()
                     .ok()??;
                 Some((path.clone(), meta))
@@ -485,11 +498,13 @@ impl Index {
         for (name, kind, size, mtime) in &photos {
             let current = known.get(name).filter(|h| h.size == *size && h.mtime == *mtime);
             if current.is_none() {
-                let meta = if kind.is_video() { Meta::default() } else { read_meta(&folder.join(name)) };
-                let header = Header { size: *size, mtime: *mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon };
+                let path = folder.join(name);
+                let meta = if kind.is_video() { Meta::default() } else { read_meta(&path) };
+                let motion = !kind.is_video() && crate::motion::embedded_video(&path).is_some();
+                let header = Header { size: *size, mtime: *mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon, motion };
                 self.put_header(folder, name, &header);
                 let place = crate::places::place_at(header.lat, header.lon);
-                batch.push(Taken { name: name.clone(), taken: header.taken, place });
+                batch.push(Taken { name: name.clone(), taken: header.taken, place, motion });
                 if batch.len() == BATCH {
                     emit(std::mem::take(&mut batch));
                 }
@@ -557,6 +572,7 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
                 lat REAL,
                 lon REAL,
                 regions TEXT NOT NULL DEFAULT '[]',
+                motion INTEGER,
                 PRIMARY KEY (folder, name)
             );",
         )?;
@@ -646,9 +662,19 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
              (SELECT 1 FROM faces f WHERE f.folder = face_scans.folder AND f.name = face_scans.name);",
         )?;
     }
+    if (1..=7).contains(&version) {
+        // Version 8: Motion Photos (#86). JPEGs are looked at once more for
+        // the video inside; a cache, it only costs time.
+        let has_motion: bool =
+            db.query_row("SELECT count(*) FROM pragma_table_info('photos') WHERE name = 'motion'", [], |r| r.get::<_, i64>(0))? > 0;
+        if !has_motion {
+            db.execute_batch("ALTER TABLE photos ADD COLUMN motion INTEGER;")?;
+        }
+        db.execute_batch("UPDATE photos SET mtime = 0 WHERE lower(name) LIKE '%.jpg' OR lower(name) LIKE '%.jpeg';")?;
+    }
     // Version 7: originals sorted in and left where they were (#59,
-    // intake_done above).
-    db.execute_batch("PRAGMA user_version = 7;")
+    // intake_done above); version 8: Motion Photos.
+    db.execute_batch("PRAGMA user_version = 8;")
 }
 
 pub(crate) fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -776,6 +802,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_index_of_version_7_looks_at_its_jpegs_again_for_motion_photos() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE photos (folder TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL,
+                mtime INTEGER NOT NULL, taken TEXT, tags TEXT NOT NULL DEFAULT '[]',
+                albums TEXT NOT NULL DEFAULT '[]', sidecar_mtime INTEGER, lat REAL, lon REAL,
+                regions TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (folder, name));
+             CREATE TABLE analysis (folder TEXT, name TEXT, size INTEGER, mtime INTEGER, version INTEGER,
+                sharpness REAL, brightness REAL, dark REAL, bright REAL, faces REAL, aesthetics REAL,
+                utility INTEGER, print BLOB, PRIMARY KEY (folder, name));
+             INSERT INTO photos (folder, name, size, mtime) VALUES ('/a', 'PXL_1.MP.JPG', 1, 2), ('/a', 'b.heic', 1, 2);
+             PRAGMA user_version = 7;",
+        )
+        .unwrap();
+        migrate(&db).unwrap();
+        let mtime = |n: &str| db.query_row("SELECT mtime FROM photos WHERE name = ?1", [n], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!((mtime("PXL_1.MP.JPG"), mtime("b.heic")), (0, 2));
+        let index = Index { db: Mutex::new(db), queue: Default::default(), wake: Default::default() };
+        assert!(index.headers(Path::new("/a")).values().all(|h| !h.motion));
+    }
+
+    #[test]
+    fn notices_motion_photos_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("PXL_1.MP.jpg"), crate::motion::tests::motion_photo(false)).unwrap();
+        std::fs::write(dir.path().join("b.jpg"), b"plain").unwrap();
+        let index = Index::in_memory();
+        let mut sent = Vec::new();
+        index.refresh(dir.path(), &|_: &Path| Meta::default(), |batch| sent.extend(batch));
+        let motion: Vec<_> = sent.iter().filter(|t| t.motion).map(|t| t.name.as_str()).collect();
+        assert_eq!(motion, ["PXL_1.MP.jpg"]);
+        assert!(index.headers(dir.path())["PXL_1.MP.jpg"].motion);
+    }
+
+    #[test]
     fn an_index_of_version_4_forgets_its_faces() {
         let db = Connection::open_in_memory().unwrap();
         migrate(&db).unwrap();
@@ -848,7 +909,7 @@ mod tests {
         assert_eq!((found[0].lat, found[0].lon), (Some(52.5), Some(13.4)));
         let known = index.known_of(&paths);
         assert_eq!(known.len(), 2);
-        assert!(known.values().all(|m| m.taken.is_none() && m.lat == Some(52.5)));
+        assert!(known.values().all(|(m, motion)| m.taken.is_none() && m.lat == Some(52.5) && !motion));
     }
 
     fn photo(dir: &Path, name: &str) {

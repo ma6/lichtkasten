@@ -137,6 +137,26 @@
     return path.endsWith("/") ? path + file : `${path}/${file}`;
   }
 
+  // --- Live and Motion Photos (#86) ---
+
+  /** The motion of the photo shown is playing. */
+  let moving = $state(false);
+  const isLive = $derived(!!entry && (!!entry.live || !!entry.motion));
+  $effect(() => {
+    void entry?.name;
+    moving = false;
+  });
+
+  /** The video of a Live Photo next to it, or the one inside a Motion Photo. */
+  function motionUrl(target: Entry): string | undefined {
+    if (!isTauri()) return undefined;
+    if (target.live) {
+      const file = fullPath(target.name);
+      return convertFileSrc(`${file.slice(0, file.lastIndexOf("/") + 1)}${target.live}`, "lk-video");
+    }
+    return target.motion ? `${convertFileSrc(fullPath(target.name), "lk-video")}?motion=1` : undefined;
+  }
+
   function urlOf(target: Entry, size: number | "full"): string | undefined {
     if (!isTauri()) return undefined;
     const base = convertFileSrc(fullPath(target.name), target.kind === "video" ? "lk-thumb" : "lk-image");
@@ -267,6 +287,11 @@
     if (event.key === "a" || event.key === "A") {
       event.preventDefault();
       ontray();
+      return;
+    }
+    if ((event.key === "l" || event.key === "L") && isLive) {
+      event.preventDefault();
+      moving = !moving;
       return;
     }
     const keys: Record<string, () => void> = {
@@ -506,6 +531,35 @@
       {/if}
     {/if}
 
+    {#if entry && isLive && !isVideo && !failed}
+      {#if moving && !zoomed}
+        {#key entry.name}
+          <video
+            class="motion"
+            src={motionUrl(entry)}
+            muted
+            playsinline
+            autoplay
+            onended={() => (moving = false)}
+            onerror={() => (moving = false)}
+          ></video>
+        {/key}
+      {/if}
+      <button
+        class={["live-badge", { moving }]}
+        type="button"
+        title={t("live.play")}
+        aria-label={t("live.play")}
+        aria-pressed={moving}
+        onpointerenter={() => (moving = true)}
+        onpointerleave={() => (moving = false)}
+        onclick={() => (moving = true)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
+        {t("live.label")}
+      </button>
+    {/if}
+
     {#if entry && !isVideo && entry.caption && !zoomed}
       <button class="caption-overlay" type="button" title={t("caption.edit")} onclick={oncaption}>{entry.caption}</button>
     {/if}
@@ -598,6 +652,45 @@
     overflow: hidden;
     background: var(--surface-sunken);
     touch-action: none;
+  }
+
+  .motion {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--window);
+  }
+
+  .live-badge {
+    position: absolute;
+    left: var(--space-3);
+    top: var(--space-3);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px var(--space-2);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border: var(--border-width) solid var(--separator);
+    border-radius: 999px;
+    cursor: default;
+  }
+
+  .live-badge svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .live-badge.moving {
+    color: var(--accent-ink);
+  }
+
+  .live-badge:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
   }
 
   .caption-overlay {

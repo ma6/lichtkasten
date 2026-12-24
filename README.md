@@ -416,6 +416,26 @@ another point, Esc returns to the grid. If a video uses a format the Mac
 cannot play there, **Open with Default App** hands it to the app your Mac
 uses for it.
 
+### Live Photos and Motion Photos
+
+Photos that move are shown as one photo with a small rings symbol in the
+corner of the thumbnail:
+
+- **Live Photos** from an iPhone are two files with the same name, a photo
+  (`IMG_0042.HEIC` or `.JPG`) and a short video (`IMG_0042.MOV`). The video
+  is not shown on its own; it goes with its photo when you rename, move,
+  copy (⌥-drag), sort in or move it to the Trash, and ⌘Z brings both back.
+- **Motion Photos** from a Pixel and many other Android phones are a single
+  JPEG with the video inside (often named `PXL_….MP.jpg`). Lichtkasten
+  recognises them by what the file says, not by the name, and only reads
+  them. When you sort them in with names by date, the new name keeps the
+  `.MP` mark (`IMG_20261213-095620.MP.jpg`), which some apps look for. Older
+  Samsung phones that don’t say so in the file are not recognised.
+
+In the single view, move the pointer over **Live Photo** at the top left,
+click it or press L to play the motion, without sound; then the photo
+returns. Export and dragging out give only the photo, as Apple Photos does.
+
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and
 with which camera and lens it was taken, its dimensions, file size and,

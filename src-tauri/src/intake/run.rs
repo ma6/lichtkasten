@@ -82,6 +82,9 @@ pub struct Group {
     /// Only videos: they go to the video target.
     pub video: bool,
     pub stem: String,
+    /// A Motion Photo (#86): with names by date it keeps the mark `.MP`
+    /// (`IMG_20261213-095620.MP.jpg`), which some apps look for.
+    pub motion: bool,
 }
 
 impl Group {
@@ -101,6 +104,11 @@ impl Group {
             if tidied.iter().all(|s| seen.insert(s.as_str())) {
                 for (member, suffix) in members.iter_mut().zip(tidied) {
                     member.suffix = suffix;
+                }
+            }
+            if self.motion {
+                for member in &mut members {
+                    member.suffix = format!(".MP{}", member.suffix);
                 }
             }
         }
@@ -166,6 +174,7 @@ pub fn groups_in(dir: &Path, names: &[String]) -> Vec<Group> {
             sidecars: Vec::new(),
             video: true,
             stem: stem.to_owned(),
+            motion: false,
         });
         group.video &= kind.is_video();
         group.files.push((dir.join(name), kind));
@@ -185,6 +194,7 @@ pub fn groups_in(dir: &Path, names: &[String]) -> Vec<Group> {
     let mut groups: Vec<Group> = by_stem.into_values().collect();
     for group in &mut groups {
         group.files.sort_by(|a, b| a.0.cmp(&b.0));
+        group.motion = group.files.len() == 1 && crate::motion::embedded_video(&group.files[0].0).is_some();
     }
     groups
 }
@@ -488,6 +498,28 @@ mod tests {
             sort_group(&group, &rules(dst.path(), false), &Fake::default(), &mut summary);
         }
         assert_eq!(fields_of(dst.path(), "DSC_2.jpg").caption.as_deref(), Some("Am Hafen"));
+    }
+
+    #[test]
+    fn a_motion_photo_keeps_its_mark_when_named_by_date() {
+        let src = tempfile::tempdir().unwrap();
+        let dst = tempfile::tempdir().unwrap();
+        let bytes = crate::motion::tests::motion_photo(true);
+        fs::write(src.path().join("PXL_20261213_095620123.MP.jpg"), &bytes).unwrap();
+        fs::write(src.path().join("IMG_2.jpg"), b"plain photo").unwrap();
+        let groups = groups(src.path());
+        assert!(groups.iter().any(|g| g.motion) && groups.iter().any(|g| !g.motion));
+        let motion = groups.iter().find(|g| g.motion).unwrap();
+        assert_eq!(suffixes(motion, Naming::Date), [".MP.jpg"]);
+        assert_eq!(suffixes(motion, Naming::Original), [".jpg"], "the original stem has it already");
+        let mut summary = Summary::default();
+        let mut by_date = rules(dst.path(), false);
+        by_date.naming = Naming::Date;
+        sort_group(motion, &by_date, &Fake::default(), &mut summary);
+        let copied: Vec<String> = fs::read_dir(dst.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(copied.len(), 1);
+        assert!(copied[0].starts_with("IMG_") && copied[0].ends_with(".MP.jpg"), "{copied:?}");
+        assert_eq!(fs::read(dst.path().join(&copied[0])).unwrap(), bytes, "byte for byte");
     }
 
     #[test]

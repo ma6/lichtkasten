@@ -241,6 +241,7 @@
     const parts = [entry.name];
     if (entry.rating > 0) parts.push(t("stars.label", { count: entry.rating, n: entry.rating }));
     if (entry.edit) parts.push(t("edit.edited"));
+    if (entry.live || entry.motion) parts.push(t("live.label"));
     if (pending.has(entry.name)) parts.push(t("stars.unsaved"));
     return parts.join(", ");
   }
@@ -564,6 +565,11 @@
                 <svg viewBox="0 0 16 16"><path d="M2 14h3l7.5-7.5-3-3L2 11z M10.5 2.5l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
               </span>
             {/if}
+            {#if entry.live || entry.motion}
+              <span class="live" title={t("live.label")} aria-hidden="true">
+                <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
+              </span>
+            {/if}
             {#if entry.kind === "video"}
               <span class="video" aria-label={t("grid.video")} role="img">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" /></svg>
@@ -872,6 +878,25 @@
   }
 
   .video svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Live and Motion Photos (#86): the rings in the top left corner. */
+  .live {
+    position: absolute;
+    left: var(--space-1);
+    top: var(--space-1);
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    color: var(--slideshow-text);
+    filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--slideshow) 60%, transparent));
+    pointer-events: none;
+  }
+
+  .live svg {
     width: 100%;
     height: 100%;
   }

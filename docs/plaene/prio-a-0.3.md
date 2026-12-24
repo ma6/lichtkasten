@@ -78,7 +78,14 @@ Jedes Ticket bekommt eigene Commits `[#N] …`. Nur der letzte Commit eines Tick
 
 ## #86 Live Photos und Motion Photos
 
-**Schritt 0, Bestandsaufnahme:** Raster, Einzelansicht, Einsortieren, Umbenennen, Verschieben, Papierkorb und Export werden heute mit einem echten iPhone-Paar (HEIC+MOV) und einer Pixel-`.MP.jpg` geprüft. Das Ergebnis kommt als Abschnitt in `docs/plaene/prio-a-0.3.md`, bevor gebaut wird. Bekannt ist schon:
+**Schritt 0, Bestandsaufnahme (erledigt, aus dem Code von 0.2.0):**
+- Raster: Ein Live Photo erschien als zwei Einträge, Foto und MOV mit Play-Dreieck; ein Motion Photo als gewöhnliches JPEG.
+- Einzelansicht: Das MOV spielte als eigenes Video, das Video im Motion Photo war nicht erreichbar.
+- Einsortieren: Foto und MOV bekamen schon denselben neuen Namen (`groups_in`); bei Namen nach Datum ging das `.MP` im Namen verloren.
+- Umbenennen, Verschieben, Kopieren, Papierkorb: nur die gewählte Datei mit ihren Sidecars, das MOV blieb liegen. Bei `IMG_1.xmp` galt der Stamm als geteilt, Lightrooms Sidecar blieb also auch liegen.
+- Export und Herausziehen: nur das Foto, daran ändert sich nichts.
+
+**Ursprünglicher Plan zur Bestandsaufnahme:** Raster, Einzelansicht, Einsortieren, Umbenennen, Verschieben, Papierkorb und Export werden heute mit einem echten iPhone-Paar (HEIC+MOV) und einer Pixel-`.MP.jpg` geprüft. Das Ergebnis kommt als Abschnitt in `docs/plaene/prio-a-0.3.md`, bevor gebaut wird. Bekannt ist schon:
 - Einsortieren gruppiert Live Photos bereits nach Namensstamm ([intake/run.rs](../../src-tauri/src/intake/run.rs) `groups_in`).
 - Das Raster zeigt beide Dateien eines Live Photos.
 - Videos haben keine Sidecars.

@@ -169,6 +169,7 @@ auftauchen.
 | Exportieren | Export | Bilder als neue Dateien in wählbarer Größe und Qualität, „Exportieren …“ ⇧⌘E; „Zielordner“ (Destination folder), „Ort entfernen“ (Remove location), „Lange Kante“ (Long edge) |
 | Fotoordner | photo folders | Ordner, deren Fotos samt Unterordnern Zeitleiste, Karte und Personen zeigen; Einstellungen › „Fotoordner“ (Photo Folders), „Ordner hinzufügen …“ (Add Folder…), „Zu den Fotoordnern hinzufügen“ (Add to Photo Folders); nicht mit „gemerkter Ordner“ vermischen |
 | Ort | place | Ortsname zu einem Foto mit GPS-Daten, „Lissabon, Distrikt Lissabon, Portugal“; in den Infos in der Zeile „Ort“ |
+| Live-Foto | Live Photo | bewegtes Foto: iPhone-Paar aus Foto und MOV oder Motion Photo (Video im JPEG); Symbol mit Ringen, „Bewegung abspielen (L)“ (Play the motion); Fachwort „Motion Photo“ nur in der README |
 | An diesem Tag | On This Day | Abschnitt über der Zeitleiste mit Fotos vom heutigen Tag früherer Jahre; je Jahr „vor 3 Jahren“ (3 years ago), „Zurück zur Zeitleiste“ (Back to Timeline) |
 | Zeitleiste | Timeline | alle Fotos der Fotoordner nach Monaten, im Abschnitt „Übersicht“ (Overview) der Seitenleiste; „Ohne Datum“ (No Date), „Im Ordner zeigen“ (Show in Folder) |
 | Karte | Map | Fotos mit Ort auf der Karte; „Karte laden“ (Load Map) als Zustimmung, „Im Raster zeigen“ (Show in Grid), „‹ Zurück zur Karte“ (‹ Back to Map); Einstellungen › „Datenschutz“ (Privacy); „kleine Karte“ (small map) in den Infos, „Auf der großen Karte zeigen“ (Show on the Big Map) |

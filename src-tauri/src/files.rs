@@ -75,12 +75,15 @@ fn with_sidecars(dir: &Path, name: &str, new_name: &str) -> Result<Vec<(PathBuf,
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .collect();
     let mut list = vec![(dir.join(name), new_name.to_owned())];
+    let old_stem = stem(name);
     for sidecar in crate::trash::own_sidecars(&names, name) {
-        // `name.xmp` becomes `new.xmp`, Lightroom's `stem.xmp` `newstem.xmp`.
+        // `name.xmp` becomes `new.xmp`; everything else keeps what follows
+        // the stem: `stem.xmp` → `newstem.xmp`, a Live Photo's `stem.MOV`
+        // → `newstem.MOV` (#86).
         let to = if sidecar.to_lowercase() == format!("{}.xmp", name.to_lowercase()) {
             format!("{new_name}.xmp")
         } else {
-            format!("{}.xmp", stem(new_name))
+            format!("{}{}", stem(new_name), &sidecar[old_stem.len().min(sidecar.len())..])
         };
         list.push((dir.join(&sidecar), to));
     }
@@ -384,6 +387,25 @@ mod tests {
         assert_eq!(fs::read(target.join("a.jpg")).unwrap(), b"other");
         assert_eq!(copy_into(&dir.path().join("a.jpg"), dir.path()), Err(FileError::Occupied), "not onto itself");
         assert_eq!(copy_into(&dir.path().join("gone.jpg"), &target), Err(FileError::NotFound));
+    }
+
+    #[test]
+    fn a_live_photo_is_renamed_moved_and_copied_whole() {
+        let dir = setup(&["IMG_1.HEIC", "IMG_1.MOV", "IMG_1.MOV.xmp"]);
+        rename(dir.path(), "IMG_1.HEIC", "Strand.HEIC").unwrap();
+        for name in ["Strand.HEIC", "Strand.MOV", "Strand.MOV.xmp"] {
+            assert!(dir.path().join(name).exists(), "{name}");
+        }
+        let target = dir.path().join("Ziel");
+        fs::create_dir(&target).unwrap();
+        move_into(&dir.path().join("Strand.HEIC"), &target).unwrap();
+        assert!(target.join("Strand.MOV").exists() && !dir.path().join("Strand.MOV").exists());
+        copy_into(&target.join("Strand.HEIC"), dir.path()).unwrap();
+        assert!(dir.path().join("Strand.MOV").exists() && target.join("Strand.MOV").exists());
+        // A taken video name stops the whole rename: never half a photo.
+        fs::write(target.join("Meer.MOV"), b"other").unwrap();
+        assert_eq!(rename(&target, "Strand.HEIC", "Meer.HEIC"), Err(FileError::Occupied));
+        assert!(target.join("Strand.HEIC").exists());
     }
 
     #[test]

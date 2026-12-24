@@ -34,6 +34,7 @@ pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> R
                 if let Some(p) = known.get(&path) {
                     entry.taken.clone_from(&p.taken);
                     entry.place = crate::places::place_at(p.lat, p.lon);
+                    entry.motion = p.motion;
                 }
                 named_by_path(&path, entry)
             })
@@ -93,9 +94,10 @@ pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>
         folder::entries_at(&paths)
             .into_iter()
             .map(|(path, mut entry)| {
-                if let Some(meta) = known.get(&path) {
+                if let Some((meta, motion)) = known.get(&path) {
                     entry.taken.clone_from(&meta.taken);
                     entry.place = crate::places::place_at(meta.lat, meta.lon);
+                    entry.motion = *motion;
                 }
                 named_by_path(&path, entry)
             })
@@ -140,6 +142,7 @@ mod tests {
     #[test]
     fn map_points_leave_out_photos_without_a_real_place() {
         let at = |lat: Option<f64>, lon: Option<f64>| crate::index::Indexed {
+            motion: false,
             path: PathBuf::from("/a.jpg"),
             mtime: 0,
             taken: None,
