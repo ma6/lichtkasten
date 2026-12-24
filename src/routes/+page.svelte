@@ -105,7 +105,8 @@
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
-  import { monthKey, monthLabel } from "$lib/timeline";
+  import { monthKey, monthLabel, onThisDay } from "$lib/timeline";
+  import OnThisDay from "$lib/components/OnThisDay.svelte";
   import {
     addToAlbum,
     albums,
@@ -711,6 +712,32 @@
     if (viewing) closeView();
     const dir = path.slice(0, path.lastIndexOf("/")) || "/";
     void openFolder(dir, { select: path.slice(path.lastIndexOf("/") + 1) });
+  }
+
+  // --- On This Day (#83) ---------------------------------------------------
+
+  /** Today, for "On This Day"; set again when the timeline opens and at midnight. */
+  let today = $state(new Date());
+  $effect(() => {
+    if (overview !== "timeline") return;
+    untrack(() => (today = new Date()));
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+    const timer = setTimeout(() => (today = new Date()), midnight + 1000);
+    return () => clearTimeout(timer);
+  });
+
+  /** Photos of today's day in earlier years, while the timeline shows without a search. */
+  const dayYears = $derived(
+    overview === "timeline" && folder.status === "done" && folder.query.trim() === ""
+      ? onThisDay(folder.entries, today)
+      : [],
+  );
+
+  /** A photo of "On This Day": those photos as a collection, that one large. */
+  async function openDay(paths: string[], path: string) {
+    await openCollection({ kind: "day", name: t("onThisDay.title"), paths }, path);
+    if (folder.selected !== null) viewing = true;
   }
 
   /** Month headings in the timeline while it is sorted by date. */
@@ -1784,6 +1811,8 @@
       <header class="folder-head">
         {#if folder.collection?.kind === "place"}
           <button class="button back" type="button" onclick={backToMap}>{t("map.back")}</button>
+        {:else if folder.collection?.kind === "day"}
+          <button class="button back" type="button" onclick={() => openOverview("timeline")}>{t("onThisDay.back")}</button>
         {/if}
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">
@@ -1793,6 +1822,8 @@
               ? t("timeline.note")
               : folder.collection?.kind === "place"
                 ? t("map.placeNote")
+                : folder.collection?.kind === "day"
+                  ? t("onThisDay.note")
                 : folder.collection?.kind === "person"
                   ? t("people.note")
                   : folder.path}
@@ -1880,6 +1911,15 @@
           </div>
         </div>
       {:else}
+        {#if dayYears.length > 0}
+          <OnThisDay
+            years={dayYears}
+            {pathOf}
+            open={settings.onThisDayOpen}
+            ontoggle={(open) => void setSetting("onThisDayOpen", open)}
+            onshow={(paths, path) => void openDay(paths, path)}
+          />
+        {/if}
         <div class="grid-body">
           <PhotoGrid
             path={folder.path}

@@ -556,6 +556,15 @@
     "empty": "In deinen Fotoordnern hat Lichtkasten noch keine Fotos gefunden. Er liest sie im Hintergrund und zeigt sie hier, sobald sie da sind.",
     "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Zeitleiste zeigt dann alle Fotos darin und in seinen Unterordnern."
   },
+  "onThisDay": {
+    "title": "An diesem Tag",
+    "note": "Fotos vom heutigen Tag aus früheren Jahren",
+    "count": "{n} Fotos",
+    "count_one": "1 Foto",
+    "ago": "vor {n} Jahren",
+    "ago_one": "vor einem Jahr",
+    "back": "Zurück zur Zeitleiste"
+  },
   "map": {
     "title": "Karte",
     "consent": "Die Karte lädt ihre Kacheln von OpenFreeMap aus dem Internet. Dabei sieht der Dienst deine IP-Adresse und den Kartenausschnitt; bei der kleinen Karte in den Infos ist das die Gegend, in der das Foto entstanden ist. Fotos und Koordinaten werden nicht gesendet.",

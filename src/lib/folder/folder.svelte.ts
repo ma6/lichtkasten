@@ -153,7 +153,8 @@ export const folder = $state({
  * photos of a person. `paths` for a place or a person.
  */
 export type Collection = {
-  kind: "timeline" | "place" | "person";
+  /** `day`: "On This Day" above the timeline (#83). */
+  kind: "timeline" | "place" | "person" | "day";
   name: string;
   paths?: string[];
   /** A person's faces, for "Not This Person" (#28). */
@@ -1042,6 +1043,8 @@ export async function openCollection(collection: Collection, select?: string): P
   const mine = ++generation;
   if (isTauri()) void invoke("cancel_scan");
   const timeline = collection.kind === "timeline";
+  // "On This Day" goes by date too, but without month headings.
+  const dated = timeline || collection.kind === "day";
   Object.assign(folder, {
     status: "loading",
     path: "/",
@@ -1056,9 +1059,9 @@ export async function openCollection(collection: Collection, select?: string): P
     chosen: new Set<string>(),
     anchor: null,
     pending: new Set<string>(),
-    sort: sessionSorts.get(`${collection.kind}:`) ?? (timeline ? TIMELINE_SORT : DEFAULT_SORT),
+    sort: sessionSorts.get(`${collection.kind}:`) ?? (dated ? TIMELINE_SORT : DEFAULT_SORT),
     query: "",
-    deep: !timeline,
+    deep: !dated,
     album: null,
     collection,
   });

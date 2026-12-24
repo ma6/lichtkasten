@@ -38,3 +38,46 @@ export function markAt<T>(marks: readonly T[], fraction: number): T | undefined 
   const i = Math.floor(Math.min(Math.max(fraction, 0), 0.9999) * marks.length);
   return marks[i];
 }
+
+/** Photos of one earlier year taken on today's day (#83), newest first. */
+export interface DayYear<T> {
+  year: number;
+  /** How many years ago: 1, 2, … */
+  ago: number;
+  entries: T[];
+}
+
+function isLeap(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * "On This Day" (#83): photos taken on today's month and day in earlier
+ * years, by year, newest year first, each year in the order of the day.
+ * Only photos with a capture date count; a changed file says nothing about
+ * when it was taken. On 28 February of a year without 29 February, photos
+ * of the 29th come along, so they are not left out for three years.
+ */
+export function onThisDay<T extends { taken: string | null }>(entries: readonly T[], today: Date): DayYear<T>[] {
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  const day = today.getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const days = new Set([`${pad(month)}-${pad(day)}`]);
+  if (month === 2 && day === 28 && !isLeap(year)) days.add("02-29");
+  const byYear = new Map<number, T[]>();
+  for (const entry of entries) {
+    const match = entry.taken && /^(\d{4})-(\d{2}-\d{2})T/.exec(entry.taken);
+    if (!match) continue;
+    const y = Number(match[1]);
+    if (y >= year || !days.has(match[2])) continue;
+    byYear.set(y, [...(byYear.get(y) ?? []), entry]);
+  }
+  return [...byYear.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([y, list]) => ({
+      year: y,
+      ago: year - y,
+      entries: [...list].sort((a, b) => (a.taken ?? "").localeCompare(b.taken ?? "")),
+    }));
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markAt, monthKey, monthLabel, yearMarks, yearOf } from "./timeline";
+import { markAt, monthKey, monthLabel, onThisDay, yearMarks, yearOf } from "./timeline";
 
 describe("timeline", () => {
   it("puts a photo into the month it was taken, else the month it was changed", () => {
@@ -30,5 +30,36 @@ describe("timeline", () => {
     expect(markAt(marks, 1)).toBe("2021");
     expect(markAt(marks, -2)).toBe("2024");
     expect(markAt([], 0.5)).toBeUndefined();
+  });
+});
+
+describe("on this day (#83)", () => {
+  const photo = (name: string, taken: string | null) => ({ name, taken });
+  const today = new Date(2026, 11, 24, 9, 0);
+
+  it("groups earlier years, newest first, and leaves out this year and undated photos", () => {
+    const list = [
+      photo("a", "2023-12-24T18:00:00"),
+      photo("b", "2025-12-24T09:00:00"),
+      photo("c", "2023-12-24T08:00:00"),
+      photo("d", "2026-12-24T07:00:00"),
+      photo("e", "2025-12-23T23:59:59"),
+      photo("f", null),
+    ];
+    expect(onThisDay(list, today)).toEqual([
+      { year: 2025, ago: 1, entries: [list[1]] },
+      { year: 2023, ago: 3, entries: [list[2], list[0]] },
+    ]);
+  });
+
+  it("is empty when nothing fits", () => {
+    expect(onThisDay([photo("a", "2020-01-01T00:00:00")], today)).toEqual([]);
+  });
+
+  it("brings 29 February along on the 28th of a common year", () => {
+    const list = [photo("leap", "2024-02-29T12:00:00"), photo("normal", "2023-02-28T12:00:00")];
+    expect(onThisDay(list, new Date(2027, 1, 28)).map((y) => y.year)).toEqual([2024, 2023]);
+    expect(onThisDay(list, new Date(2028, 1, 28)).map((y) => y.year)).toEqual([2023]);
+    expect(onThisDay(list, new Date(2028, 1, 29)).map((y) => y.year)).toEqual([2024]);
   });
 });

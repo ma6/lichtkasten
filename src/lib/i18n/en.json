@@ -556,6 +556,15 @@
     "empty": "Lichtkasten hasn’t found any photos in your photo folders yet. It reads them in the background and shows them here as they come.",
     "noFolders": "You have no photo folders yet. Add the folder your photos are in; the timeline then shows every photo in it and in its subfolders."
   },
+  "onThisDay": {
+    "title": "On This Day",
+    "note": "Photos from today’s date in earlier years",
+    "count": "{n} photos",
+    "count_one": "1 photo",
+    "ago": "{n} years ago",
+    "ago_one": "1 year ago",
+    "back": "Back to Timeline"
+  },
   "map": {
     "title": "Map",
     "consent": "The map loads its tiles from OpenFreeMap over the internet. The service sees your IP address and the part of the map you look at; for the small map in the details, that is the area where the photo was taken. No photos and no coordinates are sent.",
