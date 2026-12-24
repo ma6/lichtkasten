@@ -225,6 +225,12 @@ folder; the small ✕ takes it out, and **Clear Tray** empties it. The photos
 stay where they are: the tray only remembers where they are, also after you
 quit. A photo moved or deleted in the Finder shows as “not found”.
 
+Photos in the tray can be dragged as well: onto a folder or album in the
+sidebar, or out of the window, for example all at once onto a USB stick.
+⌘-click or ⇧-click chooses several; drag the title **Tray** to take all of
+them. In the single view you can drag the photo itself, unless you have
+zoomed in.
+
 ### Albums
 
 An album gathers photos from any folders without copying them. Click **+**
@@ -457,9 +463,9 @@ the next export.
 
 ### Drag photos to other apps
 
-Drag photos out of the window, from the grid, onto a folder in the Finder,
-into a mail or onto an upload field in your browser. The Finder always gets
-a copy, also on the same disk: the photo in Lichtkasten stays where it is.
+Drag photos out of the window, from the grid, the tray or the single view,
+onto a folder in the Finder, into a mail or onto an upload field in your
+browser. The Finder always gets a copy, also on the same disk: the photo in Lichtkasten stays where it is.
 An edited photo goes out as you see it, as a JPEG with the same name; the
 original is not changed. Drag back into the window, and the folders, albums
 and the tray take the photos as usual.

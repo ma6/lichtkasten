@@ -2,11 +2,14 @@
   // The tray (#18): a bar at the bottom with the photos collected from any
   // folder. A photo moved or deleted outside Lichtkasten shows as "not
   // found". Photos dragged from the grid onto it are added (data-drop-tray).
+  // Its photos can be dragged too (#73): one, the ones chosen with ⌘ or ⇧,
+  // or all of them by the title.
   import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
   import { clearTray, removeFromTray, tray, type TrayItem } from "$lib/tray.svelte";
-  import { dragging } from "$lib/drag.svelte";
+  import { dragging, pressToDrag, type DragSource } from "$lib/drag.svelte";
+  import { SvelteSet } from "svelte/reactivity";
 
   interface Action {
     label: string;
@@ -19,9 +22,50 @@
     onshow: (path: string) => void;
     /** What can be done with all of them (album, export, slideshow). */
     actions?: Action[];
+    /** Photos dragged out of the tray (#73). */
+    ondrag?: (paths: string[]) => DragSource;
   }
 
-  let { onshow, actions = [] }: Props = $props();
+  let { onshow, actions = [], ondrag }: Props = $props();
+
+  /** Photos chosen with ⌘ or ⇧ to drag them together. */
+  const chosen = new SvelteSet<string>();
+  let anchor: string | null = null;
+
+  const present = () => tray.items.filter((i) => i.exists).map((i) => i.path);
+
+  function onItemClick(event: MouseEvent, item: TrayItem) {
+    if (event.metaKey) {
+      if (chosen.has(item.path)) chosen.delete(item.path);
+      else chosen.add(item.path);
+      anchor = item.path;
+    } else if (event.shiftKey && anchor) {
+      const paths = tray.items.map((i) => i.path);
+      const [a, b] = [paths.indexOf(anchor), paths.indexOf(item.path)].sort((x, y) => x - y);
+      for (const path of paths.slice(a, b + 1)) chosen.add(path);
+    } else {
+      chosen.clear();
+      anchor = item.path;
+      if (item.exists) onshow(item.path);
+    }
+  }
+
+  /** A photo: it and the chosen ones with it. The title: all of them. */
+  function startDrag(event: PointerEvent, item: TrayItem | null) {
+    if (!ondrag) return;
+    const make = ondrag;
+    pressToDrag(event, event.currentTarget as HTMLElement, () => {
+      const all = present();
+      const paths = item === null ? all : chosen.has(item.path) ? all.filter((p) => chosen.has(p)) : [item.path];
+      return paths.length > 0 ? make(paths) : null;
+    });
+  }
+
+  // Photos taken out of the tray are no longer chosen.
+  $effect(() => {
+    const paths = new Set(tray.items.map((i) => i.path));
+    for (const path of chosen) if (!paths.has(path)) chosen.delete(path);
+  });
 
   /** Open while photos are dragged, so they can be put here (#71). */
   const open = $derived(!tray.folded || dragging());
@@ -43,6 +87,7 @@
       class="fold"
       aria-expanded={open}
       onclick={() => (tray.folded = !tray.folded)}
+      onpointerdown={(e) => !empty && startDrag(e, null)}
     >
       <svg class={["chevron", { folded: !open }]} viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" /></svg>
       {t("tray.title")}
@@ -62,8 +107,15 @@
   {:else if open}
     <ul class="items">
       {#each tray.items as item (item.path)}
-        <li class={["item", { missing: !item.exists }]} title={item.path}>
-          <button type="button" class="thumb" aria-label={nameOf(item.path)} onclick={() => item.exists && onshow(item.path)}>
+        <li class={["item", { missing: !item.exists, chosen: chosen.has(item.path) }]} title={item.path}>
+          <button
+            type="button"
+            class="thumb"
+            aria-label={nameOf(item.path)}
+            aria-pressed={chosen.size > 0 ? chosen.has(item.path) : undefined}
+            onclick={(e) => onItemClick(e, item)}
+            onpointerdown={(e) => item.exists && startDrag(e, item)}
+          >
             {#if item.exists}
               <img src={src(item)} alt="" decoding="async" draggable="false" />
             {:else}
@@ -172,6 +224,11 @@
     border-radius: var(--radius-sm);
     background: var(--surface-sunken);
     font-size: var(--font-size-sm);
+  }
+
+  .item.chosen .thumb {
+    outline: var(--focus-width) solid var(--accent);
+    outline-offset: 2px;
   }
 
   .thumb:focus-visible {

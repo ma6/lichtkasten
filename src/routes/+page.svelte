@@ -35,12 +35,14 @@
     isVirtual,
     commonTags,
     movePhotos,
+    movePaths,
     renamePhoto,
     renamed,
     loadRecipe,
     rotatePhotos,
     saveEdit,
     type FileError,
+    type MoveResult,
     setDeep,
     setQuery,
     setSort,
@@ -67,7 +69,7 @@
   import PhotoInfo, { type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
   import DragGhost from "$lib/components/DragGhost.svelte";
-  import { drag as dragState, dragging, listenNativeDrag, nativeDrop, nativeOver, unmark } from "$lib/drag.svelte";
+  import { drag as dragState, dragging, listenNativeDrag, nativeDrop, nativeOver, unmark, type DragSource } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView from "$lib/components/MapView.svelte";
@@ -738,6 +740,23 @@
     const result = await movePhotos(names, target);
     for (const name of result.moved) void trayMoved(pathOf(name), `${target}/${baseName(name)}`);
     refreshStats(folder.path);
+    tellMoved(result, target);
+  }
+
+  /** Photos from any folders, from the tray (#73). */
+  async function movePathsAndTell(paths: string[], target: string) {
+    const inOpen = folder.status === "done" && !isVirtual() && paths.every((p) => p.startsWith(pathOf("")));
+    if (inOpen) return moveAndTell(paths.map((p) => p.slice(pathOf("").length)), target);
+    const result = await movePaths(paths, target);
+    for (const path of result.moved) {
+      void trayMoved(path, `${target}/${baseName(path)}`);
+      refreshStats(path.slice(0, path.lastIndexOf("/")) || "/");
+    }
+    tellMoved(result, target);
+  }
+
+  /** The notice after moving; `result` names photos by name or path. */
+  function tellMoved(result: MoveResult, target: string) {
     refreshStats(target);
     const where = target.slice(target.lastIndexOf("/") + 1) || target;
     const n = result.moved.length;
@@ -763,6 +782,23 @@
       );
     }
   }
+
+  /** What the tray and the single view drag (#73): photos by their paths. */
+  function dragPaths(paths: string[], movable: boolean): DragSource {
+    return {
+      paths,
+      title: paths.length === 1 ? baseName(paths[0]) : t("files.dragMany", { n: paths.length }),
+      movable,
+      ondrop: (target) => {
+        if (target.kind === "tray") void addToTray(paths);
+        else if (target.kind === "album") {
+          const album = albums.list.find((a) => a.id === target.id);
+          if (album) void albumAndTell(paths, album);
+        } else void movePathsAndTell(paths, target.path);
+      },
+    };
+  }
+
 
   // --- Tags (#16) -------------------------------------------------------
 
@@ -1643,6 +1679,7 @@
         onmenu={onViewMenu}
         {tagging}
         ontray={() => void trayAndTell()}
+        ondrag={() => (folder.selected ? dragPaths([pathOf(folder.selected)], folder.writable) : null)}
         onedit={() => void startEdit()}
         onshowplace={showPlace}
         onshowperson={showPerson}
@@ -1790,6 +1827,7 @@
     {#if tray.items.length > 0 || dragging()}
       <Tray
         onshow={showFromTray}
+        ondrag={(paths) => dragPaths(paths, true)}
         actions={[
           {
             label: t("slideshow.trayAction"),

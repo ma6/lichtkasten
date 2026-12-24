@@ -869,6 +869,20 @@ export async function movePhotos(names: string[], target: string): Promise<MoveR
   return { moved, failed };
 }
 
+/** Moves photos from any folders into `target`, for the tray (#73); ⌘Z
+ * brings them back. `moved` and `failed` name them by their old paths. */
+export async function movePaths(paths: string[], target: string): Promise<MoveResult> {
+  if (paths.length === 0 || !isTauri()) return { moved: [], failed: [] };
+  const results = await invoke<Moved[]>("move_photos", { paths, target });
+  const done = results.filter((r) => r.to !== null && r.to !== r.from);
+  const failed = results.filter((r) => r.error !== null).map((r) => ({ name: r.from, error: r.error as FileError }));
+  if (done.length > 0) {
+    remember({ kind: "move", moves: done.map((r) => ({ from: r.from, to: r.to as string })) });
+    void refreshFolder();
+  }
+  return { moved: done.map((r) => r.from), failed };
+}
+
 // --- Albums (#19) -------------------------------------------------------
 
 function countKinds(entries: readonly Entry[]) {

@@ -5,6 +5,7 @@
   // they are, the other formats at screen size and, once zoomed in past
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
   // plain control bar; Space plays and pauses them.
+  import { pressToDrag, type DragSource } from "$lib/drag.svelte";
   import type { Person } from "$lib/components/PeopleView.svelte";
   import { untrack } from "svelte";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
@@ -50,6 +51,8 @@
     tagging?: Tagging | null;
     /** Key A: the photo shown into the tray (#18). */
     ontray?: () => void;
+    /** The photo dragged out of the view (#73); null: nothing to drag. */
+    ondrag?: () => DragSource | null;
     /** "Edit": the photo shown into the edit view (#20). */
     onedit?: () => void;
     /** The small map in the details (#48): the big map at this place. */
@@ -70,6 +73,7 @@
     onmenu,
     tagging = null,
     ontray = () => {},
+    ondrag,
     onedit = () => {},
     onshowplace,
     onshowperson,
@@ -304,7 +308,12 @@
 
   let dragFrom = { x: 0, y: 0, panX: 0, panY: 0 };
   function onpointerdown(event: PointerEvent) {
-    if (!zoomed || event.button !== 0 || event.ctrlKey) return;
+    if (event.button !== 0 || event.ctrlKey) return;
+    // Not zoomed, dragging takes the photo somewhere else (#73).
+    if (!zoomed) {
+      if (ondrag && !isVideo && (event.target as Element).closest("img")) pressToDrag(event, event.currentTarget as HTMLElement, ondrag);
+      return;
+    }
     dragging = true;
     dragFrom = { x: event.clientX, y: event.clientY, panX, panY };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
