@@ -35,6 +35,16 @@ describe("filter", () => {
     expect(found("bodensee meer")).toEqual([]);
   });
 
+  it("finds places in English and German (#85)", () => {
+    const place = { city: { en: "Lisbon", de: "Lissabon" }, region: { en: "Lisbon District", de: "Distrikt Lissabon" }, country: "PT" };
+    const withPlace = [...list, { ...e("IMG_8.jpg"), place }];
+    const found = (query: string) => filterEntries(withPlace, query).map((x) => x.name);
+    expect(found("lissabon")).toEqual(["IMG_8.jpg"]);
+    expect(found("lisbon")).toEqual(["IMG_8.jpg"]);
+    expect(found("portugal")).toEqual(["IMG_8.jpg"]);
+    expect(found("spanien")).toEqual([]);
+  });
+
   it("finds people by name", () => {
     const people = [{ ...e("a.jpg"), people: ["Anna Müller", "Ben"] }, e("b.jpg")];
     expect(filterEntries(people, "muller").map((x) => x.name)).toEqual(["a.jpg"]);

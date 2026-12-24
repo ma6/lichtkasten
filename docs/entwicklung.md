@@ -466,13 +466,35 @@ Unterordnern (`read_known`, `folders_below` in einem eigenen Thread; ebenso
 an (`read_later`). Gelesen wird nur, was sich geändert hat: der Dateikopf
 über `ImageBackend::info` bei neuer Größe oder mtime, die Begleitdatei bei
 neuer mtime. Verschwundene Fotos fliegen raus. Aufnahmedaten gehen in Paketen
-als `index://updated` (`{folder, entries: [{name, taken}]}`) ans Hauptfenster
+als `index://updated` (`{folder, entries: [{name, taken, place}]}`) ans Hauptfenster
 und werden mit `onIndexUpdated` eingepflegt; was der Index schon weiß,
 liefert `scan_folder` gleich im `Entry`. Ändert Lichtkasten Begleitdateien,
 liest `sidecars_changed` sie neu ein und schickt `index://albums`. Abfragen:
 `known_albums` (ID, Name, Anzahl), `album_photos` (Pfade), `known_tags`
 (Tag, Anzahl, häufigste zuerst), `photos_under` (alle Fotos unter den
-Fotoordnern mit Datum und Ort), `taken_of`.
+Fotoordnern mit Datum und Ort), `known_of` (Datum und Koordinaten zu Pfaden).
+
+**Ortsnamen (#85):** `places.rs` liest `resources/places.bin` (im Bundle
+`Resources/places.bin`, Pfad per `places::set_path` beim Start, in Tests
+aus `CARGO_MANIFEST_DIR`) beim ersten Bedarf: rund 160.000 Orte ab 1.000
+Einwohnern aus GeoNames (CC BY 4.0) mit Region und Land, Namen englisch
+und deutsch. `place_at(lat, lon)` sucht in Ringen um Quadrate von 0,2° den
+nächsten Ort: bis 30 km mit Ortsnamen, bis 100 km nur Region und Land,
+sonst nichts. Ergebnisse merkt sich ein kleiner Speicher je etwa 500 m,
+gespeichert wird der Ort nirgends: `Entry.place` füllen `scan_folder`,
+`index://updated`, `timeline_entries` und `collection_entries` aus den
+Koordinaten des Index, `MapPoint.place` die Karte. Das Frontend zeigt den
+Namen in der Sprache der App (`formatPlace`, Länder über
+`Intl.DisplayNames`), die Suche findet beide Sprachen. Die Datei ist
+eingecheckt; neu bauen mit `scripts/make-places.sh` (lädt etwa 220 MB,
+`PLACES_CACHE=<dir>` behält die Downloads), Stand: Dezember 2026.
+
+**An diesem Tag (#83):** `onThisDay` in `timeline.ts` sucht aus den
+Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag
+früherer Jahre (am 28. Februar eines Gemeinjahrs auch den 29.).
+`OnThisDay.svelte` steht über dem Raster, eingeklappt laut Einstellung
+`onThisDayOpen`; ein Klick öffnet die Sammlung `day` (nach Datum, ohne
+Monatsüberschriften) mit dem Foto groß.
 
 **Fotoordner (#47):** `photo_folders.rs` hält die Liste unter `photoFolders`
 in `state.json`; fehlt der Schlüssel, gilt der Ordner Bilder

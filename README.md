@@ -296,6 +296,16 @@ choose **Show in Grid** to see them all in the grid; **‹ Back to Map**
 there takes you back to where you were on the map. Phones usually save
 the place with a photo; many cameras don’t.
 
+For photos with a place, Lichtkasten also knows the name of the town,
+region and country, without the internet: they come from a list of about
+160,000 places inside the app (from [GeoNames](https://www.geonames.org),
+CC BY 4.0, every place with at least 1,000 inhabitants). The name shows in
+the info panel above the coordinates, above the strip for the photos in
+view and as the tooltip of a circle, and the search field finds photos by
+it, in English and German (“Lisbon” and “Lissabon”). Photos taken more
+than 30 km from any such place get only the region and country, and at sea
+none.
+
 The map tiles come from [OpenFreeMap](https://openfreemap.org) over the
 internet, map data © OpenStreetMap contributors. Nothing is loaded before
 you choose **Load Map** the first time; turn it off again under
@@ -616,6 +626,9 @@ them together with the photos in the Finder.
   the small map that is the area where the photo was taken. No photos and
   no coordinates are sent. Turn
   it off under **Settings → Privacy**.
+- Place names are worked out on your Mac from a list inside the app; no
+  coordinates leave it. They are not written anywhere, not into your files
+  and not even into the cache.
 - Face recognition is off until you turn it on. It runs only on your Mac
   with Apple’s Vision framework and the SFace model inside the app; the
   faces found (where they are and a

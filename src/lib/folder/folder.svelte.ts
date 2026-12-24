@@ -30,23 +30,35 @@ export interface Entry {
   people?: string[];
   /** Its caption, from the sidecar (#80). */
   caption?: string;
+  /** Where it was taken (#85), worked out from the GPS data. */
+  place?: Place;
+}
+
+/** A town, region and country (src-tauri/src/places.rs), names in English and German. */
+export interface Place {
+  city?: { en: string; de: string };
+  region?: { en: string; de: string };
+  /** ISO code, `PT`. */
+  country: string;
 }
 
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
 export interface IndexUpdate {
   folder: string;
-  entries: { name: string; taken: string | null }[];
+  entries: { name: string; taken: string | null; place?: Place }[];
 }
 
-/** Puts capture dates from the index into the open folder's entries. */
+/** Puts capture dates and places from the index into the open folder's entries. */
 export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entry[] | null {
-  const taken = new Map(update.entries.map((e) => [e.name, e.taken]));
+  const known = new Map(update.entries.map((e) => [e.name, e]));
   let changed = false;
   const next = entries.map((e) => {
-    const date = taken.get(e.name);
-    if (date === undefined || date === e.taken) return e;
+    const u = known.get(e.name);
+    if (u === undefined) return e;
+    const samePlace = JSON.stringify(u.place) === JSON.stringify(e.place);
+    if (u.taken === e.taken && samePlace) return e;
     changed = true;
-    return { ...e, taken: date };
+    return { ...e, taken: u.taken, place: u.place };
   });
   return changed ? next : null;
 }

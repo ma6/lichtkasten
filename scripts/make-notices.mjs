@@ -43,6 +43,8 @@ and models listed below, each under its own licence.
 
 ${read("scripts/notices/sface.md")}
 
+${read("scripts/notices/geonames.md")}
+
 ${read(rustPath)}
 
 ## npm packages

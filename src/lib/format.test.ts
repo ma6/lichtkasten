@@ -9,8 +9,7 @@ import {
   formatFocalLength,
   formatMegapixels,
   formatNumber,
-  formatPercent,
-} from "./format";
+  formatPercent, formatPlace } from "./format";
 
 describe("format", () => {
   it("uses locale separators", () => {
@@ -56,5 +55,17 @@ describe("format", () => {
   it("formats coordinates with the compass letters of the language", () => {
     expect(formatCoordinates(52.52, 13.405, "de")).toBe(`52,5200°${NNBSP}N, 13,4050°${NNBSP}O`);
     expect(formatCoordinates(-33.8688, -151.2093, "en")).toBe(`33.8688°${NNBSP}S, 151.2093°${NNBSP}W`);
+  });
+});
+
+describe("formatPlace (#85)", () => {
+  const place = { city: { en: "Munich", de: "München" }, region: { en: "Bavaria", de: "Bayern" }, country: "DE" };
+  it("names town, region and country in the language of the app", () => {
+    expect(formatPlace(place, "de")).toBe("München, Bayern, Deutschland");
+    expect(formatPlace(place, "en")).toBe("Munich, Bavaria, Germany");
+  });
+  it("says each name once and leaves out what is missing", () => {
+    expect(formatPlace({ city: { en: "Porto", de: "Porto" }, region: { en: "Porto", de: "Porto" }, country: "PT" }, "de")).toBe("Porto, Portugal");
+    expect(formatPlace({ country: "PT" }, "en")).toBe("Portugal");
   });
 });

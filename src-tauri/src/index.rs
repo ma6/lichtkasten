@@ -67,6 +67,9 @@ pub struct Indexed {
 pub struct Taken {
     pub name: String,
     pub taken: Option<String>,
+    /// Where it was taken (#85), worked out from the coordinates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::places::Place>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -383,10 +386,11 @@ impl Index {
     }
 
     /// (folder, name, JSON list) of the rows whose `column` is not empty.
-    /// The dates the index knows for these photos.
-    pub fn taken_of(&self, paths: &[PathBuf]) -> std::collections::HashMap<PathBuf, String> {
+    /// Date and place the index knows for these photos.
+    pub fn known_of(&self, paths: &[PathBuf]) -> std::collections::HashMap<PathBuf, Meta> {
         let db = self.db.lock().unwrap();
-        let Ok(mut statement) = db.prepare_cached("SELECT taken FROM photos WHERE folder = ?1 AND name = ?2") else {
+        let Ok(mut statement) = db.prepare_cached("SELECT taken, lat, lon FROM photos WHERE folder = ?1 AND name = ?2")
+        else {
             return Default::default();
         };
         paths
@@ -394,9 +398,11 @@ impl Index {
             .filter_map(|path| {
                 let folder = path.parent()?.to_string_lossy().into_owned();
                 let name = path.file_name()?.to_str()?;
-                let taken: Option<String> =
-                    statement.query_row(params![folder, name], |row| row.get(0)).optional().ok()??;
-                Some((path.clone(), taken?))
+                let meta = statement
+                    .query_row(params![folder, name], |row| Ok(Meta { taken: row.get(0)?, lat: row.get(1)?, lon: row.get(2)? }))
+                    .optional()
+                    .ok()??;
+                Some((path.clone(), meta))
             })
             .collect()
     }
@@ -482,7 +488,8 @@ impl Index {
                 let meta = if kind.is_video() { Meta::default() } else { read_meta(&folder.join(name)) };
                 let header = Header { size: *size, mtime: *mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon };
                 self.put_header(folder, name, &header);
-                batch.push(Taken { name: name.clone(), taken: header.taken });
+                let place = crate::places::place_at(header.lat, header.lon);
+                batch.push(Taken { name: name.clone(), taken: header.taken, place });
                 if batch.len() == BATCH {
                     emit(std::mem::take(&mut batch));
                 }
@@ -839,7 +846,9 @@ mod tests {
         want.sort();
         assert_eq!(paths, want, "each once, nothing from elsewhere");
         assert_eq!((found[0].lat, found[0].lon), (Some(52.5), Some(13.4)));
-        assert_eq!(index.taken_of(&paths).len(), 0);
+        let known = index.known_of(&paths);
+        assert_eq!(known.len(), 2);
+        assert!(known.values().all(|m| m.taken.is_none() && m.lat == Some(52.5)));
     }
 
     fn photo(dir: &Path, name: &str) {

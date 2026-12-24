@@ -103,6 +103,9 @@ pub struct Entry {
     /// Its caption, from the sidecar (#80).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<String>,
+    /// Where it was taken (#85), from the coordinates the index read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::places::Place>,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -162,6 +165,7 @@ pub async fn scan_folder(app: tauri::AppHandle, path: String, deep: Option<bool>
                         && Some(header.mtime) == entry.modified
                     {
                         entry.taken.clone_from(&header.taken);
+                        entry.place = crate::places::place_at(header.lat, header.lon);
                     }
                 }
             }
@@ -452,6 +456,7 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         edit: crate::edit::tag_of(fields.edit.as_deref()),
         tags: fields.tags.clone(),
         caption: fields.caption,
+        place: None,
         name,
         kind,
         size: meta.len(),

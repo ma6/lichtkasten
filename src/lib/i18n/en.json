@@ -221,7 +221,8 @@
     "unavailable": "The text could not be loaded. You can also find it in the app under Contents/Resources.",
     "github": "Lichtkasten on GitHub",
     "website": "martin-gude.com",
-    "opensInBrowser": "Opens in your browser"
+    "opensInBrowser": "Opens in your browser",
+    "places": "Place names: GeoNames (geonames.org), CC BY 4.0."
   },
   "update": {
     "title": "Updates",

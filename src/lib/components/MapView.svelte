@@ -19,7 +19,7 @@
   import { formatNumber } from "$lib/format";
   import { setSetting, settings } from "$lib/settings.svelte";
   import { PLACE_ZOOM, STYLE_URL, tokenColour } from "$lib/map/style";
-  import { boundsOf, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
+  import { boundsOf, commonPlace, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
   import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
   import NoPhotoFolders from "./NoPhotoFolders.svelte";
 
@@ -135,8 +135,28 @@
     });
     for (const layer of ["clusters", "photo"]) {
       map.on("mouseenter", layer, () => map && (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", layer, () => map && (map.getCanvas().style.cursor = ""));
+      map.on("mouseleave", layer, () => {
+        if (!map) return;
+        map.getCanvas().style.cursor = "";
+        map.getCanvas().title = "";
+      });
     }
+    // The name of a group's place as its tooltip (#85).
+    map.on("mouseenter", "clusters", (event) => void nameGroup(event.features?.[0], list));
+    map.on("mouseenter", "photo", (event) => {
+      const id = event.features?.[0]?.properties?.id;
+      const point = typeof id === "number" ? list[id] : undefined;
+      if (map && point) map.getCanvas().title = commonPlace([point], i18n.locale) ?? "";
+    });
+  }
+
+  /** The place most photos of a group were taken in, as the tooltip. */
+  async function nameGroup(feature: MapGeoJSONFeature | undefined, list: MapPoint[]) {
+    if (!map || !feature) return;
+    const source = map.getSource("photos") as GeoJSONSource;
+    const leaves = await source.getClusterLeaves(feature.properties.cluster_id, 500, 0);
+    const members = leaves.map((f) => list[f.properties?.id as number]).filter((p): p is MapPoint => p !== undefined);
+    if (map) map.getCanvas().title = commonPlace(members, i18n.locale) ?? "";
   }
 
   /** A click on a circle: closer, until its photos stand apart. */
@@ -170,6 +190,8 @@
   }
 
   const shown = $derived(inView.slice(0, STRIP_MAX));
+  /** Where most photos in view were taken (#85). */
+  const placeInView = $derived(commonPlace(inView, i18n.locale));
 </script>
 
 <section class="map-view" aria-label={t("map.title")}>
@@ -201,7 +223,7 @@
   {#if points && points.length > 0}
     <div class="strip-head">
       <p class="text-secondary">
-        {t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })}{inView.length > STRIP_MAX
+        {#if placeInView}<strong class="place">{placeInView}</strong> · {/if}{t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })}{inView.length > STRIP_MAX
           ? ` · ${t("map.more", { n: formatNumber(STRIP_MAX, i18n.locale) })}`
           : ""}
       </p>

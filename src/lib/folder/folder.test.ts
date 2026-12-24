@@ -70,6 +70,13 @@ describe("folder", () => {
     expect(applyTaken(next ?? [], { folder: "/x", entries: [{ name: "b.jpg", taken: "2019-07-14T10:00:00" }] })).toBeNull();
   });
 
+  it("puts the place the index worked out into the entry (#85)", () => {
+    const place = { city: { en: "Lisbon", de: "Lissabon" }, country: "PT" };
+    const next = applyTaken([entry("a.jpg")], { folder: "/x", entries: [{ name: "a.jpg", taken: null, place }] });
+    expect(next?.[0].place).toEqual(place);
+    expect(applyTaken(next ?? [], { folder: "/x", entries: [{ name: "a.jpg", taken: null, place: { ...place } }] })).toBeNull();
+  });
+
   it("adds and removes tags as the sidecar does: once, without case", () => {
     expect(withTag(["Meer"], { kind: "addTag", tag: " meer " })).toEqual(["Meer"]);
     expect(withTag(["Meer"], { kind: "addTag", tag: "Strand" })).toEqual(["Meer", "Strand"]);

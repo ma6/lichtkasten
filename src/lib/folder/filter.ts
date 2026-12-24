@@ -1,7 +1,7 @@
 /**
  * The search field (#17): narrows the grid while typing. Each word must
- * match the file name, a tag, a person's name (#28), the caption (#80) or the
- * date taken ("2019", "2019-07", "2019-07-14"). Case and accents are ignored.
+ * match the file name, a tag, a person's name (#28), the caption (#80), the
+ * place in English or German (#85) or the date taken ("2019", "2019-07", "2019-07-14"). Case and accents are ignored.
  * Pure, see filter.test.ts.
  */
 
@@ -12,6 +12,7 @@ interface Searchable {
   tags: string[];
   people?: string[];
   caption?: string;
+  place?: { city?: { en: string; de: string }; region?: { en: string; de: string }; country: string };
   taken: string | null;
   modified: number | null;
 }
@@ -21,6 +22,28 @@ const DATE = /^\d{4}(-\d{1,2}(-\d{1,2})?)?$/;
 /** Lower case without accents: "Über" and "uber" are the same. */
 export function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+const countryNames = new Map<string, string>();
+
+/** A country's names in both languages of the app, "Portugal Portugal", "Deutschland Germany". */
+function countryOf(code: string): string {
+  let names = countryNames.get(code);
+  if (names === undefined) {
+    try {
+      names = ["de", "en"].map((l) => new Intl.DisplayNames([l], { type: "region" }).of(code) ?? code).join(" ");
+    } catch {
+      names = code;
+    }
+    countryNames.set(code, names);
+  }
+  return names;
+}
+
+/** Everything the search finds a place by. */
+function placeText(place: NonNullable<Searchable["place"]>): string {
+  const parts = [place.city?.en, place.city?.de, place.region?.en, place.region?.de, countryOf(place.country)];
+  return parts.filter(Boolean).join(" ");
 }
 
 /** "2019-7-4" as "2019-07-04", the form dates are compared in. */
@@ -39,13 +62,13 @@ export function matches(entry: Searchable, words: readonly string[]): boolean {
   if (words.length === 0) return true;
   const name = fold(entry.name);
   const tags = [...entry.tags, ...(entry.people ?? [])].map(fold);
-  const caption = fold(entry.caption ?? "");
+  const more = fold(`${entry.caption ?? ""} ${entry.place ? placeText(entry.place) : ""}`);
   const date = dateOf(entry);
   return words.every(
     (word) =>
       name.includes(word) ||
       tags.some((tag) => tag.includes(word)) ||
-      caption.includes(word) ||
+      more.includes(word) ||
       (DATE.test(word) && date.startsWith(dateTerm(word))),
   );
 }

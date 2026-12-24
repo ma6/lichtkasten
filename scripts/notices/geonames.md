@@ -1,0 +1,3 @@
+## GeoNames place names
+
+Bundled as `Resources/places.bin`, built by `scripts/make-places.sh` from the GeoNames gazetteer, <https://www.geonames.org>: `cities1000.zip`, `admin1CodesASCII.txt` and the German and English names of `alternateNamesV2.zip` from <https://download.geonames.org/export/dump/>. Converted into a compact binary format, city sections left out; nothing else changed. Licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>. The data is provided "as is" without warranty or any representation of accuracy, timeliness or completeness.

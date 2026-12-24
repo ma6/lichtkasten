@@ -15,6 +15,7 @@ mod menu;
 mod paths;
 mod recent;
 mod photo_folders;
+mod places;
 mod saved;
 mod sidecar;
 mod watch;
@@ -396,6 +397,9 @@ pub fn run() {
             app.manage(watch::Watch::start(app.handle().clone()));
             app.manage(index::start(app.handle())?);
             index::read_known(app.handle());
+            if let Ok(dir) = app.path().resource_dir() {
+                places::set_path(dir.join("places.bin"));
+            }
             app.manage(faces::start(app.handle())?);
             app.manage(intake::start(app.handle()));
             app.manage(intake::watch::IntakeWatch::default());

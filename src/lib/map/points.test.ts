@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundsOf, pointsIn, toGeoJSON, type MapPoint } from "./points";
+import { boundsOf, pointsIn, toGeoJSON, type MapPoint, commonPlace } from "./points";
 import { STYLE_URL } from "./style";
 import conf from "../../../src-tauri/tauri.conf.json";
 import { DEFAULT_SETTINGS } from "../settings.svelte";
@@ -41,5 +41,15 @@ describe("map points", () => {
     expect(csp).toContain(`connect-src ipc: http://ipc.localhost https://${host}`);
     expect(csp.match(/https:\/\/[^ ;]+/g)?.every((url) => url === `https://${host}`)).toBe(true);
     expect(DEFAULT_SETTINGS.mapAllowed).toBe(false);
+  });
+});
+
+describe("commonPlace (#85)", () => {
+  const lisbon = { place: { en: "Lisbon", de: "Lissabon" } };
+  const porto = { place: { en: "Porto", de: "Porto" } };
+  it("names the place most points share, in the language asked", () => {
+    expect(commonPlace([lisbon, porto, lisbon, {}], "de")).toBe("Lissabon");
+    expect(commonPlace([lisbon, porto, lisbon], "en")).toBe("Lisbon");
+    expect(commonPlace([{}, {}], "en")).toBeNull();
   });
 });

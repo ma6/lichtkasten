@@ -15,6 +15,7 @@
     formatFocalLength,
     formatMegapixels,
     formatNumber,
+    formatPlace,
     NNBSP,
   } from "$lib/format";
   import type { Entry } from "$lib/folder/folder.svelte";
@@ -137,7 +138,9 @@
     }
     rows.push({ label: t("info.size"), value: formatFileSize(entry.size, locale) });
     if (info?.latitude != null && info.longitude != null) {
-      rows.push({ label: t("info.place"), value: formatCoordinates(info.latitude, info.longitude, locale) });
+      const coordinates = formatCoordinates(info.latitude, info.longitude, locale);
+      const name = entry.place ? formatPlace(entry.place, locale) : "";
+      rows.push(name ? { label: t("info.place"), value: name, note: coordinates } : { label: t("info.place"), value: coordinates });
     }
     const names = namesInPhoto(entry.people ?? [], peopleIn(path));
     if (names.length > 0) {

@@ -6,6 +6,22 @@ export interface MapPoint {
   lon: number;
   taken: string | null;
   modified: number;
+  /** The town (or region) it was taken in, both languages (#85). */
+  place?: { en: string; de: string };
+}
+
+/** The name most of the points share (#85), in `lang`; null if none has one. */
+export function commonPlace(points: readonly Pick<MapPoint, "place">[], lang: string): string | null {
+  const counts = new Map<string, number>();
+  let best: string | null = null;
+  for (const p of points) {
+    if (!p.place) continue;
+    const name = lang === "de" ? p.place.de : p.place.en;
+    const n = (counts.get(name) ?? 0) + 1;
+    counts.set(name, n);
+    if (best === null || n > (counts.get(best) ?? 0)) best = name;
+  }
+  return best;
 }
 
 /** The points as GeoJSON for a clustered MapLibre source; `id` is the index in `points`. */

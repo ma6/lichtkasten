@@ -77,6 +77,7 @@
     {#if version}<p class="text-secondary">{t("about.version", { version })}</p>{/if}
     <p>{t("about.tagline")}</p>
     <p class="text-secondary">{t("about.licence")}</p>
+    <p class="text-secondary">{t("about.places")}</p>
     <p class="links">
       <a href={REPO_URL} title={t("about.opensInBrowser")} onclick={(e) => open(e, REPO_URL)}>{t("about.github")}</a>
       <span aria-hidden="true">·</span>

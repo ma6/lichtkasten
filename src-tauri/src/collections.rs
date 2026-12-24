@@ -25,13 +25,16 @@ pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> R
     let roots = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || {
         let photos = index.photos_under(&roots);
-        let taken: std::collections::HashMap<PathBuf, Option<String>> =
-            photos.iter().map(|p| (p.path.clone(), p.taken.clone())).collect();
+        let known: std::collections::HashMap<PathBuf, crate::index::Indexed> =
+            photos.iter().map(|p| (p.path.clone(), p.clone())).collect();
         let paths: Vec<PathBuf> = photos.into_iter().map(|p| p.path).collect();
         folder::entries_at(&paths)
             .into_iter()
             .map(|(path, mut entry)| {
-                entry.taken = taken.get(&path).cloned().flatten();
+                if let Some(p) = known.get(&path) {
+                    entry.taken.clone_from(&p.taken);
+                    entry.place = crate::places::place_at(p.lat, p.lon);
+                }
                 named_by_path(&path, entry)
             })
             .collect()
@@ -48,6 +51,9 @@ pub struct MapPoint {
     pub taken: Option<String>,
     /// For the thumbnail URL, as `Entry::modified`.
     pub modified: u64,
+    /// The town it was taken in (#85), for the label of a group.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::places::Names>,
 }
 
 /// The photos of the photo folders that know where they were taken (#29).
@@ -71,6 +77,7 @@ fn points_of(photos: Vec<crate::index::Indexed>) -> Vec<MapPoint> {
                 lon,
                 taken: p.taken,
                 modified: p.mtime,
+                place: crate::places::place_at(Some(lat), Some(lon)).and_then(|p| p.city.or(p.region)),
             })
         })
         .collect()
@@ -82,11 +89,14 @@ pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>
     let index = Arc::clone(&index);
     Ok(crate::blocking(move || {
         let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        let taken = index.taken_of(&paths);
+        let known = index.known_of(&paths);
         folder::entries_at(&paths)
             .into_iter()
             .map(|(path, mut entry)| {
-                entry.taken = taken.get(&path).cloned();
+                if let Some(meta) = known.get(&path) {
+                    entry.taken.clone_from(&meta.taken);
+                    entry.place = crate::places::place_at(meta.lat, meta.lon);
+                }
                 named_by_path(&path, entry)
             })
             .collect()
