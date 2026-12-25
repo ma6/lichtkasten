@@ -36,8 +36,9 @@ Kennungen der laufenden macOS-Version und prüft, dass die Tabelle jede
 genau einmal hat.
 
 **Treffer.** Ein Suchwort trifft einen Begriff, wenn ein Wort seines Namens
-mit dem Suchwort beginnt („stra“ findet Strand) oder das Suchwort den Namen
-um höchstens zwei Buchstaben verlängert („Hunde“ findet Hund). Groß- und
+mit dem Suchwort beginnt („stra“ findet Strand) oder das Suchwort der Name
+mit einer Pluralendung ist (e, n, s, en, er, es, se: „Hunde“ findet Hund,
+„dogs“ dog, aber „card“ nicht car). Erst ab zwei Buchstaben. Groß- und
 Kleinschreibung sowie Akzente zählen nicht, wie in der übrigen Suche.
 
 **Nur im Cache.** Die Begriffe liegen in der Tabelle `labels` des Index,
