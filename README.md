@@ -421,6 +421,12 @@ one as well, grouped under a heading for each folder. Lichtkasten never
 follows aliases or links into other folders and skips packages such as a
 Photos library. The choice is remembered in `.lichtkasten` too.
 
+The **…** button next to the zoom slider holds the main actions for what
+you are looking at: slideshow, Tidy Up, export and print for the selected
+photos, the details panel and, for a folder, Sort In This Folder, Save
+Folder, Add to Photo Folders and Show in Finder. They are the same commands
+as in the menu bar, with the same shortcuts.
+
 ### Look at one photo
 
 Double-click a photo, or press Return or Space, to see it large in the

@@ -119,6 +119,7 @@ auftauchen.
 | Einzelansicht | single view | ein Bild groß, mit ←/→ durch den Ordner |
 | Vorschaubild | thumbnail | kleines Bild im Raster |
 | Vergrößern, Verkleinern | Zoom In, Zoom Out | Menü „Darstellung“, ⌘+ und ⌘− |
+| Weitere Aktionen | More Actions | Knopf „…“ neben dem Zoom über dem Raster (Tooltip und VoiceOver); öffnet die wichtigsten Befehle der Ansicht als Menü |
 | Originalgröße | Actual Size | 100 %: ein Bildpixel auf einem Bildschirmpixel, ⌘0 |
 | Einpassen | Zoom to Fit (Menü), Fit (Button) | das ganze Foto im Fenster, ⌘9 |
 | Informationen einblenden/ausblenden | Show Info, Hide Info | Menü „Darstellung“, ⌘I; Leiste rechts in der Einzelansicht |

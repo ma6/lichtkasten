@@ -95,6 +95,7 @@
     "noAccess": "kein Zugriff"
   },
   "grid": {
+    "more": "Weitere Aktionen",
     "size": "Größe der Vorschaubilder",
     "sizeShort": "Zoom",
     "video": "Video",

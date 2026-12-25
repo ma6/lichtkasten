@@ -768,6 +768,13 @@ kommen dann in die Tabelle. Einstellung `labels` (Standard an,
 Einstellungen › Datenschutz) ruft `labels_enable`; aus löscht die Tabelle,
 und die Suche lässt `labels` weg.
 
+**„…“-Knopf (#94):** Neben dem Zoom über dem Raster öffnet `onMoreMenu`
+in `+page.svelte` ein natives Menü (`popup`, unter dem Knopf) mit den
+wichtigsten Befehlen der Ansicht. Was aktiv ist, steht in `menuState`, dem
+`$derived`, das auch die Menüleiste bekommt (`set_photo_menu`). Ein neuer
+Befehl bekommt seine Bedingung dort, nicht doppelt. Die Ordnerbefehle
+(einsortieren, merken, Fotoordner, Finder) nur bei echtem Ordner.
+
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft
 vorher `preventDefault()` auf (Svelte delegiert `contextmenu` an die Wurzel,

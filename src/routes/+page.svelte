@@ -129,6 +129,7 @@
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
   import { SEPARATOR, anchorOf, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
+  import { detectPlatform } from "$lib/platform";
   import {
     addPhotoFolder,
     hasPhotoFolders,
@@ -452,9 +453,9 @@
     });
   }
 
-  // "Move to Trash" in the menu only when there is something to move.
-  $effect(() => {
-    const state = {
+  // "Move to Trash" in the menu only when there is something to move. The
+  // "…" button (#94) reads the same, so both agree.
+  const menuState = $derived({
       trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
       renameEnabled:
         folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
@@ -474,7 +475,9 @@
       slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
       cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
       intakeHereEnabled: editing === null && !viewing && canIntakeHere(),
-    };
+  });
+  $effect(() => {
+    const state = menuState;
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
 
@@ -1592,6 +1595,35 @@
     );
   }
 
+  /** The "…" button next to the zoom (#94): the main actions of the view, as in the menu bar. */
+  function onMoreMenu(event: MouseEvent | KeyboardEvent) {
+    const button = event.currentTarget as HTMLElement;
+    const m = menuState;
+    const real = !isVirtual();
+    const saved = real && isSaved(folder.path);
+    void popup(
+      [
+        { text: t("slideshow.menu"), enabled: m.slideshowEnabled, accelerator: "CmdOrCtrl+Alt+P", action: startSlideshow },
+        ...(detectPlatform() === "macos" ? [{ text: t("cleanup.menu"), enabled: m.cleanupEnabled, action: startCleanup }] : []),
+        { text: t("export.menu"), enabled: m.exportEnabled, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport() },
+        { text: t("print.menu"), enabled: m.printEnabled, accelerator: "CmdOrCtrl+P", action: () => startPrint() },
+        SEPARATOR,
+        { text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"), accelerator: "CmdOrCtrl+I", action: toggleInfo },
+        ...(real
+          ? [
+              SEPARATOR,
+              { text: t("intake.here"), enabled: m.intakeHereEnabled, action: intakeHere },
+              SEPARATOR,
+              { text: saved ? t("sidebar.unsave") : t("sidebar.save"), action: toggleSaved },
+              { text: t("photoFolders.addThis"), enabled: !inPhotoFolders(folder.path), action: () => void addPhotoFolder(folder.path) },
+              { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
+            ]
+          : []),
+      ],
+      anchorOf(undefined, button),
+    );
+  }
+
   function onViewMenu(menu: ViewMenu) {
     const name = folder.selected;
     if (!name) return;
@@ -2019,6 +2051,7 @@
               {/each}
             </select>
           </label>
+          <span class="zoom">
           <label class="labelled" title={t("grid.size")}>
             {t("grid.sizeShort")}
             <input
@@ -2033,6 +2066,16 @@
               onchange={onSizeChange}
             />
           </label>
+          <button
+            class="button more"
+            type="button"
+            aria-haspopup="menu"
+            aria-label={t("grid.more")}
+            title={t("grid.more")}
+            disabled={folder.status === "loading"}
+            onclick={onMoreMenu}
+          >…</button>
+          </span>
           </div>
         </div>
         {#if !folder.writable}
@@ -2450,18 +2493,28 @@
     color: var(--status-info);
   }
 
+  /* In a narrow window the controls move below the count, then wrap
+     among themselves, instead of running out of the window (#94). */
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .toolbar > p {
+    white-space: nowrap;
   }
 
   .controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-5);
-    flex: none;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-5);
+    flex: 0 1 auto;
+    margin-left: auto;
   }
 
   .deep,
@@ -2496,5 +2549,19 @@
   .size {
     width: 140px;
     flex: none;
+  }
+
+  /* Zoom and the "…" button stay together when the controls wrap. */
+  .zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* The "…" button (#94): square, as high as the controls beside it. */
+  .more {
+    flex: none;
+    min-width: var(--control-height);
+    padding-inline: var(--space-2);
   }
 </style>
