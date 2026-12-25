@@ -110,14 +110,18 @@ pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>
 mod tests {
     use super::*;
 
-    /// How long the timeline takes for a real folder, cold and warm:
+    /// How long the index and the timeline take for a real folder (#87),
+    /// with the database on disk as in the app: filling it cold, checking
+    /// it again warm, then the timeline's query and entries. Make a test
+    /// collection with scripts/make-big-folder.sh, then
     /// `LK_TIMELINE=<dir> cargo test --release timeline_timing -- --ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "measurement, see docs/entwicklung.md"]
     fn timeline_timing() {
         let Ok(root) = std::env::var("LK_TIMELINE") else { return };
         let root = PathBuf::from(root);
-        let index = Index::in_memory();
+        let dir = tempfile::tempdir().unwrap();
+        let index = Index::open(&dir.path().join("index.sqlite"));
         let backend = crate::thumbs::backend::system();
         let read = |path: &Path| {
             backend
@@ -125,18 +129,22 @@ mod tests {
                 .map(|i| crate::index::Meta { taken: i.taken, lat: i.latitude, lon: i.longitude })
                 .unwrap_or_default()
         };
-        let start = std::time::Instant::now();
         let folders = crate::index::folders_below(&root);
-        for dir in &folders {
-            index.refresh(dir, &read, |_| {});
+        for pass in ["cold", "warm"] {
+            let start = std::time::Instant::now();
+            for dir in &folders {
+                index.refresh(dir, &read, |_| {});
+            }
+            println!("index {pass}: {} folders in {:?}", folders.len(), start.elapsed());
         }
-        println!("index filled: {} folders in {:?}", folders.len(), start.elapsed());
         let start = std::time::Instant::now();
         let photos = index.photos_under(std::slice::from_ref(&root));
         let with_place = photos.iter().filter(|p| p.lat.is_some()).count();
+        println!("photos_under: {} photos ({with_place} with a place) in {:?}", photos.len(), start.elapsed());
+        let start = std::time::Instant::now();
         let paths: Vec<PathBuf> = photos.into_iter().map(|p| p.path).collect();
         let entries = folder::entries_at(&paths);
-        println!("timeline: {} entries ({with_place} with a place) in {:?}", entries.len(), start.elapsed());
+        println!("entries_at: {} entries in {:?}", entries.len(), start.elapsed());
     }
 
     #[test]

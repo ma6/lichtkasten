@@ -44,31 +44,63 @@ cargo clippy --all-targets  # Rust-Lints (in src-tauri)
 scripts/check-licenses.sh   # alle Abhängigkeiten MIT-kompatibel?
 ```
 
-Messung für große Ordner (50.000 leere Dateien, Ziel unter 0,5 s; läuft
-nicht bei jedem `cargo test`):
-
-```sh
-cd src-tauri && cargo test --release -- --ignored scans_50000_photos_quickly --nocapture
-cd src-tauri && cargo test --release -- --ignored counts_50000_photos_quickly --nocapture
-cd src-tauri && cargo test --release -- --ignored makes_100_thumbnails_quickly --nocapture
-cd src-tauri && cargo test -- --ignored real_trash_round_trip   # echter Papierkorb, legt zurück
-```
-
-Erstes Vorschaubild im Raster (Ziel unter 0,5 s): Der Debug-Build schreibt
-„erstes Vorschaubild nach … ms“ ins Terminal. Ordner mit 50.000 Fotos als
-APFS-Klone, die keinen Platz kosten:
-
-```sh
-mkdir /tmp/gross && for i in $(seq -w 1 50000); do cp -c foto.jpg /tmp/gross/IMG_$i.jpg; done
-scripts/dev.sh -- -- /tmp/gross
-```
-
 Tests prüfen auch die Texte: gleiche Schlüssel in `de.json` und `en.json`,
 keine Ausrufezeichen, keine Großbuchstaben als Gestaltung, Auslassungspunkte
 nach [sprache.md](sprache.md).
 
 Von Hand prüfen, was Tests nicht sehen: hell und dunkel, Deutsch und
 Englisch, Tastatur (Tab, Fokusring), VoiceOver für neue Statusmeldungen.
+
+### Messung für große Ordner (#87)
+
+Nicht Teil von `npm test` und `cargo test`. Ziele: erster Inhalt unter
+0,5 s, Suche pro Tastendruck unter 50 ms, Zeitleiste über 50.000 Fotos
+unter 1 s.
+
+Testsammlung erzeugen (echte JPEGs mit Datum und Ort, als APFS-Klone, die
+kaum Platz kosten; nie einchecken):
+
+```sh
+scripts/make-big-folder.sh /tmp/gross 50000          # alle in einem Ordner
+scripts/make-big-folder.sh /tmp/baum 50000 100       # 100 Unterordner 2015/01 …
+```
+
+Rust (Release-Build):
+
+```sh
+cd src-tauri
+cargo test --release -- --ignored scans_50000_photos_quickly --nocapture   # Ordner lesen
+cargo test --release -- --ignored counts_50000_photos_quickly --nocapture  # Ordner zählen
+cargo test --release -- --ignored makes_100_thumbnails_quickly --nocapture # Vorschaubilder
+LK_TIMELINE=/tmp/gross cargo test --release --lib timeline_timing -- --ignored --nocapture
+cargo test -- --ignored real_trash_round_trip   # echter Papierkorb, legt zurück
+```
+
+`timeline_timing` füllt einen Index auf der Platte kalt und warm und misst
+danach Abfrage und Einträge der Zeitleiste.
+
+Oberfläche, mit 50.000 Einträgen: Sortieren, Suche, Layout und was ein
+Schwung Aufnahmedaten aus dem Index auslöst. `vitest.perf.config.js` nimmt
+Svelte wie in der App (Browser-Runtime), sonst wären `$state`-Proxys nicht
+dabei:
+
+```sh
+LK_PERF=1 npx vitest run --config vitest.perf.config.js src/lib/perf.test.ts
+```
+
+In der App: Der Debug-Build schreibt „erstes Vorschaubild nach … ms“ ins
+Terminal. Speicher mit `footprint <pid>` für `target/debug/lichtkasten` und
+den zugehörigen Prozess `com.apple.WebKit.WebContent` (WebKit Malloc ist der
+JavaScript-Speicher). Die Fenster müssen sichtbar sein: Im Hintergrund oder
+bei Bildschirmschoner drosselt WebKit Zeitgeber und Zeichnen.
+
+```sh
+scripts/dev.sh -- -- /tmp/gross
+```
+
+Was dabei gilt: Große Listen (`folder.entries`, Kartenpunkte) sind
+`$state.raw` und werden nur ersetzt, nie verändert; ein tiefer Proxy kostete
+bei 50.000 Fotos pro Index-Schwung 0,2 s und hunderte MB.
 
 ## Build
 
