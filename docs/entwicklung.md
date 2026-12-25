@@ -751,6 +751,15 @@ oder beim Überwachen (#11); das wird dort geprüft.
 - Weil Befehle so gleichzeitig laufen können: Dateien atomar schreiben
   (Temp-Datei mit eindeutigem Namen, dann umbenennen).
 
+**macOS-Aufrufe auf Hintergrund-Threads:** Vision, Core Image, AVFoundation
+und Foundation geben Objekte „autoreleased“ zurück, auch ganze Bildpuffer.
+Auf unseren langlebigen Threads (Vorschaubilder, Gesichter, Blocking-Pool)
+würden sie erst freigegeben, wenn der Thread endet, also nie (#92). Darum
+läuft jeder Aufruf, der ein Bild bearbeitet, über
+`thumbs::macos::pooled(|| …)`, einmal pro Bild. Panics fangen dieselben
+Stellen mit `catch_unwind` ab; das wirkt, weil das Release-Profil
+`panic = "unwind"` nutzt (#91).
+
 **Beenden:** Native Bibliotheken mit statischen Aufräumroutinen (Metal,
 ONNX …) können beim Beenden abstürzen, wenn noch ein Thread in ihnen
 arbeitet. Dann bei `RunEvent::Exit` erst freigeben bzw. kurz warten. Beim

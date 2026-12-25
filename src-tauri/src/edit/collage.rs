@@ -171,7 +171,9 @@ pub fn render(paths: &[PathBuf], options: &CollageOptions) -> Result<Vec<u8>, Ex
     let cells = cells(options.layout, paths.len(), f64::from(width), f64::from(height), gap.round());
     #[cfg(target_os = "macos")]
     {
-        std::panic::catch_unwind(|| macos::draw(paths, &cells, width, height, rgb(&options.background)))
+        std::panic::catch_unwind(|| {
+            crate::thumbs::macos::pooled(|| macos::draw(paths, &cells, width, height, rgb(&options.background)))
+        })
             .unwrap_or(Err(ExportError::Unreadable))
     }
     #[cfg(not(target_os = "macos"))]

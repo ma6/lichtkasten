@@ -130,8 +130,10 @@ fn encoded(path: &Path, recipe: &Recipe, long_edge: Option<u32>, uti: &str, qual
     }
     #[cfg(target_os = "macos")]
     {
-        let image = super::macos::rendered(path, recipe, long_edge).map_err(|_| ExportError::Unreadable)?;
-        super::macos::encode(path, &image, uti, quality, strip).map_err(|_| ExportError::Unreadable)
+        crate::thumbs::macos::pooled(|| {
+            let image = super::macos::rendered(path, recipe, long_edge).map_err(|_| ExportError::Unreadable)?;
+            super::macos::encode(path, &image, uti, quality, strip).map_err(|_| ExportError::Unreadable)
+        })
     }
     #[cfg(not(target_os = "macos"))]
     {

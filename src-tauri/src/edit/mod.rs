@@ -230,7 +230,7 @@ pub enum Use {
 pub fn render(path: &Path, recipe: &Recipe, max_px: Option<u32>, purpose: Use) -> Result<Vec<u8>, ThumbError> {
     // A surprise from Core Image costs this picture, never a thumbnail worker.
     #[cfg(target_os = "macos")]
-    return std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| macos::render(path, recipe, max_px, purpose)))
+    return std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::thumbs::macos::pooled(|| macos::render(path, recipe, max_px, purpose))))
         .unwrap_or(Err(ThumbError::Unreadable));
     #[cfg(not(target_os = "macos"))]
     {
@@ -247,7 +247,9 @@ pub async fn edit_preview(path: String, recipe: Recipe, max_px: u32) -> Result<t
     tauri::async_runtime::spawn_blocking(move || {
         let recipe = recipe.clamped();
         #[cfg(target_os = "macos")]
-        let jpeg = std::panic::catch_unwind(|| macos::preview(Path::new(&path), &recipe, max_px.clamp(256, 4096)))
+        let jpeg = std::panic::catch_unwind(|| {
+            crate::thumbs::macos::pooled(|| macos::preview(Path::new(&path), &recipe, max_px.clamp(256, 4096)))
+        })
             .unwrap_or(Err(ThumbError::Unreadable));
         #[cfg(not(target_os = "macos"))]
         let jpeg: Result<Vec<u8>, ThumbError> = {

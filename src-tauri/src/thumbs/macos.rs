@@ -42,16 +42,29 @@ const VIDEO_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct MacBackend;
 
+/// Runs `f` in its own autorelease pool. Vision, Core Image, AVFoundation
+/// and Foundation hand back autoreleased objects, image buffers among them;
+/// on our long-lived worker threads they would only be freed when the
+/// thread ends, which it never does (#92). Every macOS call that works on
+/// a picture off the main thread goes through here.
+pub(crate) fn pooled<T>(f: impl FnOnce() -> T) -> T {
+    objc2::rc::autoreleasepool(|_| f())
+}
+
 impl ImageBackend for MacBackend {
     fn thumbnail(&self, path: &Path, kind: Kind, max_px: u32) -> Result<Vec<u8>, ThumbError> {
-        let image = if kind.is_video() { video_frame(path, max_px)? } else { photo(path, max_px)? };
-        jpeg(&image, QUALITY)
+        pooled(|| {
+            let image = if kind.is_video() { video_frame(path, max_px)? } else { photo(path, max_px)? };
+            jpeg(&image, QUALITY)
+        })
     }
 
     fn rendition(&self, path: &Path, max_px: Option<u32>) -> Result<Vec<u8>, ThumbError> {
-        let source = open(path)?;
-        let image = decode(&source, max_px, true).ok_or(ThumbError::Unreadable)?;
-        jpeg(&image, RENDITION_QUALITY)
+        pooled(|| {
+            let source = open(path)?;
+            let image = decode(&source, max_px, true).ok_or(ThumbError::Unreadable)?;
+            jpeg(&image, RENDITION_QUALITY)
+        })
     }
 
     fn size(&self, path: &Path) -> Option<(u32, u32)> {

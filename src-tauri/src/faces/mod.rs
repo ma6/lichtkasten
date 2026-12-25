@@ -300,7 +300,7 @@ fn write_recognised(app: &AppHandle) {
 
 fn detect(path: &Path) -> Option<Vec<FoundFace>> {
     #[cfg(target_os = "macos")]
-    return std::panic::catch_unwind(|| macos::faces_in(path)).ok().flatten();
+    return std::panic::catch_unwind(|| crate::thumbs::macos::pooled(|| macos::faces_in(path))).ok().flatten();
     #[cfg(not(target_os = "macos"))]
     {
         let _ = path;

@@ -60,7 +60,7 @@ fn measured(index: &Index, path: &Path) -> Option<Analysis> {
 
 #[cfg(target_os = "macos")]
 fn measure(path: &Path) -> Option<Analysis> {
-    std::panic::catch_unwind(|| macos::analyze(path)).ok().flatten()
+    std::panic::catch_unwind(|| crate::thumbs::macos::pooled(|| macos::analyze(path))).ok().flatten()
 }
 
 #[cfg(not(target_os = "macos"))]
