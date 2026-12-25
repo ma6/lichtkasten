@@ -68,6 +68,8 @@ pub const CLEANUP_ID: &str = "cleanup";
 /// File › Sort In Folder… (#59); the frontend asks which folder.
 pub const INTAKE_ID: &str = "intake";
 pub const INTAKE_TO_ID: &str = "intake-to";
+/// File › Sort In This Folder… (#93): the open folder, without asking.
+pub const INTAKE_HERE_ID: &str = "intake-here";
 /// The overviews of the saved folders (#31, #29, #28).
 pub const TIMELINE_ID: &str = "timeline";
 pub const ON_THIS_DAY_ID: &str = "on-this-day";
@@ -137,6 +139,8 @@ pub struct MenuState {
     pub slideshow_enabled: bool,
     /// A folder with photos is open and Tidy Up works on this system.
     pub cleanup_enabled: bool,
+    /// A real folder is open, no album or collection (#93).
+    pub intake_here_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -209,6 +213,7 @@ pub struct Labels {
     pub cleanup: &'static str,
     pub intake: &'static str,
     pub intake_to: &'static str,
+    pub intake_here: &'static str,
     pub timeline: &'static str,
     pub on_this_day: &'static str,
     pub map: &'static str,
@@ -273,6 +278,7 @@ pub fn labels(lang: Lang) -> Labels {
             cleanup: "Aufräumen\u{202f}…",
             intake: "Ordner einsortieren\u{202f}…",
             intake_to: "Ordner einsortieren nach\u{202f}…",
+            intake_here: "Diesen Ordner einsortieren\u{202f}…",
             timeline: "Zeitleiste",
             on_this_day: "An diesem Tag",
             map: "Karte",
@@ -334,6 +340,7 @@ pub fn labels(lang: Lang) -> Labels {
             cleanup: "Tidy Up…",
             intake: "Sort In Folder…",
             intake_to: "Sort In Folder To…",
+            intake_here: "Sort In This Folder…",
             timeline: "Timeline",
             on_this_day: "On This Day",
             map: "Map",
@@ -385,6 +392,7 @@ pub fn build<R: Runtime>(
 ) -> tauri::Result<Menu<R>> {
     let l = labels(lang);
     let open_folder = MenuItem::with_id(app, OPEN_FOLDER_ID, l.open_folder, true, Some("CmdOrCtrl+O"))?;
+    let intake_here = MenuItem::with_id(app, INTAKE_HERE_ID, l.intake_here, state.intake_here_enabled, None::<&str>)?;
     let intake = MenuItem::with_id(app, INTAKE_ID, l.intake, true, None::<&str>)?;
     let intake_to = MenuItem::with_id(app, INTAKE_TO_ID, l.intake_to, true, None::<&str>)?;
     let open_recent = Submenu::new(app, l.open_recent, true)?;
@@ -534,6 +542,7 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
+                &intake_here,
                 &intake,
                 &intake_to,
                 &PredefinedMenuItem::separator(app)?,
@@ -564,6 +573,7 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
+                &intake_here,
                 &intake,
                 &intake_to,
                 &PredefinedMenuItem::separator(app)?,
@@ -622,11 +632,11 @@ mod tests {
     fn items_with_a_further_step_end_with_ellipsis() {
         // An ellipsis signals that a further step follows (docs/sprache.md).
         let de = labels(Lang::De);
-        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.print, de.trim, de.cleanup, de.intake, de.intake_to] {
+        for item in [de.settings, de.open_folder, de.rename, de.move_to, de.save_copy, de.export, de.print, de.trim, de.cleanup, de.intake, de.intake_to, de.intake_here] {
             assert!(item.ends_with("\u{202f}…"), "{item}");
         }
         let en = labels(Lang::En);
-        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.print, en.trim, en.cleanup, en.intake, en.intake_to] {
+        for item in [en.settings, en.open_folder, en.rename, en.move_to, en.save_copy, en.export, en.print, en.trim, en.cleanup, en.intake, en.intake_to, en.intake_here] {
             assert!(item.ends_with('…') && !item.ends_with(" …"), "{item}");
         }
     }

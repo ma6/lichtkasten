@@ -723,6 +723,7 @@
     "choose": "Add Photo Folder"
   },
   "intake": {
+    "here": "Sort In This Folder…",
     "title": "Sort In",
     "intro": "Lichtkasten copies photos and videos from a folder, such as a memory card, into your target folder by date taken and gives them consistent names. Nothing is overwritten.",
     "targets": "Target folders",

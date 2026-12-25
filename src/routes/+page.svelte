@@ -473,6 +473,7 @@
       trimEnabled: editing === null && viewing && videoTrimmable,
       slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
       cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
+      intakeHereEnabled: editing === null && !viewing && canIntakeHere(),
     };
     if (isTauri()) void invoke("set_photo_menu", { state });
   });
@@ -1277,16 +1278,19 @@
   /** The folder to sort in and what it holds, while the dialog is open. */
   let intaking = $state<{ source: string; to: string | null; preview: IntakePreview } | null>(null);
 
-  /** File › Sort In Folder…: without a target folder, the settings first. */
-  /** File › Sort In Folder…, or with `chooseTarget` Sort In Folder To… (#69). */
-  async function startIntake(chooseTarget = false) {
+  /**
+   * File › Sort In Folder…, with `chooseTarget` Sort In Folder To… (#69),
+   * with `source` Sort In This Folder… (#93), which asks for no folder.
+   * Without a target folder, the settings come first.
+   */
+  async function startIntake({ chooseTarget = false, source: given }: { chooseTarget?: boolean; source?: string } = {}) {
     if (intaking) return;
     await loadIntake();
     if (!chooseTarget && !intake.settings.photoTarget) {
       showIntakeSettings();
       return;
     }
-    const source = await chooseIntakeFolder(t("intake.chooseSource"));
+    const source = given ?? (await chooseIntakeFolder(t("intake.chooseSource")));
     if (!source) return;
     const to = chooseTarget ? await chooseIntakeFolder(t("intake.chooseTo"), intake.settings.photoTarget) : null;
     if (chooseTarget && !to) return;
@@ -1295,6 +1299,16 @@
     } catch (problem) {
       showNotice(t(`intake.problem.${problem as IntakeProblem}`));
     }
+  }
+
+  /** Whether the open folder can be sorted in (#93): a real folder, no album or collection. */
+  function canIntakeHere(): boolean {
+    return folder.status === "done" && !isVirtual();
+  }
+
+  /** File › Sort In This Folder… (#93). */
+  function intakeHere() {
+    if (canIntakeHere()) void startIntake({ source: folder.path });
   }
 
   /** A watched folder was sorted in on its own (#60): say so, quietly. */
@@ -1549,6 +1563,8 @@
                   action: () => void addPhotoFolder(folder.path),
                 },
                 { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", [folder.path]) },
+                SEPARATOR,
+                { text: t("intake.here"), action: intakeHere },
               ]),
         ],
         menu.anchor,
@@ -1727,7 +1743,8 @@
       listen("menu://slideshow", startSlideshow),
       listen("menu://cleanup", startCleanup),
       listen("menu://intake", () => void startIntake()),
-      listen("menu://intake-to", () => void startIntake(true)),
+      listen("menu://intake-to", () => void startIntake({ chooseTarget: true })),
+      listen("menu://intake-here", () => void intakeHere()),
       listen<IntakeDone>(INTAKE_DONE_EVENT, (event) => intakeDoneAuto(event.payload)),
       listen("menu://move", () => void chooseAndMove()),
       getCurrentWebview().onDragDropEvent((event) => {

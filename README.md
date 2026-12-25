@@ -199,6 +199,10 @@ one-off run, say an old memory card into an archive folder. Photos and
 videos both go there; subfolders, file names and what happens to the
 originals follow your settings. The settings themselves stay as they are.
 
+**File → Sort In This Folder…** sorts in the folder you have open, without
+asking for it: open the memory card, look through the photos, then sort
+them in. It is also in the grid’s context menu and behind the **…** button.
+
 - Nothing is overwritten. If a name is taken, a number is added:
   `IMG_20261213-095620-1.jpg`.
 - With names by date the extension is tidied: `.jpeg` becomes `.jpg`,

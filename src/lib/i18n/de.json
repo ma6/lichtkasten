@@ -723,6 +723,7 @@
     "choose": "Fotoordner hinzufügen"
   },
   "intake": {
+    "here": "Diesen Ordner einsortieren …",
     "title": "Einsortieren",
     "intro": "Lichtkasten kopiert Fotos und Videos aus einem Ordner, etwa von der Speicherkarte, nach Aufnahmedatum in deinen Zielordner und gibt ihnen einheitliche Namen. Nichts wird überschrieben.",
     "targets": "Zielordner",
