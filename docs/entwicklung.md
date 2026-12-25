@@ -490,7 +490,7 @@ zuerst), und `sectionLayout` in `grid/layout.ts` legt eine Überschrift
 (`HEADING_HEIGHT`) vor jede Gruppe; jede Gruppe beginnt eine neue Zeile.
 `visibleRows`, `scrollTopFor` und `moveSelection` rechnen mit den Zeilen
 (Binärsuche nach `top`), ↑/↓ behalten die Spalte über Überschriften hinweg.
-Der Schalter steht als `subfolders` in `.lichtkasten`; `watch_folder` mit
+Die Checkbox steht als `subfolders` in `.lichtkasten`; `watch_folder` mit
 `deep` beobachtet dann rekursiv.
 
 **Index:** `index.rs` hält in `~/Library/Caches/<identifier>/index.sqlite`
@@ -875,6 +875,14 @@ Kasten, `.row` als Zeile (Beschriftung links, Bedienelement rechts),
 Buttons. Gibt es zu einem Eintrag Details, wird die Zeile ein `.row--link`
 mit `.chevron` und öffnet eine Unterseite. Keine eigenen Kästen und
 Innenränder in den Bereichen.
+
+**Switch oder Checkbox (#95):** Eine Einstellung, die etwas ein- oder
+ausschaltet, ist ein Switch wie in den macOS-Systemeinstellungen:
+`<input type="checkbox" class="switch" role="switch">`, Stil in `base.css`.
+Es bleibt eine native Checkbox, also gehen Leertaste, `checked` und
+VoiceOver („Schalter, ein“) wie gewohnt. Checkboxen bleiben für eine
+Auswahl in Dialogen (Export, Drucken, Bearbeiten) und für „Mit
+Unterordnern“ über dem Raster.
 
 **Farbschema und Sprache:** `colourScheme` (`system`/`light`/`dark`) und
 `uiLanguage` (`system`/`de`/`en`), Standard jeweils „System“. `theme.ts`

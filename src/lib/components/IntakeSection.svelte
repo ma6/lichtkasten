@@ -122,6 +122,8 @@
         <input
           id="intake-own-videos"
           type="checkbox"
+          class="switch"
+          role="switch"
           checked={ownVideos}
           aria-describedby="intake-own-videos-hint"
           onchange={(e) => setOwnVideos(e.currentTarget.checked)}
@@ -220,6 +222,8 @@
         <input
           id="intake-watching"
           type="checkbox"
+          class="switch"
+          role="switch"
           checked={s.watching}
           aria-describedby="intake-watching-hint"
           onchange={(e) => void saveIntake({ watching: e.currentTarget.checked })}

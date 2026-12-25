@@ -135,7 +135,7 @@ auftauchen.
 | Ordner einsortieren nach … | Sort In Folder To… | wie „Ordner einsortieren …“, fragt aber auch nach dem Zielordner; nur für diesen einen Lauf |
 | Trotzdem einsortieren | Sort In Anyway | übernimmt Fotos, die schon einmal einsortiert und im Zielordner gelöscht waren |
 | Vergessen … (schon einsortierte Fotos) | Forget… | Lichtkasten vergisst, was schon einsortiert war; gelöschte Fotos kommen beim nächsten Mal wieder |
-| Neue Fotos automatisch einsortieren | Sort in new photos automatically | Schalter unter Einstellungen › Einsortieren; überwacht die Ordner der Liste, solange Lichtkasten geöffnet ist |
+| Neue Fotos automatisch einsortieren | Sort in new photos automatically | Switch unter Einstellungen › Einsortieren; überwacht die Ordner der Liste, solange Lichtkasten geöffnet ist |
 | Zielordner | target folder | wohin beim Einsortieren kopiert wird, gewählt unter Einstellungen › Einsortieren |
 | Originale danach: Behalten / In den Papierkorb legen | Originals afterwards: Keep / Move to Trash | was nach dem Einsortieren mit den Originalen geschieht; Standard ist Behalten |
 | Umbenennen … | Rename… | Menü „Datei“ und Kontextmenü; Feld unter dem Vorschaubild, die Endung bleibt |
@@ -148,7 +148,7 @@ auftauchen.
 | Reihenfolge, Sortieren nach | Order (Auswahl), Sort By (Menü) | Name, Aufnahmedatum oder Größe, auf- oder absteigend; im Aufklappmenü als „Aufnahmedatum (neueste zuerst)“ usw. |
 | Aufnahmedatum | date taken | wann das Foto aufgenommen wurde, laut Kamera; fehlt es, zählt die letzte Änderung der Datei |
 | Suchen, Suche löschen | Find (Menü), Search (Feld), Clear Search | Menü „Bearbeiten“, ⌘F; sucht im Namen, in Tags, Personen, der Bildunterschrift und im Datum (2019, 2019-07, 2019-07-14) |
-| Mit Unterordnern | Include subfolders | Schalter über dem Raster: zeigt auch die Fotos aller Unterordner, mit einer Überschrift je Ordner |
+| Mit Unterordnern | Include subfolders | Checkbox über dem Raster: zeigt auch die Fotos aller Unterordner, mit einer Überschrift je Ordner |
 | Ordnerdatei | folder file | versteckte Datei `.lichtkasten` mit Einstellungen des Ordners (Reihenfolge); nie Bilddaten |
 | Album | album | virtuelle Sammlung, verweist auf Dateien, kopiert nichts; „Neues Album“, „Zum Album hinzufügen“, „Aus dem Album entfernen“, „Album auflösen …“ (Dissolve Album…, nie „löschen“: die Fotos bleiben) |
 | Ablage | tray | Leiste am unteren Rand zum Sammeln von Bildern aus verschiedenen Ordnern; „In die Ablage“ (Add to Tray, Taste A), „Ablage leeren“ (Clear Tray), „nicht gefunden“ (not found) |

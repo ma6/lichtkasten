@@ -44,6 +44,8 @@
       <input
         id="privacy-map"
         type="checkbox"
+        class="switch"
+        role="switch"
         checked={settings.mapAllowed}
         aria-describedby="privacy-map-hint"
         onchange={(e) => setSetting("mapAllowed", e.currentTarget.checked)}
@@ -57,6 +59,8 @@
       <input
         id="privacy-faces"
         type="checkbox"
+        class="switch"
+        role="switch"
         checked={settings.faces}
         aria-describedby="privacy-faces-hint"
         onchange={(e) => void setFaces(e.currentTarget.checked)}
@@ -75,6 +79,8 @@
       <input
         id="privacy-labels"
         type="checkbox"
+        class="switch"
+        role="switch"
         checked={settings.labels}
         aria-describedby="privacy-labels-hint"
         onchange={(e) => void setLabels(e.currentTarget.checked)}
