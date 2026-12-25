@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, baseName, folder, oneLine, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, baseName, flushIndexUpdates, folder, onIndexUpdated, oneLine, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -102,6 +102,33 @@ describe("folder", () => {
     expect(baseName("2023/IMG_1.jpg")).toBe("IMG_1.jpg");
     expect(parentOf("/Fotos/2023/IMG_1.jpg")).toBe("/Fotos/2023");
     expect(parentOf("/a.jpg")).toBe("/");
+  });
+});
+
+describe("news from the index (#87)", () => {
+  it("is gathered and put into the grid in one go", () => {
+    folder.path = "/f";
+    folder.deep = false;
+    folder.collection = null;
+    const before = ["a.jpg", "b.jpg"].map(entry);
+    folder.entries = before;
+    onIndexUpdated({ folder: "/f", entries: [{ name: "a.jpg", taken: "2019-07-14T10:00:00" }] });
+    onIndexUpdated({ folder: "/f", entries: [{ name: "b.jpg", taken: "2020-01-01T00:00:00" }] });
+    onIndexUpdated({ folder: "/other", entries: [{ name: "a.jpg", taken: "1999-01-01T00:00:00" }] });
+    expect(folder.entries).toBe(before);
+    flushIndexUpdates();
+    expect(folder.entries.map((e) => e.taken)).toEqual(["2019-07-14T10:00:00", "2020-01-01T00:00:00"]);
+  });
+
+  it("is dropped when another folder opened meanwhile", () => {
+    folder.path = "/f";
+    folder.entries = [entry("a.jpg")];
+    onIndexUpdated({ folder: "/f", entries: [{ name: "a.jpg", taken: "2019-07-14T10:00:00" }] });
+    folder.path = "/g";
+    const other = [entry("a.jpg")];
+    folder.entries = other;
+    flushIndexUpdates();
+    expect(folder.entries).toBe(other);
   });
 });
 

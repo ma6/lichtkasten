@@ -37,8 +37,9 @@
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
 
-  let points = $state<MapPoint[] | null>(null);
-  let inView = $state<MapPoint[]>([]);
+  // Raw (#87): up to every photo of the photo folders, only ever replaced.
+  let points = $state.raw<MapPoint[] | null>(null);
+  let inView = $state.raw<MapPoint[]>([]);
   let offline = $state(false);
   let container = $state<HTMLDivElement>();
   let map: MapLibre | null = null;

@@ -77,24 +77,50 @@ export function subfolderPrefix(root: string, dir: string): string | null {
   return dir.startsWith(base) ? `${dir.slice(base.length)}/` : null;
 }
 
+/**
+ * How long news from the index is gathered before the grid takes it (#87):
+ * a cold folder of 50,000 photos sends 250 batches, and each one sorts,
+ * searches and lays out the whole grid again.
+ */
+const INDEX_GATHER_MS = 250;
+let gathered: { key: string; entries: IndexUpdate["entries"] }[] = [];
+let gatherTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Which grid an update was meant for: news for another one is dropped. */
+function gridKey(): string {
+  return folder.collection?.kind === "timeline" ? "timeline" : `${folder.path}\n${folder.deep}`;
+}
+
 /** `index://updated`: applied when it is about the open folder, or with subfolders (#14) one below it. */
 export function onIndexUpdated(update: IndexUpdate): void {
+  let entries: IndexUpdate["entries"];
   if (folder.collection?.kind === "timeline") {
     // New photos in the saved folders: read the timeline again, calmly.
     const prefix = subfolderPrefix("/", update.folder) ?? "";
-    const next = applyTaken(folder.entries, { folder: "/", entries: update.entries.map((e) => ({ ...e, name: prefix + e.name })) });
-    if (next) folder.entries = next;
+    entries = update.entries.map((e) => ({ ...e, name: prefix + e.name }));
     if (timelineTimer === undefined) {
       timelineTimer = setTimeout(() => {
         timelineTimer = undefined;
         void refreshFolder();
       }, TIMELINE_CALM_MS);
     }
-    return;
+  } else {
+    const prefix = subfolderPrefix(folder.path, update.folder);
+    if (prefix === null || (prefix !== "" && !folder.deep)) return;
+    entries = prefix === "" ? update.entries : update.entries.map((e) => ({ ...e, name: prefix + e.name }));
   }
-  const prefix = subfolderPrefix(folder.path, update.folder);
-  if (prefix === null || (prefix !== "" && !folder.deep)) return;
-  const entries = prefix === "" ? update.entries : update.entries.map((e) => ({ ...e, name: prefix + e.name }));
+  gathered.push({ key: gridKey(), entries });
+  gatherTimer ??= setTimeout(flushIndexUpdates, INDEX_GATHER_MS);
+}
+
+/** Puts what the index sent since the last time into the grid, in one go. */
+export function flushIndexUpdates(): void {
+  clearTimeout(gatherTimer);
+  gatherTimer = undefined;
+  const key = gridKey();
+  const entries = gathered.filter((g) => g.key === key).flatMap((g) => g.entries);
+  gathered = [];
+  if (entries.length === 0) return;
   const next = applyTaken(folder.entries, { folder: folder.path, entries });
   if (next) folder.entries = next;
 }
@@ -136,35 +162,43 @@ export function folderName(path: string): string {
   return parts.at(-1) ?? path;
 }
 
-export const folder = $state({
-  status: "idle" as Status,
-  path: "",
-  name: "",
-  writable: true,
-  entries: [] as Entry[],
-  images: 0,
-  videos: 0,
-  folders: 0,
-  reason: null as FailReason | null,
+/**
+ * The open folder. `entries` is raw state (#87): with 50,000 photos a deep
+ * proxy made a signal for every field of every photo, and each capture
+ * date from the index cost a fifth of a second and megabytes. Entries are
+ * therefore only ever replaced, never changed in place.
+ */
+class FolderState {
+  status = $state<Status>("idle");
+  path = $state("");
+  name = $state("");
+  writable = $state(true);
+  entries = $state.raw<Entry[]>([]);
+  images = $state(0);
+  videos = $state(0);
+  folders = $state(0);
+  reason = $state<FailReason | null>(null);
   /** The current photo (keyboard focus, single view), see grid/selection.ts. */
-  selected: null as string | null,
+  selected = $state<string | null>(null);
   /** All selected photos (#37); contains `selected`. Replaced, never mutated. */
-  chosen: new Set<string>() as ReadonlySet<string>,
+  chosen = $state<ReadonlySet<string>>(new Set<string>());
   /** Where a ⇧ range starts. */
-  anchor: null as string | null,
+  anchor = $state<string | null>(null);
   /** Photos whose new stars could not be saved yet (#12). Replaced, never mutated. */
-  pending: new Set<string>() as ReadonlySet<string>,
+  pending = $state<ReadonlySet<string>>(new Set<string>());
   /** The grid's order (#13), from the folder file `.lichtkasten`. */
-  sort: DEFAULT_SORT as SortOrder,
+  sort = $state<SortOrder>(DEFAULT_SORT);
   /** What the search field holds (#17). */
-  query: "",
+  query = $state("");
   /** Photos of the subfolders are shown too (#14), from `.lichtkasten`. */
-  deep: false,
+  deep = $state(false);
   /** An album is shown instead of a folder (#19): `path` is then "/". */
-  album: null as { id: string; name: string } | null,
+  album = $state<{ id: string; name: string } | null>(null);
   /** The timeline, a place or a person instead of a folder (#31, #29, #28): `path` is "/". */
-  collection: null as Collection | null,
-});
+  collection = $state<Collection | null>(null);
+}
+
+export const folder = new FolderState();
 
 /**
  * Photos from many folders shown as one (#31, #29, #28), as an album is:
@@ -192,10 +226,12 @@ const TIMELINE_CALM_MS = 3000;
 let timelineTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** The photos as the grid shows them: sorted and narrowed by the search. */
-const shown = $derived.by(() => {
+const ordered = $derived.by(() => {
   const sorted = sortEntries(folder.entries, folder.sort);
-  return filterEntries(folder.deep ? groupByDir(sorted) : sorted, folder.query);
+  return folder.deep ? groupByDir(sorted) : sorted;
 });
+/** Apart from `ordered`, so typing in the search field does not sort again (#87). */
+const shown = $derived(filterEntries(ordered, folder.query));
 
 /** The photos in grid order, after sorting (#13) and searching (#17). */
 export function visible(): Entry[] {
