@@ -154,22 +154,32 @@ impl Index {
         out
     }
 
-    fn put_header(&self, folder: &Path, name: &str, header: &Header) {
-        let db = self.db.lock().unwrap();
-        let _ = db.execute(
-            "INSERT INTO photos (folder, name, size, mtime, taken, lat, lon, motion) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-             ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5, lat = ?6, lon = ?7, motion = ?8",
-            params![
-                folder.to_string_lossy(),
-                name,
-                header.size as i64,
-                header.mtime as i64,
-                header.taken,
-                header.lat,
-                header.lon,
-                header.motion as i64
-            ],
-        );
+    /// Writes the headers of photos in `folder`, all in one transaction.
+    fn put_headers<'a>(&self, folder: &Path, headers: impl Iterator<Item = (&'a str, &'a Header)>) {
+        let mut db = self.db.lock().unwrap();
+        let Ok(tx) = db.transaction() else { return };
+        {
+            let Ok(mut statement) = tx.prepare_cached(
+                "INSERT INTO photos (folder, name, size, mtime, taken, lat, lon, motion) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 ON CONFLICT (folder, name) DO UPDATE SET size = ?3, mtime = ?4, taken = ?5, lat = ?6, lon = ?7, motion = ?8",
+            ) else {
+                return;
+            };
+            let folder = folder.to_string_lossy();
+            for (name, header) in headers {
+                let _ = statement.execute(params![
+                    folder,
+                    name,
+                    header.size as i64,
+                    header.mtime as i64,
+                    header.taken,
+                    header.lat,
+                    header.lon,
+                    header.motion as i64
+                ]);
+            }
+        }
+        let _ = tx.commit();
     }
 
     /// The photos and videos in `roots` and every folder below them that
@@ -462,7 +472,7 @@ impl Index {
     pub fn refresh(
         &self,
         folder: &Path,
-        read_meta: &dyn Fn(&Path) -> Meta,
+        read_meta: &(dyn Fn(&Path) -> Meta + Sync),
         mut emit: impl FnMut(Vec<Taken>),
     ) -> bool {
         let read = match std::fs::read_dir(folder) {
@@ -494,20 +504,10 @@ impl Index {
         let known = self.headers(folder);
         let sidecars = self.sidecar_mtimes(folder);
         let mut albums_changed = false;
-        let mut batch = Vec::new();
+        let mut stale = Vec::new();
         for (name, kind, size, mtime) in &photos {
-            let current = known.get(name).filter(|h| h.size == *size && h.mtime == *mtime);
-            if current.is_none() {
-                let path = folder.join(name);
-                let meta = if kind.is_video() { Meta::default() } else { read_meta(&path) };
-                let motion = !kind.is_video() && crate::motion::embedded_video(&path).is_some();
-                let header = Header { size: *size, mtime: *mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon, motion };
-                self.put_header(folder, name, &header);
-                let place = crate::places::place_at(header.lat, header.lon);
-                batch.push(Taken { name: name.clone(), taken: header.taken, place, motion });
-                if batch.len() == BATCH {
-                    emit(std::mem::take(&mut batch));
-                }
+            if !known.get(name).is_some_and(|h| h.size == *size && h.mtime == *mtime) {
+                stale.push((name, *kind, *size, *mtime));
             }
             if kind.is_video() {
                 continue;
@@ -521,8 +521,29 @@ impl Index {
                 self.put_sidecar(folder, name, &fields, sidecar_mtime);
             }
         }
-        if !batch.is_empty() {
-            emit(batch);
+        // New or changed photos, a batch at a time: read side by side, then
+        // written in one transaction (#87). One by one, a cold folder of
+        // 50,000 photos took 12 s, half of it for single commits.
+        for chunk in stale.chunks(BATCH) {
+            let headers = read_parallel(chunk, |&(name, kind, size, mtime)| {
+                let path = folder.join(name);
+                let meta = if kind.is_video() { Meta::default() } else { read_meta(&path) };
+                let motion = !kind.is_video() && crate::motion::embedded_video(&path).is_some();
+                Header { size, mtime, taken: meta.taken, lat: meta.lat, lon: meta.lon, motion }
+            });
+            self.put_headers(folder, chunk.iter().map(|(name, ..)| name.as_str()).zip(&headers));
+            emit(
+                chunk
+                    .iter()
+                    .zip(headers)
+                    .map(|((name, ..), h)| Taken {
+                        name: (*name).clone(),
+                        place: crate::places::place_at(h.lat, h.lon),
+                        taken: h.taken,
+                        motion: h.motion,
+                    })
+                    .collect(),
+            );
         }
         let present: HashSet<String> = photos.into_iter().map(|(name, ..)| name).collect();
         // Photos that went away may have been in albums.
@@ -689,6 +710,22 @@ fn sidecar_of(folder: &Path, name: &str, lower_names: &HashSet<String>) -> Optio
     }
     let (stem, _) = lower.rsplit_once('.')?;
     lower_names.contains(&format!("{stem}.xmp")).then(|| crate::sidecar::foreign_path(folder, name)).flatten()
+}
+
+/// `read` for each of `items`, on a few threads side by side; the order
+/// stays. Reading a photo's header waits mostly on the disk and ImageIO,
+/// so a few threads read a cold folder several times faster (#87). Half
+/// the cores at most, so the index stays in the background.
+fn read_parallel<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4);
+    if threads == 1 || items.len() < 2 * threads {
+        return items.iter().map(&read).collect();
+    }
+    let per = items.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = items.chunks(per).map(|part| scope.spawn(|| part.iter().map(&read).collect::<Vec<_>>())).collect();
+        parts.into_iter().flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+    })
 }
 
 /// Starts the worker; call once in setup.
@@ -922,21 +959,44 @@ mod tests {
         photo(dir.path(), "a.jpg");
         photo(dir.path(), "b.mov");
         let index = Index::in_memory();
-        let reads = std::cell::Cell::new(0);
+        let reads = std::sync::atomic::AtomicUsize::new(0);
         let taken = |_: &Path| {
-            reads.set(reads.get() + 1);
+            reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Meta { taken: Some("2023-08-12T14:32:10".to_owned()), lat: Some(52.5), lon: Some(13.4) }
         };
         let mut sent = Vec::new();
         index.refresh(dir.path(), &taken, |batch| sent.extend(batch));
-        assert_eq!(reads.get(), 1, "videos are not opened");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 1, "videos are not opened");
         assert_eq!(sent.len(), 2);
         assert_eq!(index.headers(dir.path())["a.jpg"].taken.as_deref(), Some("2023-08-12T14:32:10"));
 
         let mut again = Vec::new();
         index.refresh(dir.path(), &taken, |batch| again.extend(batch));
-        assert_eq!(reads.get(), 1, "unchanged photos are not read again");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), 1, "unchanged photos are not read again");
         assert!(again.is_empty());
+    }
+
+    #[test]
+    fn reads_many_photos_side_by_side_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..450 {
+            photo(dir.path(), &format!("IMG_{i:03}.jpg"));
+        }
+        let index = Index::in_memory();
+        let taken = |path: &Path| {
+            let n: u32 = path.file_stem().unwrap().to_str().unwrap()[4..].parse().unwrap();
+            Meta { taken: Some(format!("2020-01-01T00:{:02}:{:02}", n / 60, n % 60)), lat: None, lon: None }
+        };
+        let mut sent = Vec::new();
+        index.refresh(dir.path(), &taken, |batch| sent.extend(batch));
+        assert_eq!(sent.len(), 450);
+        let headers = index.headers(dir.path());
+        for i in 0..450u32 {
+            let name = format!("IMG_{i:03}.jpg");
+            let expected = format!("2020-01-01T00:{:02}:{:02}", i / 60, i % 60);
+            assert_eq!(headers[&name].taken.as_deref(), Some(expected.as_str()));
+            assert_eq!(sent.iter().find(|t| t.name == name).unwrap().taken.as_deref(), Some(expected.as_str()));
+        }
     }
 
     #[test]
