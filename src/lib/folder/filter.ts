@@ -58,12 +58,37 @@ export function terms(query: string): string[] {
   return fold(query).split(/\s+/).filter(Boolean);
 }
 
+interface Haystack {
+  name: string;
+  tags: string[];
+  more: string;
+  date: string;
+}
+
+/**
+ * What an entry is found by, folded once (#87): entries are replaced, never
+ * changed, so the same object always has the same text. Typing in a folder
+ * of 50,000 photos then only compares, it no longer folds every name again.
+ */
+const haystacks = new WeakMap<object, Haystack>();
+
+function haystackOf(entry: Searchable): Haystack {
+  let h = haystacks.get(entry);
+  if (h === undefined) {
+    h = {
+      name: fold(entry.name),
+      tags: [...entry.tags, ...(entry.people ?? [])].map(fold),
+      more: fold(`${entry.caption ?? ""} ${entry.place ? placeText(entry.place) : ""}`),
+      date: dateOf(entry),
+    };
+    haystacks.set(entry, h);
+  }
+  return h;
+}
+
 export function matches(entry: Searchable, words: readonly string[]): boolean {
   if (words.length === 0) return true;
-  const name = fold(entry.name);
-  const tags = [...entry.tags, ...(entry.people ?? [])].map(fold);
-  const more = fold(`${entry.caption ?? ""} ${entry.place ? placeText(entry.place) : ""}`);
-  const date = dateOf(entry);
+  const { name, tags, more, date } = haystackOf(entry);
   return words.every(
     (word) =>
       name.includes(word) ||
