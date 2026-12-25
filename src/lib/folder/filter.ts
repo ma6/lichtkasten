@@ -1,11 +1,13 @@
 /**
  * The search field (#17): narrows the grid while typing. Each word must
  * match the file name, a tag, a person's name (#28), the caption (#80), the
- * place in English or German (#85) or the date taken ("2019", "2019-07", "2019-07-14"). Case and accents are ignored.
+ * place in English or German (#85), what is in the photo (#84, "Hund",
+ * "beach") or the date taken ("2019", "2019-07", "2019-07-14"). Case and accents are ignored.
  * Pure, see filter.test.ts.
  */
 
 import { dateOf } from "./sort";
+import { labelsFor } from "$lib/search/labels";
 
 interface Searchable {
   name: string;
@@ -15,6 +17,8 @@ interface Searchable {
   place?: { district?: { en: string; de: string }; city?: { en: string; de: string }; region?: { en: string; de: string }; country: string };
   taken: string | null;
   modified: number | null;
+  /** What Vision saw in it (#84), label identifiers. */
+  labels?: string[];
 }
 
 const DATE = /^\d{4}(-\d{1,2}(-\d{1,2})?)?$/;
@@ -86,7 +90,14 @@ function haystackOf(entry: Searchable): Haystack {
   return h;
 }
 
-export function matches(entry: Searchable, words: readonly string[]): boolean {
+/** Whether one of `labels` is meant by `word` (#84). */
+function seen(labels: readonly string[] | undefined, word: string): boolean {
+  if (!labels?.length) return false;
+  const meant = labelsFor(word);
+  return meant.size > 0 && labels.some((id) => meant.has(id));
+}
+
+export function matches(entry: Searchable, words: readonly string[], byContent = true): boolean {
   if (words.length === 0) return true;
   const { name, tags, more, date } = haystackOf(entry);
   return words.every(
@@ -94,12 +105,16 @@ export function matches(entry: Searchable, words: readonly string[]): boolean {
       name.includes(word) ||
       tags.some((tag) => tag.includes(word)) ||
       more.includes(word) ||
-      (DATE.test(word) && date.startsWith(dateTerm(word))),
+      (DATE.test(word) && date.startsWith(dateTerm(word))) ||
+      (byContent && seen(entry.labels, word)),
   );
 }
 
-/** The entries that match `query`, in their order; all for an empty one. */
-export function filterEntries<T extends Searchable>(entries: readonly T[], query: string): readonly T[] {
+/**
+ * The entries that match `query`, in their order; all for an empty one.
+ * Without `byContent` (the setting is off, #84) labels are not searched.
+ */
+export function filterEntries<T extends Searchable>(entries: readonly T[], query: string, byContent = true): readonly T[] {
   const words = terms(query);
-  return words.length === 0 ? entries : entries.filter((e) => matches(e, words));
+  return words.length === 0 ? entries : entries.filter((e) => matches(e, words, byContent));
 }

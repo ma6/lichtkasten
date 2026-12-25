@@ -1,0 +1,1307 @@
+# Names of the labels Vision gives photos (#84), in German: one line per
+# identifier, names and synonyms separated by commas. English names come
+# from the identifier itself. See docs/plaene/inhalt-suchen.md; the Rust
+# test `the_german_table_has_every_label` checks it against macOS.
+abacus: Abakus, Rechenschieber
+accordion: Akkordeon, Ziehharmonika
+acorn: Eichel
+acrobat: Akrobat, Akrobatik
+adult: Erwachsene, Mensch
+adult_cat: Katze
+agriculture: Landwirtschaft
+aircraft: Luftfahrzeug, Flugzeug
+airplane: Flugzeug, Flieger
+airport: Flughafen
+airshow: Flugschau
+alley: Gasse
+alligator_crocodile: Krokodil, Alligator
+almond: Mandel
+ambulance: Krankenwagen, Rettungswagen
+amusement_park: Freizeitpark, Vergnügungspark
+anchovy: Sardelle
+angelfish: Kaiserfisch, Skalar
+animal: Tier
+ant: Ameise
+antipasti: Antipasti, Vorspeise
+anvil: Amboss
+apartment: Wohnung, Wohnhaus
+apple: Apfel
+appliance: Haushaltsgerät
+apricot: Aprikose
+apron: Schürze
+aquarium: Aquarium
+arachnid: Spinnentier
+arch: Bogen, Torbogen
+archery: Bogenschießen
+arena: Arena
+armchair: Sessel
+art: Kunst
+arthropods: Gliederfüßer
+artichoke: Artischocke
+arugula: Rucola
+asparagus: Spargel
+athletics: Leichtathletik
+atm: Geldautomat
+atv: Quad
+auditorium: Hörsaal, Saal
+aurora: Polarlicht, Nordlicht
+australian_shepherd: Australian Shepherd, Hund
+automobile: Auto, Wagen
+avocado: Avocado
+axe: Axt, Beil
+baby: Baby, Säugling
+backgammon: Backgammon
+backhoe: Bagger
+backpack: Rucksack
+bacon: Speck
+badminton: Badminton, Federball
+bag: Tasche
+bagel: Bagel
+baked_goods: Gebäck, Backwaren
+baklava: Baklava
+balcony: Balkon
+ball: Ball
+ballet: Ballett
+ballet_dancer: Balletttänzer, Ballerina
+ballgames: Ballspiel
+balloon: Luftballon, Ballon
+balloon_hotair: Heißluftballon
+banana: Banane
+banner: Banner, Transparent
+bar: Bar, Kneipe
+barbell: Langhantel, Hantel
+barge: Lastkahn, Kahn
+barn: Scheune
+barnacle: Seepocke
+barracuda: Barrakuda
+barrel: Fass, Tonne
+baseball: Baseball
+baseball_bat: Baseballschläger
+baseball_hat: Baseballkappe, Kappe, Mütze
+basenji: Basenji, Hund
+basket_container: Korb
+basketball: Basketball
+basset: Basset, Hund
+bath: Bad, Badewanne
+bathrobe: Bademantel
+bathroom: Badezimmer, Bad
+bathroom_faucet: Wasserhahn
+bathroom_room: Badezimmer
+beach: Strand
+beagle: Beagle, Hund
+bean: Bohne
+beanie: Mütze, Strickmütze
+bear: Bär
+bed: Bett
+bedding: Bettwäsche
+bedroom: Schlafzimmer
+bee: Biene
+beef: Rindfleisch
+beehive: Bienenstock
+beekeeping: Imkerei
+beer: Bier
+beet: Rote Bete
+begonia: Begonie
+bell: Glocke
+bell_pepper: Paprika
+belltower: Glockenturm
+bellydance: Bauchtanz
+bench: Bank, Sitzbank
+bernese_mountain: Berner Sennenhund, Hund
+berry: Beere
+bib: Lätzchen
+bichon: Bichon, Hund
+bicycle: Fahrrad, Rad
+billboards: Plakatwand, Werbetafel
+billiards: Billard
+binoculars: Fernglas
+bird: Vogel
+birdhouse: Vogelhaus
+birthday_cake: Geburtstagskuchen, Geburtstag, Torte
+biryani: Biryani
+biscotti: Biscotti
+biscuit: Keks
+bison: Bison, Büffel
+blackberry: Brombeere
+bleachers: Tribüne
+blender: Mixer
+blizzard: Schneesturm
+blocks: Bauklötze
+blossom: Blüte
+blue_sky: blauer Himmel, Himmel
+blueberry: Heidelbeere, Blaubeere
+boar: Wildschwein
+board_game: Brettspiel
+boat: Boot
+boathouse: Bootshaus
+bobcat: Rotluchs, Luchs
+bodyboard: Bodyboard
+bongo_drum: Bongo, Trommel
+bonsai: Bonsai
+book: Buch
+bookshelf: Bücherregal, Regal
+boot: Stiefel
+bottle: Flasche
+bouquet: Blumenstrauß, Strauß
+bowl: Schüssel, Schale
+bowling: Bowling, Kegeln
+bowtie: Fliege
+boxing: Boxen
+branch: Ast, Zweig
+brass_music: Blechbläser, Blasmusik
+bread: Brot
+breakdancing: Breakdance
+brick: Ziegel, Backstein
+brick_oven: Steinofen
+bride: Braut, Hochzeit
+bridesmaid: Brautjungfer
+bridge: Brücke
+briefcase: Aktentasche
+broccoli: Brokkoli
+broom: Besen
+brownie: Brownie
+bruschetta: Bruschetta
+bubble_tea: Bubble Tea
+bucket: Eimer
+building: Gebäude, Haus
+bulldog: Bulldogge, Hund
+bulldozer: Planierraupe
+bullfighting: Stierkampf
+bungee: Bungee
+burrito: Burrito
+bus: Bus
+butter: Butter
+butterfly: Schmetterling
+cabinet: Schrank
+cableway: Seilbahn
+cactus: Kaktus
+cage: Käfig
+cake: Kuchen, Torte
+cake_regular: Kuchen
+cakestand: Tortenständer
+calculator: Taschenrechner
+calendar: Kalender
+caliper: Messschieber
+camel: Kamel
+camera: Kamera, Fotoapparat
+camping: Camping, Zelten
+candle: Kerze
+candlestick: Kerzenständer
+candy: Süßigkeiten, Bonbon
+candy_cane: Zuckerstange
+candy_other: Süßigkeiten
+canine: Hund
+canoe: Kanu
+cantaloupe: Cantaloupe, Melone
+canyon: Schlucht, Canyon
+caprese: Caprese
+car: Auto
+car_seat: Autositz, Kindersitz
+caramel: Karamell
+cardboard_box: Karton, Pappkarton
+carnation: Nelke
+carnival: Karneval, Fasching
+carousel: Karussell
+carrot: Möhre, Karotte
+cart: Wagen, Karren
+carton: Karton
+cashew: Cashew
+casino: Kasino
+casserole: Auflauf
+cassette: Kassette
+castle: Burg, Schloss
+cat: Katze
+caterpillar: Raupe
+cauliflower: Blumenkohl
+cave: Höhle
+cd: CD
+celebration: Feier, Fest
+celery: Sellerie
+celestial_body: Himmelskörper
+celestial_body_other: Himmelskörper
+cellar: Keller
+cello: Cello
+centipede: Hundertfüßer
+cephalopod: Tintenfisch, Krake
+cereal: Müsli, Cornflakes
+ceremony: Zeremonie, Feier
+cetacean: Wal
+chainsaw: Kettensäge
+chair: Stuhl
+chair_other: Stuhl
+chairlift: Sessellift
+chaise: Liege, Liegestuhl
+chalkboard: Tafel
+chameleon: Chamäleon
+chandelier: Kronleuchter
+chart: Diagramm
+checkbook: Scheckheft
+cheerleading: Cheerleading
+cheese: Käse
+cheesecake: Käsekuchen
+cheetah: Gepard
+cherry: Kirsche
+chess: Schach
+chestnut: Kastanie
+chewing_gum: Kaugummi
+chihuahua: Chihuahua, Hund
+child: Kind, Kinder
+chimney: Schornstein, Kamin
+chinchilla: Chinchilla
+chives: Schnittlauch
+chocolate: Schokolade
+chocolate_chip: Schokostückchen
+chopsticks: Essstäbchen
+christmas_decoration: Weihnachtsschmuck, Weihnachten
+christmas_tree: Weihnachtsbaum, Tannenbaum, Weihnachten
+chrysanthemum: Chrysantheme
+cigar: Zigarre
+cigarette: Zigarette
+cilantro: Koriander
+circuit_board: Platine
+circus: Zirkus
+citrus_fruit: Zitrusfrucht
+cityscape: Stadt, Stadtansicht, Skyline
+clam: Muschel
+clarinet: Klarinette
+classroom: Klassenzimmer, Schule
+cliff: Klippe, Felswand
+cloak: Umhang
+clock: Uhr
+clock_tower: Uhrturm
+closet: Kleiderschrank
+clothesline: Wäscheleine
+clothespin: Wäscheklammer
+clothing: Kleidung
+cloudy: bewölkt, Wolken
+clover: Klee
+clown: Clown
+clownfish: Clownfisch
+cockatoo: Kakadu
+cocktail: Cocktail
+coconut: Kokosnuss
+coffee: Kaffee
+coffee_bean: Kaffeebohne
+coin: Münze
+coleslaw: Krautsalat
+collie: Collie, Hund
+compass: Kompass
+computer: Computer, Rechner
+computer_keyboard: Tastatur
+computer_monitor: Bildschirm, Monitor
+computer_mouse: Maus, Computermaus
+computer_tower: Computer
+concert: Konzert
+conch: Muschel
+condiment: Soße, Gewürz
+conference: Konferenz, Tagung
+consumer_electronics: Elektronik
+container: Behälter
+convertible: Cabrio
+conveyance: Transportmittel
+cookie: Keks, Plätzchen
+cookware: Kochgeschirr, Topf
+coral_reef: Korallenriff, Riff
+cord: Kabel, Schnur
+corgi: Corgi, Hund
+corkscrew: Korkenzieher
+corn: Mais
+cornflower: Kornblume
+cosmetic_tool: Kosmetik, Pinsel
+costume: Kostüm, Verkleidung
+cougar: Puma
+coupon: Gutschein
+cow: Kuh, Rind
+cowboy_hat: Cowboyhut, Hut
+coyote_wolf: Wolf, Kojote
+crab: Krabbe, Krebs
+cranberry: Cranberry, Preiselbeere
+crane_construction: Kran, Baukran
+crate: Kiste
+credit_card: Kreditkarte
+creek: Bach
+crepe: Crêpe, Pfannkuchen
+crib: Kinderbett
+cricket_sport: Cricket
+croissant: Croissant
+crosswalk: Zebrastreifen
+crowd: Menschenmenge, Menge
+cruise_ship: Kreuzfahrtschiff
+crutch: Krücke
+cubicle: Büro
+cucumber: Gurke
+cup: Tasse
+cupcake: Cupcake, Muffin
+currency: Geld, Währung
+curry: Curry
+curtain: Vorhang, Gardine
+cutting_board: Schneidebrett
+cycling: Radfahren, Radsport
+dachshund: Dackel, Hund
+daffodil: Narzisse, Osterglocke
+dahlia: Dahlie
+daikon: Rettich
+daisy: Gänseblümchen, Margerite
+dalmatian: Dalmatiner, Hund
+dam: Staudamm, Damm
+dancing: Tanzen, Tanz
+dandelion: Löwenzahn, Pusteblume
+dartboard: Dartscheibe
+dashboard: Armaturenbrett
+daytime: Tag, tagsüber
+decanter: Karaffe
+deck: Deck, Terrasse
+decoration: Dekoration, Schmuck
+decorative_plant: Zierpflanze, Pflanze
+deejay: DJ
+deer: Hirsch, Reh
+desert: Wüste
+desk: Schreibtisch
+dessert: Nachtisch, Dessert
+diagram: Diagramm
+dial: Zifferblatt
+diaper: Windel
+dice: Würfel
+dill: Dill
+dining_room: Esszimmer
+dinosaur: Dinosaurier
+diorama: Diorama
+dirt_road: Feldweg, Schotterweg
+disco_ball: Discokugel
+dishwasher: Spülmaschine
+diskette: Diskette
+diving: Tauchen
+doberman: Dobermann, Hund
+dock: Steg, Anleger
+document: Dokument, Papier
+dog: Hund, Hunde
+doll: Puppe
+dolphin: Delfin
+dome: Kuppel
+domicile: Wohnhaus, Haus
+domino: Domino
+donkey: Esel
+donut: Donut, Krapfen
+door: Tür
+dove: Taube
+dragon_parade: Drachenumzug
+dragonfly: Libelle
+dressage: Dressur
+drink: Getränk
+drinking_glass: Glas, Trinkglas
+driveway: Einfahrt
+drone_machine: Drohne
+drum: Trommel, Schlagzeug
+dumbbell: Hantel
+dumpling: Knödel, Teigtasche
+durian: Durian
+eagle: Adler
+earmuffs: Ohrenschützer
+easel: Staffelei
+easter_egg: Osterei, Ostern
+edamame: Edamame
+egg: Ei
+eggplant: Aubergine
+electric_fan: Ventilator
+elephant: Elefant
+elevator: Aufzug, Fahrstuhl
+elk: Elch, Wapiti
+embers: Glut
+engine_vehicle: Motor
+entertainer: Künstler, Unterhalter
+envelope: Briefumschlag, Umschlag
+equestrian: Reiten, Reitsport
+escalator: Rolltreppe
+eucalyptus_tree: Eukalyptus
+evergreen: Nadelbaum, Tanne
+extinguisher: Feuerlöscher
+eyeglasses: Brille
+fairground: Jahrmarkt, Kirmes, Rummel
+falafel: Falafel
+farm: Bauernhof, Hof
+fedora: Hut
+feline: Katze, Raubkatze
+fence: Zaun
+fencing_sport: Fechten
+ferns: Farn
+ferret: Frettchen
+ferris_wheel: Riesenrad
+fig: Feige
+figurine: Figur
+fire: Feuer
+firecracker: Böller, Knaller
+fireplace: Kamin
+firetruck: Feuerwehrauto, Feuerwehr
+fireworks: Feuerwerk, Silvester
+fish: Fisch
+fishbowl: Goldfischglas
+fishing: Angeln
+fishtank: Aquarium
+flag: Fahne, Flagge
+flagpole: Fahnenmast
+flame: Flamme
+flamingo: Flamingo
+flan: Flan, Pudding
+flashlight: Taschenlampe
+flipchart: Flipchart
+flipper: Flosse
+flower: Blume, Blumen
+flower_arrangement: Blumengesteck, Blumen
+flute: Flöte, Querflöte
+folding_chair: Klappstuhl
+foliage: Laub, Blätter
+fondue: Fondue
+food: Essen, Lebensmittel
+foosball: Kicker, Tischfußball
+football: Football
+footwear: Schuhe
+forest: Wald
+fork: Gabel
+forklift: Gabelstapler
+formula_one_car: Formel-1-Wagen, Rennwagen
+fountain: Brunnen, Springbrunnen
+fox: Fuchs
+frame: Rahmen, Bilderrahmen
+fried_chicken: Brathähnchen
+fried_egg: Spiegelei
+fries: Pommes
+frisbee: Frisbee
+frog: Frosch
+frozen: gefroren, Eis
+frozen_dessert: Eis, Speiseeis
+fruit: Obst, Frucht
+fruitcake: Früchtekuchen
+furniture: Möbel
+gamepad: Gamepad, Controller
+games: Spiele, Spiel
+garage: Garage
+garden: Garten
+gargoyle: Wasserspeier
+garlic: Knoblauch
+gas_mask: Gasmaske
+gastropod: Schnecke
+gazebo: Pavillon, Gartenlaube
+gears: Zahnräder
+gecko: Gecko
+gerbil: Rennmaus
+german_shepherd: Schäferhund, Hund
+geyser: Geysir
+gift: Geschenk
+gift_card: Geschenkkarte, Gutschein
+gingerbread: Lebkuchen
+giraffe: Giraffe
+glacier: Gletscher
+glove: Handschuh
+glove_other: Handschuh
+go_kart: Gokart, Kart
+goat: Ziege
+goggles: Schutzbrille, Taucherbrille
+goldfish: Goldfisch
+golf: Golf
+golf_ball: Golfball
+golf_club: Golfschläger
+golf_course: Golfplatz
+gown: Abendkleid, Kleid
+graduation: Abschlussfeier, Abschluss
+graffiti: Graffiti
+grain: Getreide, Korn
+grand_prix: Grand Prix, Autorennen
+grape: Traube, Weintraube
+grapefruit: Grapefruit
+grass: Gras, Wiese, Rasen
+grater: Reibe
+grave: Grab, Friedhof
+green_beans: grüne Bohnen, Bohnen
+greenhouse: Gewächshaus
+greyhound: Windhund, Hund
+grill: Grill
+grilled_chicken: Grillhähnchen
+groom: Bräutigam, Hochzeit
+guacamole: Guacamole
+guava: Guave
+guitar: Gitarre
+gull: Möwe
+guppy: Guppy
+gymnastics: Turnen, Gymnastik
+gyoza: Gyoza, Teigtasche
+habanero: Chili
+ham: Schinken
+hamburger: Hamburger, Burger
+hammer: Hammer
+hammock: Hängematte
+hamster: Hamster
+handwriting: Handschrift
+hangar: Hangar, Halle
+hangglider: Drachenflieger, Gleitschirm
+harbour: Hafen
+hardhat: Schutzhelm, Helm
+harp: Harfe
+hat: Hut
+haze: Dunst, Nebel
+headgear: Kopfbedeckung
+headphones: Kopfhörer
+health_club: Fitnessstudio
+hedgehog: Igel
+helicopter: Hubschrauber
+helmet: Helm
+henna: Henna
+herb: Kräuter
+heron: Reiher
+high_chair: Hochstuhl
+high_heel: Stöckelschuh
+hiking: Wandern
+hill: Hügel
+hippopotamus: Nilpferd, Flusspferd
+hockey: Hockey, Eishockey
+holly: Stechpalme
+honey: Honig
+honeydew: Honigmelone, Melone
+hoodie: Kapuzenpulli, Pulli
+hookah: Wasserpfeife, Shisha
+horse: Pferd
+horseshoe: Hufeisen
+hospital: Krankenhaus
+hotdog: Hotdog
+hound: Jagdhund, Hund
+hourglass: Sanduhr
+house_single: Einfamilienhaus, Haus
+houseboat: Hausboot
+housewares: Haushaltswaren
+hula: Hula
+hummingbird: Kolibri
+hummus: Hummus
+hunting: Jagd
+hurdle: Hürde
+husky: Husky, Hund
+hydrant: Hydrant
+hyena: Hyäne
+ice: Eis
+ice_cream: Eis, Eiscreme
+ice_skates: Schlittschuhe
+ice_skating: Eislaufen, Schlittschuhlaufen
+iceberg: Eisberg
+igloo: Iglu
+iguana: Leguan
+illustrations: Illustration, Zeichnung
+insect: Insekt
+interior_room: Zimmer, Raum, innen
+interior_shop: Laden, Geschäft
+irish_wolfhound: Irischer Wolfshund, Hund
+iron_clothing: Bügeleisen
+island: Insel
+ivy: Efeu
+jack_o_lantern: Kürbislaterne, Halloween
+jack_russell_terrier: Jack Russell, Terrier, Hund
+jacket: Jacke
+jacuzzi: Whirlpool
+jalapeno: Jalapeño, Chili
+jar: Glas, Einmachglas
+jeans: Jeans
+jeep: Jeep, Geländewagen
+jello: Wackelpudding
+jelly: Gelee, Marmelade
+jellyfish: Qualle
+jetski: Jetski
+jewelry: Schmuck
+jigsaw: Puzzle
+jockey_horse: Jockey, Pferderennen
+joystick: Joystick
+jug: Krug, Kanne
+juggling: Jonglieren
+juice: Saft
+juicer: Entsafter, Saftpresse
+jungle: Dschungel, Urwald
+kangaroo: Känguru
+karaoke: Karaoke
+kayak: Kajak
+kebab: Kebab, Döner
+keg: Fass
+kettle: Wasserkocher, Kessel
+keypad: Tastenfeld
+kickboxing: Kickboxen
+kilt: Kilt
+kimono: Kimono
+kitchen: Küche
+kitchen_countertop: Arbeitsplatte, Küche
+kitchen_faucet: Wasserhahn, Küche
+kitchen_oven: Backofen, Küche
+kitchen_room: Küche
+kitchen_sink: Spüle, Küche
+kite: Drachen
+kiteboarding: Kitesurfen
+kitten: Kätzchen, Katze
+kiwi: Kiwi
+knife: Messer
+koala: Koala
+kohlrabi: Kohlrabi
+koi: Koi, Karpfen
+lab_coat: Laborkittel, Kittel
+ladle: Schöpfkelle, Kelle
+ladybug: Marienkäfer
+lake: See
+lamp: Lampe
+lamppost: Laterne, Straßenlaterne
+land: Land, Landschaft
+lantern: Laterne
+laptop: Laptop, Notebook
+laundry_machine: Waschmaschine
+lava: Lava
+leash: Leine, Hundeleine
+leek: Lauch
+lemon: Zitrone
+lemongrass: Zitronengras
+lemur: Lemur, Maki
+leopard: Leopard
+leotard: Turnanzug
+lettuce: Salat, Kopfsalat
+library: Bibliothek, Bücherei
+license_plate: Nummernschild, Kennzeichen
+lifejacket: Schwimmweste
+lifesaver: Rettungsring
+light: Licht
+light_bulb: Glühbirne
+lighter: Feuerzeug
+lighthouse: Leuchtturm
+lightning: Blitz, Gewitter
+lily: Lilie
+lime: Limette
+limousine: Limousine
+lion: Löwe
+lionfish: Feuerfisch
+liquid: Flüssigkeit
+liquor: Schnaps, Spirituosen
+living_room: Wohnzimmer
+lizard: Eidechse
+llama: Lama
+loafer: Slipper, Schuh
+lobster: Hummer
+lollipop: Lutscher
+luggage: Gepäck, Koffer
+lychee: Litschi
+lynx: Luchs
+macadamia: Macadamia
+machine: Maschine
+mackerel: Makrele
+magazine: Zeitschrift, Magazin
+mailbox: Briefkasten
+malamute: Malamute, Hund
+malinois: Malinois, Schäferhund, Hund
+mallet: Holzhammer
+mammal: Säugetier
+mandarine: Mandarine
+mango: Mango
+mangosteen: Mangostane
+mangrove: Mangrove
+manhole: Gullydeckel, Kanaldeckel
+map: Karte, Landkarte, Stadtplan
+maple_tree: Ahorn
+margarita: Margarita, Cocktail
+marigold: Ringelblume, Studentenblume
+marshmallow: Marshmallow
+marsupial: Beuteltier
+martial_arts: Kampfsport
+martini: Martini
+mask: Maske
+mast: Mast
+mastiff: Mastiff, Dogge, Hund
+matches: Streichhölzer
+material: Material, Stoff
+matzo: Matze
+measuring_tape: Maßband
+meat: Fleisch
+meatball: Frikadelle, Fleischbällchen
+medal: Medaille
+media: Medien
+medicine: Medizin, Medikament
+megalith: Megalith, Hinkelstein
+megaphone: Megafon
+melon: Melone
+microphone: Mikrofon
+microscope: Mikroskop
+microwave: Mikrowelle
+military_uniform: Uniform
+milkshake: Milchshake
+millipede: Tausendfüßer
+mistletoe: Mistel
+mitten: Fäustling, Handschuh
+moccasin: Mokassin
+mojito: Mojito
+mollusk: Weichtier
+money: Geld
+monitor_lizard: Waran
+monorail: Einschienenbahn
+monument: Denkmal, Monument
+moon: Mond
+moose: Elch
+mop: Wischmopp
+moss: Moos
+moth: Motte, Nachtfalter
+motocross: Motocross
+motorcycle: Motorrad
+motorhome: Wohnmobil
+motorsport: Motorsport
+mountain: Berg, Berge, Gebirge
+mousetrap: Mausefalle
+mower: Rasenmäher
+muffin: Muffin
+mug: Becher, Tasse
+museum: Museum
+mushroom: Pilz
+music: Musik
+musical_instrument: Musikinstrument, Instrument
+mussel: Miesmuschel, Muschel
+mustard: Senf
+naan: Naan, Fladenbrot
+nachos: Nachos
+nascar: NASCAR, Autorennen
+necktie: Krawatte
+nectarine: Nektarine
+nest: Nest
+newfoundland: Neufundländer, Hund
+newspaper: Zeitung
+night_sky: Nachthimmel, Nacht, Sterne
+nightclub: Nachtclub, Disco
+nut: Nuss
+oak_tree: Eiche
+oar: Ruder
+oatmeal: Haferbrei, Haferflocken
+obelisk: Obelisk
+ocean: Meer, Ozean
+office_supplies: Büromaterial
+omelet: Omelett
+onion: Zwiebel
+optical_equipment: Optik
+oranges: Orange, Apfelsine
+orchard: Obstgarten, Obstwiese
+orchestra: Orchester
+orchid: Orchidee
+organ_instrument: Orgel
+origami: Origami
+ostrich: Strauß, Vogel Strauß
+otter: Otter
+outdoor: draußen, im Freien
+oven: Ofen, Backofen
+owl: Eule
+oyster: Auster
+pacifier: Schnuller
+paella: Paella
+paintball: Paintball
+paintbrush: Pinsel
+painting: Gemälde, Malerei, Bild
+palm_tree: Palme
+pan: Pfanne
+pancake: Pfannkuchen
+panda: Panda
+papaya: Papaya
+paper_bag: Papiertüte, Tüte
+parachute: Fallschirm
+parade: Umzug, Parade
+parakeet: Wellensittich, Sittich
+parasailing: Parasailing
+park: Park
+parking_lot: Parkplatz
+parrot: Papagei
+passionfruit: Maracuja
+passport: Reisepass, Pass
+pasta: Nudeln, Pasta
+pastry: Gebäck, Teilchen
+path: Weg, Pfad
+patio: Terrasse
+payphone: Telefonzelle
+pea: Erbse
+peach: Pfirsich
+peacock: Pfau
+peanut: Erdnuss
+pear: Birne
+pecan: Pekannuss
+pelican: Pelikan
+pen: Stift, Kugelschreiber
+penguin: Pinguin
+people: Menschen, Leute, Personen
+pepper_veggie: Paprika
+pepperoni: Peperoni, Salami
+peregrine: Wanderfalke, Falke
+performance: Aufführung, Auftritt
+pergola: Pergola
+persimmon: Kaki
+petunia: Petunie
+phone: Telefon, Handy
+piano: Klavier
+pickle: Gewürzgurke
+pie: Kuchen, Pastete
+pier: Pier, Seebrücke, Steg
+pierogi: Piroggen
+pig: Schwein
+pigeon: Taube
+piggybank: Sparschwein
+pillow: Kissen
+pineapple: Ananas
+ping_pong: Tischtennis
+pipe: Pfeife, Rohr
+pistachio: Pistazie
+pita: Pita, Fladenbrot
+pitbull: Pitbull, Hund
+pizza: Pizza
+plant: Pflanze
+plate: Teller
+play_card: Spielkarte, Karten
+playground: Spielplatz
+pliers: Zange
+plum: Pflaume, Zwetschge
+podium: Podium, Rednerpult
+poinsettia: Weihnachtsstern
+poker: Poker
+pole: Stange, Mast
+police_car: Polizeiauto, Polizei
+polka_dots: Punkte, Tupfen
+polo: Polo
+pomegranate: Granatapfel
+pomeranian: Zwergspitz, Spitz, Hund
+poncho: Poncho
+poodle: Pudel, Hund
+pool: Schwimmbad, Pool
+popcorn: Popcorn
+popsicle: Eis am Stiel
+porch: Veranda
+porcupine: Stachelschwein
+portal: Portal, Eingang
+porthole: Bullauge
+pot_cooking: Kochtopf, Topf
+potato: Kartoffel
+poultry: Geflügel
+power_saw: Säge, Kreissäge
+prairie_dog: Präriehund
+pretzel: Brezel
+printed_page: Druckseite, Seite
+printer: Drucker
+propeller: Propeller
+puck: Puck
+pudding: Pudding
+puffer_fish: Kugelfisch
+puffin: Papageitaucher
+pug: Mops, Hund
+pulley: Flaschenzug
+pumpkin: Kürbis
+puppet: Marionette, Handpuppe
+purse: Handtasche, Geldbörse
+putt: Putten, Golf
+puzzles: Puzzle, Rätsel
+pylon: Strommast
+pyramid: Pyramide
+pyrotechnics: Pyrotechnik, Feuerwerk
+python: Python, Schlange
+quesadilla: Quesadilla
+quinoa: Quinoa
+rabbit: Kaninchen, Hase
+raccoon: Waschbär
+racquet: Schläger, Tennisschläger
+radish: Radieschen
+rafting: Rafting
+railroad: Eisenbahn, Gleise
+rainbow: Regenbogen
+rake: Rechen, Harke
+rambutan: Rambutan
+ramen: Ramen, Nudelsuppe
+rangoli: Rangoli
+raptor: Greifvogel, Raubvogel
+raspberry: Himbeere
+rat: Ratte
+ratchet: Ratsche
+rattlesnake: Klapperschlange, Schlange
+raven: Rabe
+raw_glass: Glas, Glasscheibe
+receipt: Kassenbon, Quittung, Beleg
+record: Schallplatte
+recreation: Freizeit, Erholung
+red_envelope: roter Umschlag
+red_wine: Rotwein, Wein
+refrigerator: Kühlschrank
+reptile: Reptil
+restaurant: Restaurant, Gaststätte
+retriever: Retriever, Hund
+rhinoceros: Nashorn
+rhubarb: Rhabarber
+rice: Reis
+rice_field: Reisfeld
+rickshaw: Rikscha
+ridgeback: Ridgeback, Hund
+rim: Felge
+rink: Eisbahn
+risotto: Risotto
+river: Fluss
+road: Straße
+road_other: Straße
+road_safety_equipment: Leitkegel, Absperrung
+rock_climbing: Klettern
+rocket: Rakete
+rocks: Felsen, Steine
+rodent: Nagetier
+rodeo: Rodeo
+roe: Rogen, Kaviar
+rollercoaster: Achterbahn
+rollerskates: Rollschuhe
+rollerskating: Rollschuhlaufen
+rolling_pin: Nudelholz
+roof: Dach
+rope: Seil
+rose: Rose
+rosemary: Rosmarin
+rotisserie: Grillspieß
+rottweiler: Rottweiler, Hund
+roulette: Roulette
+rowboat: Ruderboot
+rugby: Rugby
+ruins: Ruine
+sack: Sack
+saddle: Sattel
+safety_vest: Warnweste
+sailboat: Segelboot, Segeln
+saint_bernard: Bernhardiner, Hund
+salad: Salat
+salami: Salami
+salmon: Lachs
+samba: Samba
+samosa: Samosa
+sand: Sand
+sand_dune: Düne, Sanddüne
+sandal: Sandale
+sandcastle: Sandburg
+sandpiper: Strandläufer
+sandwich: Sandwich, Brötchen
+sangria: Sangria
+santa_claus: Weihnachtsmann, Nikolaus
+sardine: Sardine
+sari: Sari
+satay: Saté, Spieß
+sauerkraut: Sauerkraut
+sausage: Wurst, Würstchen, Bratwurst
+saxophone: Saxofon
+scallop: Jakobsmuschel
+scarab: Skarabäus, Käfer
+scarecrow: Vogelscheuche
+scarf: Schal
+schnauzer: Schnauzer, Hund
+scissors: Schere
+scone: Scone
+scooter: Roller, Motorroller
+scoreboard: Anzeigetafel
+scorpion: Skorpion
+scrambled_eggs: Rührei
+screenshot: Bildschirmfoto, Screenshot
+screwdriver: Schraubenzieher, Schraubendreher
+scuba: Tauchen, Gerätetauchen
+seabass: Wolfsbarsch
+seafood: Meeresfrüchte
+seahorse: Seepferdchen
+seal: Robbe, Seehund
+sealion: Seelöwe
+seashell: Muschel
+seasonings: Gewürze
+seat: Sitz
+seaweed: Seetang, Algen
+seed: Samen
+seesaw: Wippe
+semi_truck: Sattelzug, Lastwagen
+sequoia: Mammutbaum
+sesame: Sesam
+setter: Setter, Hund
+sewing: Nähen
+shark: Hai
+shawarma: Schawarma, Döner
+shed: Schuppen
+sheep: Schaf
+sheepdog: Hütehund, Hund
+shellfish: Schalentiere
+shellfish_prepared: Meeresfrüchte
+shipyard: Werft
+shoes: Schuhe
+shopping_cart: Einkaufswagen
+shore: Ufer, Küste
+shower: Dusche
+shrub: Strauch, Busch
+sidewalk: Bürgersteig, Gehweg
+sign: Schild
+silo: Silo
+singer: Sänger, Sängerin
+skateboard: Skateboard
+skateboarding: Skateboarden
+skatepark: Skatepark
+skating: Eislaufen, Rollschuhlaufen
+skeleton: Skelett
+ski_boot: Skischuh
+ski_equipment: Skiausrüstung, Ski
+skiing: Skifahren, Ski
+skull: Schädel, Totenkopf
+skunk: Stinktier
+sky: Himmel
+skydiving: Fallschirmspringen
+skyscraper: Hochhaus, Wolkenkratzer
+sled: Schlitten
+sledding: Schlittenfahren, Rodeln
+slide_toy: Rutsche
+smokestack: Schornstein
+smoking_item: Rauchen
+smoothie: Smoothie
+snail: Schnecke
+snake: Schlange
+snake_other: Schlange
+snapdragon: Löwenmaul
+snapper: Schnapper
+sneaker: Turnschuh, Sneaker
+snorkeling: Schnorcheln
+snow: Schnee
+snowball: Schneeball
+snowboard: Snowboard
+snowboarding: Snowboarden
+snowman: Schneemann
+snowmobile: Schneemobil
+snowshoe: Schneeschuh
+soccer: Fußball
+sock: Socke
+soda: Limo, Limonade
+sofa: Sofa, Couch
+softball: Softball
+solar_panel: Solaranlage, Solarzelle
+sombrero: Sombrero
+souffle: Soufflé
+soup: Suppe
+souvlaki: Souvlaki, Spieß
+spaghetti: Spaghetti, Nudeln
+spaniel: Spaniel, Hund
+spareribs: Spareribs, Rippchen
+sparkler: Wunderkerze
+sparkling_wine: Sekt, Schaumwein
+sparrow: Spatz, Sperling
+spatula: Pfannenwender
+speakers_music: Lautsprecher, Boxen
+speedboat: Rennboot, Motorboot
+spice: Gewürz
+spider: Spinne
+spiderweb: Spinnennetz
+spinach: Spinat
+spoon: Löffel
+sport: Sport
+sports_equipment: Sportgerät
+sportscar: Sportwagen
+spotlight: Scheinwerfer
+springroll: Frühlingsrolle
+sprinkler: Rasensprenger
+squash_sport: Squash
+squirrel: Eichhörnchen
+stadium: Stadion
+stained_glass: Buntglas, Kirchenfenster
+stairs: Treppe
+starfish: Seestern
+starfruit: Sternfrucht
+statue: Statue, Skulptur
+steak: Steak
+steamer_cookware: Dampfgarer
+stereo: Stereoanlage
+stethoscope: Stethoskop
+sticky_note: Haftnotiz, Zettel
+stingray: Stachelrochen, Rochen
+stir_fry: Pfannengericht, Wok
+stool: Hocker
+stopwatch: Stoppuhr
+storefront: Schaufenster, Laden
+stork: Storch
+storm: Sturm, Unwetter
+stove: Herd
+straw_drinking: Strohhalm, Trinkhalm
+straw_hay: Stroh, Heu
+strawberry: Erdbeere
+street: Straße
+street_sign: Straßenschild
+streetcar: Straßenbahn, Tram
+stretcher: Trage
+string_instrument: Saiteninstrument
+stroller: Kinderwagen
+structure: Bauwerk
+strudel: Strudel, Apfelstrudel
+stuffed_animals: Kuscheltier, Stofftier
+submarine_water: U-Boot
+sugar_cube: Würfelzucker
+suit: Anzug
+suitcase: Koffer
+sumo: Sumo
+sun: Sonne
+sunbathing: Sonnenbaden
+sundial: Sonnenuhr
+sunfish: Mondfisch
+sunflower: Sonnenblume
+sunflower_seeds: Sonnenblumenkerne
+sunglasses: Sonnenbrille
+sunhat: Sonnenhut
+sunset_sunrise: Sonnenuntergang, Sonnenaufgang, Abendrot
+surfboard: Surfbrett
+surfing: Surfen
+sushi: Sushi
+suv: Geländewagen, SUV
+swan: Schwan
+swimming: Schwimmen
+swimsuit: Badeanzug, Badehose
+swing_playground: Schaukel
+swivel_chair: Drehstuhl, Bürostuhl
+sword: Schwert
+swordfish: Schwertfisch
+syringe: Spritze
+tabbouleh: Taboulé
+table: Tisch
+tableware: Geschirr
+tachometer: Drehzahlmesser
+taco: Taco
+taffy: Toffee, Karamell
+tambourine: Tamburin
+tapas: Tapas
+tapioca_pearls: Tapiokaperlen
+taro: Taro
+tattoo: Tattoo, Tätowierung
+tea_drink: Tee
+teapot: Teekanne
+teen: Jugendliche, Teenager
+telescope: Teleskop, Fernrohr
+television: Fernseher
+tempura: Tempura
+tennis: Tennis
+tent: Zelt
+tequila: Tequila
+teriyaki: Teriyaki
+terrarium: Terrarium
+terrier: Terrier, Hund
+textile: Stoff, Textil
+theater: Theater
+thermometer: Thermometer
+thermos: Thermoskanne
+thermostat: Thermostat
+thunderstorm: Gewitter
+tiara: Diadem
+ticket: Eintrittskarte, Fahrkarte, Ticket
+tiger: Tiger
+timepiece: Uhr
+tiramisu: Tiramisu
+tire: Reifen
+toad: Kröte
+toaster: Toaster
+toaster_oven: Minibackofen
+toilet_seat: Toilette, Klo
+tomato: Tomate
+tool: Werkzeug
+toolbox: Werkzeugkasten
+tornado: Tornado, Wirbelsturm
+tortilla: Tortilla
+tortoise: Schildkröte
+toucan: Tukan
+tower: Turm
+toy: Spielzeug
+track_rail: Gleis, Schienen
+tractor: Traktor, Trecker
+traffic_light: Ampel
+trail: Pfad, Wanderweg
+train: Zug
+train_real: Zug, Eisenbahn
+train_station: Bahnhof
+train_toy: Spielzeugeisenbahn, Modelleisenbahn
+trampoline: Trampolin
+tramway: Straßenbahn
+trash_can: Mülleimer, Mülltonne
+treadmill: Laufband
+tree: Baum, Bäume
+tricycle: Dreirad
+tripod: Stativ
+trombone: Posaune
+trophy: Pokal, Trophäe
+trout: Forelle
+truck: Lastwagen, LKW
+trumpet: Trompete
+tuba: Tuba
+tulip: Tulpe
+tuna: Thunfisch
+tunnel: Tunnel
+turmeric: Kurkuma
+turntable: Plattenspieler
+turtle: Schildkröte
+tuxedo: Smoking
+typewriter: Schreibmaschine
+ukulele: Ukulele
+umbrella: Regenschirm, Schirm
+underwater: Unterwasser
+ungulates: Huftiere
+urchin: Seeigel
+utensil: Besteck, Küchenutensil
+vacuum: Staubsauger
+van: Transporter, Kleinbus
+vase: Vase
+vegetable: Gemüse
+vegetation: Vegetation, Pflanzen
+vehicle: Fahrzeug
+vehicle_toy: Spielzeugauto
+videogame: Videospiel
+vineyard: Weinberg
+violin: Geige, Violine
+vizsla: Vizsla, Hund
+volcano: Vulkan
+volleyball: Volleyball
+vulture: Geier
+waffle: Waffel
+wagon: Wagen, Bollerwagen
+wakeboarding: Wakeboarden
+wallet: Geldbörse, Portemonnaie
+walrus: Walross
+warship: Kriegsschiff
+wasabi: Wasabi
+washbasin: Waschbecken
+watch: Armbanduhr, Uhr
+water: Wasser
+water_body: Gewässer
+watercraft: Wasserfahrzeug, Boot
+waterfall: Wasserfall
+watering_can: Gießkanne
+watermelon: Wassermelone
+watermill: Wassermühle
+waterpolo: Wasserball
+watersport: Wassersport
+waterways: Wasserstraße, Kanal
+wedding: Hochzeit
+wedding_cake: Hochzeitstorte, Hochzeit
+wedding_dress: Brautkleid, Hochzeit
+weight_scale: Waage
+weimaraner: Weimaraner, Hund
+wetland: Feuchtgebiet, Moor
+wetsuit: Neoprenanzug
+whale: Wal
+wheat: Weizen
+wheel: Rad
+wheelbarrow: Schubkarre
+wheelchair: Rollstuhl
+whisk: Schneebesen
+white_bread: Weißbrot, Toast
+white_wine: Weißwein, Wein
+whiteboard: Whiteboard
+willow: Weide
+winch: Winde, Seilwinde
+wind_turbine: Windrad, Windkraftanlage
+windmill: Windmühle
+window: Fenster
+windsurfing: Windsurfen
+wine: Wein
+wine_bottle: Weinflasche
+winter_sport: Wintersport
+wonton: Wonton, Teigtasche
+wood_natural: Holz
+wood_processed: Holz
+woodpecker: Specht
+woodwind: Holzblasinstrument
+workout: Training, Sport
+worm: Wurm
+wreath: Kranz
+wrench: Schraubenschlüssel
+wrestling: Ringen
+xylophone: Xylofon
+yacht: Jacht, Yacht
+yarn: Wolle, Garn
+yoga: Yoga
+yogurt: Joghurt
+yolk: Eigelb
+zebra: Zebra
+zoo: Zoo, Tierpark
+zucchini: Zucchini

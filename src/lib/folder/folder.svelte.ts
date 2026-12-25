@@ -5,6 +5,7 @@ import { onThisDay } from "$lib/timeline";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 import { filterEntries } from "./filter";
+import { settings as appSettings } from "$lib/settings.svelte";
 import type { Recipe } from "$lib/edit/recipe";
 import { DEFAULT_SORT, groupByDir, isDefaultSort, parseSort, sortEntries, type SortOrder } from "./sort";
 
@@ -37,6 +38,8 @@ export interface Entry {
   live?: string;
   /** A Motion Photo (#86): a video inside the JPEG. */
   motion?: boolean;
+  /** What Vision saw in it (#84): label identifiers, `dog`, `beach`. */
+  labels?: string[];
 }
 
 /** A town, region and country (src-tauri/src/places.rs), names in English and German. */
@@ -52,10 +55,10 @@ export interface Place {
 /** Capture dates the index read in the background (src-tauri/src/index.rs). */
 export interface IndexUpdate {
   folder: string;
-  entries: { name: string; taken: string | null; place?: Place; motion?: boolean }[];
+  entries: { name: string; taken: string | null; place?: Place; motion?: boolean; labels?: string[] }[];
 }
 
-/** Puts capture dates and places from the index into the open folder's entries. */
+/** Puts capture dates, places and labels (#84) from the index into the open folder's entries. */
 export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entry[] | null {
   const known = new Map(update.entries.map((e) => [e.name, e]));
   let changed = false;
@@ -63,9 +66,10 @@ export function applyTaken(entries: readonly Entry[], update: IndexUpdate): Entr
     const u = known.get(e.name);
     if (u === undefined) return e;
     const samePlace = JSON.stringify(u.place) === JSON.stringify(e.place);
-    if (u.taken === e.taken && samePlace && !!u.motion === !!e.motion) return e;
+    const sameLabels = (u.labels ?? []).join(" ") === (e.labels ?? []).join(" ");
+    if (u.taken === e.taken && samePlace && !!u.motion === !!e.motion && sameLabels) return e;
     changed = true;
-    return { ...e, taken: u.taken, place: u.place, motion: u.motion || undefined };
+    return { ...e, taken: u.taken, place: u.place, motion: u.motion || undefined, labels: u.labels };
   });
   return changed ? next : null;
 }
@@ -231,7 +235,7 @@ const ordered = $derived.by(() => {
   return folder.deep ? groupByDir(sorted) : sorted;
 });
 /** Apart from `ordered`, so typing in the search field does not sort again (#87). */
-const shown = $derived(filterEntries(ordered, folder.query));
+const shown = $derived(filterEntries(ordered, folder.query, appSettings.labels));
 
 /** The photos in grid order, after sorting (#13) and searching (#17). */
 export function visible(): Entry[] {
