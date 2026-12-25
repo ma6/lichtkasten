@@ -113,6 +113,9 @@ pub struct Entry {
     /// A Motion Photo (#86): a video inside the JPEG, as the index found.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub motion: bool,
+    /// What Vision saw in it (#84), from the index; empty until looked at.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
 }
 
 /// Why a folder could not be read; the frontend says what to do next.
@@ -153,19 +156,22 @@ pub async fn scan_folder(app: tauri::AppHandle, path: String, deep: Option<bool>
         let dir = Path::new(&path);
         let index = app.try_state::<std::sync::Arc<crate::index::Index>>();
         // Capture dates the index already knows go out with the entries.
-        let mut known: std::collections::HashMap<PathBuf, std::collections::HashMap<String, crate::index::Header>> =
-            std::collections::HashMap::new();
+        type Known = (std::collections::HashMap<String, crate::index::Header>, std::collections::HashMap<String, Vec<String>>);
+        let mut known: std::collections::HashMap<PathBuf, Known> = std::collections::HashMap::new();
         let mut subdirs: Vec<PathBuf> = Vec::new();
         let go_on = || SCAN.load(Ordering::Relaxed) == id;
         scan_with(dir, deep.unwrap_or(false), &go_on, |mut event| {
             if let ScanEvent::Batch { entries } = &mut event {
                 for entry in entries {
                     let (sub, name) = split_name(dir, &entry.name);
-                    let headers = known.entry(sub.clone()).or_insert_with(|| {
+                    let (headers, labels) = known.entry(sub.clone()).or_insert_with(|| {
                         if sub != dir {
                             subdirs.push(sub.clone());
                         }
-                        index.as_ref().map(|i| i.headers(&sub)).unwrap_or_default()
+                        index
+                            .as_ref()
+                            .map(|i| (i.headers(&sub), crate::labels::store::in_folder(i, &sub)))
+                            .unwrap_or_default()
                     });
                     if let Some(header) = headers.get(&name)
                         && header.size == entry.size
@@ -174,12 +180,14 @@ pub async fn scan_folder(app: tauri::AppHandle, path: String, deep: Option<bool>
                         entry.taken.clone_from(&header.taken);
                         entry.place = crate::places::place_at(header.lat, header.lon);
                         entry.motion = header.motion;
+                        entry.labels = labels.remove(&name).unwrap_or_default();
                     }
                 }
             }
             // The window may have closed meanwhile; nothing to tell then.
             let _ = on_event.send(event);
         });
+        crate::labels::opened(&app, dir);
         if let Some(index) = index {
             index.read_first(dir.to_path_buf());
             for sub in subdirs {
@@ -478,6 +486,7 @@ fn entry_for(dir: &Path, name: String, kind: Kind, meta: &std::fs::Metadata, low
         place: None,
         live: None,
         motion: false,
+        labels: Vec::new(),
         name,
         kind,
         size: meta.len(),

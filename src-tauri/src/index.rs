@@ -27,7 +27,7 @@ pub const UPDATED_EVENT: &str = "index://updated";
 /// Sent when the albums or tags known across folders may have changed.
 pub const ALBUMS_EVENT: &str = "index://albums";
 
-const SCHEMA_VERSION: i64 = 8;
+const SCHEMA_VERSION: i64 = 9;
 /// Capture dates go out in batches of this many.
 const BATCH: usize = 200;
 
@@ -76,6 +76,9 @@ pub struct Taken {
     /// A Motion Photo (#86).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub motion: bool,
+    /// What Vision saw in it (#84), `dog`, `beach`; empty until looked at.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -541,6 +544,7 @@ impl Index {
                         place: crate::places::place_at(h.lat, h.lon),
                         taken: h.taken,
                         motion: h.motion,
+                        labels: Vec::new(),
                     })
                     .collect(),
             );
@@ -656,6 +660,14 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
             print BLOB NOT NULL,
             PRIMARY KEY (folder, name, idx)
         );
+        CREATE TABLE IF NOT EXISTS labels (
+            folder TEXT NOT NULL,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            mtime INTEGER NOT NULL,
+            ids TEXT NOT NULL,
+            PRIMARY KEY (folder, name)
+        );
         CREATE TABLE IF NOT EXISTS intake_done (
             path TEXT PRIMARY KEY,
             size INTEGER NOT NULL,
@@ -694,8 +706,9 @@ fn migrate(db: &Connection) -> rusqlite::Result<()> {
         db.execute_batch("UPDATE photos SET mtime = 0 WHERE lower(name) LIKE '%.jpg' OR lower(name) LIKE '%.jpeg';")?;
     }
     // Version 7: originals sorted in and left where they were (#59,
-    // intake_done above); version 8: Motion Photos.
-    db.execute_batch("PRAGMA user_version = 8;")
+    // intake_done above); version 8: Motion Photos; version 9: what is in
+    // the photos (#84, labels above).
+    db.execute_batch("PRAGMA user_version = 9;")
 }
 
 pub(crate) fn mtime_of(meta: &std::fs::Metadata) -> u64 {
@@ -751,8 +764,9 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Index>> {
             if albums {
                 let _ = handle.emit_to("main", ALBUMS_EVENT, ());
             }
-            // New photos may have faces (#28).
+            // New photos may have faces (#28) and things to find (#84).
             crate::faces::kick(&handle);
+            crate::labels::kick(&handle);
         }
     })?;
     Ok(index)

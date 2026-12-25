@@ -6,6 +6,7 @@ mod collections;
 mod drag;
 mod edit;
 mod faces;
+mod labels;
 mod folder;
 mod files;
 mod folderfile;
@@ -436,6 +437,7 @@ pub fn run() {
                 places::set_path(dir.join("places.bin"));
             }
             app.manage(faces::start(app.handle())?);
+            app.manage(labels::start(app.handle())?);
             app.manage(intake::start(app.handle()));
             app.manage(intake::watch::IntakeWatch::default());
             intake::watch::refresh(app.handle());
@@ -627,6 +629,8 @@ pub fn run() {
             collections::collection_entries,
             collections::map_points,
             faces::faces_enable,
+            labels::labels_enable,
+            labels::labels_status,
             faces::faces_status,
             faces::people_list,
             faces::name_faces,

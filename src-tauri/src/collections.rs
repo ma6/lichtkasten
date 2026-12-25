@@ -25,6 +25,7 @@ pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> R
     let roots = crate::photo_folders::roots(&app);
     Ok(crate::blocking(move || {
         let photos = index.photos_under(&roots);
+        let mut labels = crate::labels::store::under(&index, &roots);
         let known: std::collections::HashMap<PathBuf, crate::index::Indexed> =
             photos.iter().map(|p| (p.path.clone(), p.clone())).collect();
         let paths: Vec<PathBuf> = photos.into_iter().map(|p| p.path).collect();
@@ -36,6 +37,7 @@ pub async fn timeline_entries(app: AppHandle, index: State<'_, Arc<Index>>) -> R
                     entry.place = crate::places::place_at(p.lat, p.lon);
                     entry.motion = p.motion;
                 }
+                entry.labels = labels.remove(&path).unwrap_or_default();
                 named_by_path(&path, entry)
             })
             .collect()
@@ -91,6 +93,7 @@ pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>
     Ok(crate::blocking(move || {
         let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
         let known = index.known_of(&paths);
+        let mut labels = crate::labels::store::of(&index, &paths);
         folder::entries_at(&paths)
             .into_iter()
             .map(|(path, mut entry)| {
@@ -99,6 +102,7 @@ pub async fn collection_entries(index: State<'_, Arc<Index>>, paths: Vec<String>
                     entry.place = crate::places::place_at(meta.lat, meta.lon);
                     entry.motion = *motion;
                 }
+                entry.labels = labels.remove(&path).unwrap_or_default();
                 named_by_path(&path, entry)
             })
             .collect()

@@ -65,12 +65,17 @@ pub fn create_album(app: AppHandle, name: String) -> Album {
 #[tauri::command]
 pub async fn album_entries(index: State<'_, Arc<Index>>, id: String) -> Result<Vec<Entry>, ()> {
     let paths = index.album_members(&id);
+    let index = Arc::clone(&index);
     Ok(crate::blocking(move || {
+        let mut labels = crate::labels::store::of(&index, &paths);
         folder::entries_at(&paths)
             .into_iter()
             // Only photos the sidecar still puts into the album.
             .filter(|(_, entry)| entry.albums.contains(&id))
-            .map(|(path, entry)| crate::collections::named_by_path(&path, entry))
+            .map(|(path, mut entry)| {
+                entry.labels = labels.remove(&path).unwrap_or_default();
+                crate::collections::named_by_path(&path, entry)
+            })
             .collect()
     })
     .await)
