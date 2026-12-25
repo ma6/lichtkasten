@@ -364,12 +364,14 @@ fn sys_locale_lang() -> String {
 
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
-/// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". With
-/// `panic = "abort"` the task cannot fail to join.
+/// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". A panic
+/// in `f` is passed on to the caller as if `f` had run here.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-    tauri::async_runtime::spawn_blocking(f)
-        .await
-        .expect("blocking task ends unless the app aborts")
+    match tauri::async_runtime::spawn_blocking(f).await {
+        Ok(value) => value,
+        Err(tauri::Error::JoinError(error)) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
+        Err(error) => panic!("blocking task did not finish: {error}"),
+    }
 }
 
 /// The main window, from the config, with the macOS sidebar material.

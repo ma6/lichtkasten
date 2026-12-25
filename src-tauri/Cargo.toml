@@ -43,7 +43,10 @@ tempfile = "3"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# Not "abort": wry catches the Objective-C exception WebKit throws when it
+# cancels a custom-protocol request only if it may unwind; with "abort" that
+# exception ends the app (#91).
+panic = "unwind"
 strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
