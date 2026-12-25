@@ -33,6 +33,8 @@ pub struct Labels {
     first: Mutex<Option<PathBuf>>,
     /// Another folder opened: the pass starts again with that one.
     restart: AtomicBool,
+    /// Photos whose file was gone, skipped until their folder is opened.
+    missing: Mutex<std::collections::HashSet<PathBuf>>,
     progress: Mutex<Progress>,
 }
 
@@ -68,9 +70,10 @@ pub fn kick(app: &AppHandle) {
     }
 }
 
-/// A folder was opened: its photos come first.
+/// A folder was opened: its photos come first, also those that were gone.
 pub fn opened(app: &AppHandle, folder: &Path) {
     if let Some(labels) = app.try_state::<Arc<Labels>>() {
+        labels.missing.lock().unwrap().retain(|p| !p.starts_with(folder));
         let mut first = labels.first.lock().unwrap();
         if first.as_deref() != Some(folder) {
             *first = Some(folder.to_path_buf());
@@ -124,7 +127,10 @@ fn look(app: &AppHandle, labels: &Labels) -> bool {
     let Some(index) = app.try_state::<Arc<Index>>() else { return false };
     labels.restart.store(false, Ordering::Relaxed);
     let first = labels.first.lock().unwrap().clone();
-    let pending = store::pending(&index, first.as_deref());
+    let pending: Vec<_> = {
+        let missing = labels.missing.lock().unwrap();
+        store::pending(&index, first.as_deref()).into_iter().filter(|(path, ..)| !missing.contains(path)).collect()
+    };
     if pending.is_empty() {
         return false;
     }
@@ -146,8 +152,15 @@ fn look(app: &AppHandle, labels: &Labels) -> bool {
             let _ = app.emit_to("main", PROGRESS_EVENT, Progress { done, total });
             send(app, &index, std::mem::take(&mut seen));
         }
-        // Not readable: left for the next pass, not stored as a photo
-        // without labels.
+        // Gone since the index read it (a disk that went away, a folder
+        // deleted): skipped until the folder is opened again or the next
+        // launch, not stored, so its photos are looked at once the disk is
+        // back. Unreadable
+        // otherwise: left for the next pass.
+        if !path.exists() {
+            labels.missing.lock().unwrap().insert(path);
+            continue;
+        }
         let Some(found) = classify(&path) else { continue };
         // Switched off meanwhile: nothing more goes into the cache.
         if !labels.enabled.load(Ordering::Relaxed) {
