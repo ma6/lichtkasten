@@ -54,6 +54,8 @@ export interface Settings {
   mapAllowed: boolean;
   /** Faces are looked for in the saved folders (#28); off until switched on. */
   faces: boolean;
+  /** Photos are found by what is in them (#84), with Vision on the Mac; on. */
+  labels: boolean;
 }
 
 const oneOf =
@@ -90,6 +92,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   slideCaptions: isBoolean,
   mapAllowed: isBoolean,
   faces: isBoolean,
+  labels: isBoolean,
 };
 
 /** Former settings, deleted from the store at launch. */
@@ -124,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slideCaptions: true,
   mapAllowed: false,
   faces: false,
+  labels: true,
 };
 
 export const settings = $state<Settings>(structuredClone(DEFAULT_SETTINGS));

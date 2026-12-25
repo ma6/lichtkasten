@@ -79,6 +79,13 @@ cargo test -- --ignored real_trash_round_trip   # echter Papierkorb, legt zurüc
 `timeline_timing` füllt einen Index auf der Platte kalt und warm und misst
 danach Abfrage und Einträge der Zeitleiste.
 
+Was die Inhaltserkennung (#84) in echten Fotos sieht und wie schnell (etwa
+25 Fotos pro Sekunde auf Apple Silicon):
+
+```sh
+LK_LABELS=<ordner> cargo test --release --lib labels_timing -- --ignored --nocapture
+```
+
 Oberfläche, mit 50.000 Einträgen: Sortieren, Suche, Layout und was ein
 Schwung Aufnahmedaten aus dem Index auslöst. `vitest.perf.config.js` nimmt
 Svelte wie in der App (Browser-Runtime), sonst wären `$state`-Proxys nicht
@@ -116,6 +123,7 @@ src/                     Oberfläche (SvelteKit, nur Client, kein SSR)
   routes/+page.svelte    Hauptfenster: Seitenleiste (Vibrancy), Startbildschirm, geöffneter Ordner
   lib/folder/            geöffneter Ordner (folder) und Ordnerbaum (tree): Zustand, Einlesen, Tastatur
   lib/grid/              Geometrie des Rasters: Spalten, sichtbare Zeilen, Scrollziel, Tasten
+  lib/search/            Suche nach Inhalt (#84): deutsche Namen der Vision-Begriffe (labels-de.txt), Treffer (labels.ts)
   routes/settings/       Einstellungsfenster (eigenes natives Fenster)
   routes/about/          „Über Lichtkasten“: Icon, Version, Links, Lizenz, Drittlizenzen
   lib/links.ts           Adressen außerhalb der App (GitHub, Website, Releases)
@@ -139,6 +147,7 @@ src-tauri/               Rust-Kern
   src/albums.rs          Alben (Liste aus dem Index, neue in state.json)
   src/collections.rs     Sammlungen aus vielen Ordnern: Zeitleiste, Fotos eines Orts oder einer Person
   src/faces/             Personen: Gesichter finden (macos.rs), Cache im Index (store.rs), Gruppen und Namen (people.rs), Ausgeblendete (hidden.rs, state.json)
+  src/labels/            Suche nach Inhalt (#84): Vision-Begriffe (macos.rs), Cache im Index (store.rs), Hintergrund-Worker (mod.rs)
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/intake/            Einsortieren: Ziel und Namen (plan.rs, rein), Aufnahmedatum (date.rs), Kopieren und Prüfen (run.rs), Einstellungen, Worker, Befehle (mod.rs), überwachte Ordner (watch.rs)
@@ -740,6 +749,24 @@ Person öffnet sich als Sammlung `person` mit ihren Gesichtern, für „Nicht
 diese Person“ im Kontextmenü. Einstellungen › Datenschutz schaltet `faces`
 und ruft `faces_enable`. `Entry.people` kommt aus dem Sidecar; die Suche
 (`filter.ts`) und die Infoleiste zeigen die Namen.
+
+**Suche nach Inhalt (#84,
+[Plan](plaene/inhalt-suchen.md)):** `src-tauri/src/labels/` lässt Vision
+(`VNClassifyImageRequest`) jedes Foto des Index ansehen, den offenen Ordner
+zuerst (`labels::opened` aus `scan_folder`), mit eigenem Thread niedriger
+Priorität wie bei den Gesichtern. Behalten wird ein Begriff, den Vision bei
+90 % Genauigkeit noch findet (`hasMinimumRecall(0.01, forPrecision: 0.9)`).
+Die Kennungen liegen in der Index-Tabelle `labels` (gültig, solange Größe
+und mtime zu `photos` passen) und kommen als `Entry.labels` mit dem Ordner,
+der Zeitleiste, Alben und Sammlungen. Neue Begriffe kommen über
+`index://updated`. Die Oberfläche übersetzt ein Suchwort über
+`src/lib/search/labels-de.txt` (deutsch, von Hand) und die Kennung selbst
+(englisch) in Kennungen (`labelsFor`): Ein Name trifft, wenn er mit dem Wort
+beginnt oder das Wort der Name mit Pluralendung ist. Neue Begriffe einer
+macOS-Version meldet der Test `the_german_table_has_every_label`; sie
+kommen dann in die Tabelle. Einstellung `labels` (Standard an,
+Einstellungen › Datenschutz) ruft `labels_enable`; aus löscht die Tabelle,
+und die Suche lässt `labels` weg.
 
 **Kontextmenüs:** Das Menü von WebKit erscheint nie: `+layout.svelte`
 fängt jedes `contextmenu` auf `window` ab. Was ein eigenes Menü hat, ruft

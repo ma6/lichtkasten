@@ -170,6 +170,8 @@
   /** The slideshow (#26) and where it starts. */
   let slideshow = $state<{ slides: Slide[]; start: number } | null>(null);
   let searchField = $state<HTMLInputElement>();
+  /** Photos are still being looked at for what is in them (#84). */
+  let recognising = $state(false);
 
   /** The six orders of the dropdown, as `key` or `key-desc`. */
   const SORT_CHOICES = ["name", "name-desc", "taken", "taken-desc", "size", "size-desc"] as const;
@@ -1697,6 +1699,7 @@
       listen("menu://save-folder", toggleSaved),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
+      listen<{ done: number; total: number }>("labels://progress", (event) => (recognising = event.payload.total > 0)),
       listen("menu://trash", () => void moveToTrash()),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
@@ -2040,6 +2043,7 @@
       {:else if folder.status === "done" && visible().length === 0}
         <div class="start">
           <p class="text-secondary">{t("search.none", { query: folder.query.trim() })}</p>
+          <p class="text-secondary" hidden={!(recognising && settings.labels)}>{t("search.recognising")}</p>
           <div class="actions">
             <button class="button" type="button" onclick={() => setQuery("")}>{t("search.clear")}</button>
           </div>

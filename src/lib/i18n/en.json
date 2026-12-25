@@ -258,9 +258,10 @@
   },
   "search": {
     "placeholder": "Search",
-    "label": "Search photos by name, tag or date (such as 2019 or 2019-07)",
+    "label": "Search photos by name, tag, place, content (such as dog) or date (such as 2019 or 2019-07)",
     "none": "No photos match “{query}”",
     "clear": "Clear Search",
+    "recognising": "Lichtkasten is still recognising what is in the photos. The search may find more later.",
     "shown": "{n} of {total}"
   },
   "tags": {
@@ -597,6 +598,11 @@
     "faces": {
       "label": "Recognise faces",
       "hint": "Lichtkasten looks for faces in your photo folders, only on your Mac. Turning it off deletes the faces found; names in sidecar files stay."
+    },
+    "labels": {
+      "label": "Recognise what is in photos",
+      "hint": "Lets the search find “dog”, “beach” or “snow” without tags. The image recognition of macOS runs only on your Mac; nothing is sent. Turning it off deletes what was recognised.",
+      "progress": "Recognised: {done} of {total} photos"
     }
   },
   "collage": {

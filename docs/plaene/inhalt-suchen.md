@@ -31,8 +31,9 @@ Zu `dog` gehören `canine`, `mammal` und `animal`.
 Kennung deutsche Namen und Synonyme zu (`dog: Hund, Hunde`). Die Datei ist
 von Hand übersetzt und eingecheckt. Die englischen Namen ergeben sich aus
 der Kennung selbst (`sunset_sunrise` wird zu „sunset sunrise“).
-`scripts/make-labels.swift` gibt die Kennungen der laufenden macOS-Version
-aus; ein Test prüft, dass die Tabelle jede Kennung genau einmal hat.
+Der Rust-Test `the_german_table_has_every_label` fragt Vision nach den
+Kennungen der laufenden macOS-Version und prüft, dass die Tabelle jede
+genau einmal hat.
 
 **Treffer.** Ein Suchwort trifft einen Begriff, wenn ein Wort seines Namens
 mit dem Suchwort beginnt („stra“ findet Strand) oder das Suchwort den Namen

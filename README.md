@@ -398,9 +398,19 @@ instant.
 
 The search field next to it (**Edit → Find**, ⌘F) narrows the grid while you
 type: it finds part of a file name, a tag, a person’s name, a word of the
-caption, or a date such as `2019`,
+caption, a place, what is in the photo (“dog”, “beach”, “snow”, in English
+or German), or a date such as `2019`,
 `2019-07` or `2019-07-14`. Several words must all match; case and accents
 don’t matter. Esc clears the search.
+
+Finding photos by what is in them needs no tags: in the background,
+Lichtkasten lets the image recognition built into macOS (Apple’s Vision
+framework) look at every photo it knows, the open folder first. It knows
+about 1,300 things, from “accordion” to “zucchini”, and names each one in
+English and German. A photo it has not looked at yet is not found this way;
+the first time, a large collection takes a while (on an Apple Silicon Mac
+about 25 photos a second, so 10,000 photos take about seven minutes). Turn
+it off under **Settings → Privacy**.
 
 Tick **Include subfolders** to see the photos of all folders inside the open
 one as well, grouped under a heading for each folder. Lichtkasten never
@@ -689,6 +699,11 @@ them together with the photos in the Finder.
   faces found (where they are and a
   fingerprint of each, to compare them) stay in the cache below, the names
   you give in the sidecar files. Turning it off deletes the faces found.
+- Recognising what is in your photos (for the search) is on from the start.
+  It uses the image recognition built into macOS and runs only on your Mac;
+  nothing is downloaded or sent. The results (words such as “dog” or
+  “beach” for each photo) stay in the cache below, never in your files.
+  Turn it off under **Settings → Privacy**; that deletes them.
 - Thumbnails and a search index (capture dates, places, tags and albums of
   the folders you open or save and of your photo folders, and what **Tidy Up** measured: sharpness,
   brightness and a fingerprint of each photo for finding similar ones,

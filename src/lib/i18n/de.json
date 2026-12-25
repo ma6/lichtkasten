@@ -261,6 +261,7 @@
     "label": "Fotos suchen nach Name, Tag oder Datum (z. B. 2019 oder 2019-07)",
     "none": "Keine Fotos zu „{query}“",
     "clear": "Suche löschen",
+    "recognising": "Lichtkasten erkennt noch, was auf den Fotos ist. Später findet die Suche vielleicht mehr.",
     "shown": "{n} von {total}"
   },
   "tags": {
@@ -597,6 +598,11 @@
     "faces": {
       "label": "Gesichter erkennen",
       "hint": "Lichtkasten sucht Gesichter in deinen Fotoordnern, nur auf deinem Mac. Ausschalten löscht die gefundenen Gesichter; Namen in den Begleitdateien bleiben."
+    },
+    "labels": {
+      "label": "Fotos nach Inhalt erkennen",
+      "hint": "Damit findet die Suche „Hund“, „Strand“ oder „Schnee“ auch ohne Tags. Die Bilderkennung von macOS läuft nur auf deinem Mac, nichts wird gesendet. Ausschalten löscht, was erkannt wurde.",
+      "progress": "Erkannt: {done} von {total} Fotos"
     }
   },
   "collage": {
