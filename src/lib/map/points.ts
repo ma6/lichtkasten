@@ -10,6 +10,23 @@ export interface MapPoint {
   place?: { en: string; de: string };
 }
 
+/** The name of its entry in a collection: its path below "/". */
+export function nameOf(point: Pick<MapPoint, "path">): string {
+  return point.path.replace(/^\/+/, "");
+}
+
+/** The fresh points, keeping the old list if nothing changed, so the map is not drawn again. */
+export function mergePoints(old: MapPoint[] | null, fresh: MapPoint[]): MapPoint[] {
+  const same =
+    old !== null &&
+    old.length === fresh.length &&
+    fresh.every((p, i) => {
+      const o = old[i];
+      return p.path === o.path && p.lat === o.lat && p.lon === o.lon && p.modified === o.modified && p.taken === o.taken;
+    });
+  return same ? old : fresh;
+}
+
 /** The name most of the points share (#85), in `lang`; null if none has one. */
 export function commonPlace(points: readonly Pick<MapPoint, "place">[], lang: string): string | null {
   const counts = new Map<string, number>();

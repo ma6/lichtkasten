@@ -33,6 +33,7 @@
     setCaption,
     openAlbum,
     openCollection,
+    setWithin,
     isVirtual,
     commonTags,
     movePhotos,
@@ -89,7 +90,7 @@
   } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
-  import MapView, { mapPosition, mapScrolledTo, startMapAt } from "$lib/components/MapView.svelte";
+  import MapView, { mapPosition, startMapAt, startMapAtPhoto } from "$lib/components/MapView.svelte";
   import { samePlace, type Place, type Screen, type Spot } from "$lib/nav/history";
   import { arrived, backTarget, describeWith, isCurrent, leave, startOver, takeBack } from "$lib/nav/nav.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
@@ -206,7 +207,7 @@
 
   /** ⌘F: to the search field, from the single view too. */
   function onFind() {
-    if (folder.status === "idle") return;
+    if (folder.status === "idle" || onMap) return;
     if (viewing) closeView();
     queueMicrotask(() => {
       searchField?.focus();
@@ -605,7 +606,9 @@
   function showFromTray(path: string) {
     const dir = path.slice(0, path.lastIndexOf("/")) || "/";
     const name = path.slice(path.lastIndexOf("/") + 1);
-    const inOpen = folder.status === "done" && folder.entries.some((e) => pathOf(e.name) === path);
+    const inOpen =
+      folder.status === "done" &&
+      folder.entries.some((e) => pathOf(e.name) === path && (folder.within?.has(e.name) ?? true));
     if (inOpen) {
       if (viewing || showing) leave();
       showing = null;
@@ -621,7 +624,7 @@
     }
   }
 
-  /** The open folder chosen again in the sidebar: its grid, out of the photo, the map or the people (#98). */
+  /** The open folder chosen again in the sidebar: its grid, out of the photo or the people (#98). */
   function showCurrent() {
     if (editing || !(viewing || showing || cleaning)) return;
     startOver();
@@ -632,8 +635,10 @@
 
   // --- Overviews (#31) -----------------------------------------------------
 
-  /** The map (#29) or the people (#28) instead of the content; opening anything else closes them. */
-  let showing = $state<"map" | "people" | null>(null);
+  /** The people (#28) instead of the content; opening anything else closes them. */
+  let showing = $state<"people" | null>(null);
+  /** The map (#29) is a collection like the timeline (#103), shown by MapView. */
+  const onMap = $derived(folder.collection?.kind === "map");
   $effect(() => {
     if (folder.status === "loading") untrack(() => (showing = null));
   });
@@ -641,7 +646,7 @@
   /** The overview shown, if any. */
   const overview = $derived<Overview | null>(
     showing ??
-      (folder.collection?.kind === "timeline" ? "timeline" : folder.collection?.kind === "day" ? "day" : null),
+      (folder.collection && folder.collection.kind !== "person" ? folder.collection.kind : null),
   );
 
   function openOverview(which: Overview) {
@@ -653,10 +658,11 @@
       today = new Date();
       void openCollection({ kind: "day", name: t("onThisDay.title") });
     }
-    else {
-      if (which === "map") mapFocus = null;
-      showing = which;
+    else if (which === "map") {
+      showing = null;
+      void openMap();
     }
+    else showing = which;
   }
 
   // --- People (#28) -----------------------------------------------------------
@@ -715,21 +721,28 @@
     announce(t("people.removed", { count: paths.size, n: formatNumber(paths.size, i18n.locale) }));
   }
 
+  /** Edge of the thumbnails beside the map and in the strip below it. */
+  const MAP_CELL = 110;
+  const STRIP_CELL = 80;
+  /** Where the grid remembers its place: every collection is in "/". */
+  const gridPlace = $derived(folder.collection ? `/ ${folder.collection.kind}` : folder.path);
+
+  /** Counts up to have the map start anew where startMapAt says. */
+  let mapVisit = $state(0);
+
+  /** The map's photos (#103), unless they are open already. */
+  async function openMap() {
+    if (!onMap) await openCollection({ kind: "map", name: t("map.title") });
+  }
+
   /** The big map at a place (from the small map in the details, #48). */
-  let mapFocus = $state<{ lat: number; lon: number } | null>(null);
   function showPlace(lat: number, lon: number) {
     if (editing || cleaning) return;
     leave();
     if (viewing) closeView();
-    mapFocus = { lat, lon };
-    showing = "map";
-  }
-
-  /** Photos from the map as a collection; with `path`, that one large. */
-  async function openPlace(paths: string[], path?: string) {
-    const step = leave();
-    await openCollection({ kind: "place", name: t("map.place"), paths }, path);
-    if (path !== undefined && folder.selected !== null && isCurrent(step)) viewing = true;
+    startMapAtPhoto(lat, lon);
+    mapVisit++;
+    void openMap();
   }
 
   /** In the timeline, an album and the like: the photo's own folder, with it selected. */
@@ -1555,10 +1568,14 @@
       void popup(
         [
           { text: t("menu.selectAll"), enabled: folder.entries.length > 0, accelerator: "CmdOrCtrl+A", action: onSelectAll },
-          SEPARATOR,
-          { text: t("menu.larger"), accelerator: "CmdOrCtrl+=", action: () => onZoom("in") },
-          { text: t("menu.smaller"), accelerator: "CmdOrCtrl+-", action: () => onZoom("out") },
-          { text: t("menu.defaultSize"), accelerator: "CmdOrCtrl+0", action: () => onZoom("actual") },
+          ...(onMap
+            ? []
+            : [
+                SEPARATOR,
+                { text: t("menu.larger"), accelerator: "CmdOrCtrl+=", action: () => onZoom("in") },
+                { text: t("menu.smaller"), accelerator: "CmdOrCtrl+-", action: () => onZoom("out") },
+                { text: t("menu.defaultSize"), accelerator: "CmdOrCtrl+0", action: () => onZoom("actual") },
+              ]),
           ...(isVirtual()
             ? []
             : [
@@ -1676,8 +1693,6 @@
         return t("timeline.note");
       case "day":
         return t("onThisDay.note");
-      case "place":
-        return t("map.placeNote");
       case "person":
         return t("people.note");
       default:
@@ -1711,10 +1726,11 @@
 
   // --- Back (#97) ---------------------------------------------------------
 
-  /** What the folder state holds, also while the map or the people cover it. */
+  /** What the folder state holds, also while the people cover it. */
   function placeBelow(): Place {
     if (folder.status === "idle") return { kind: "start" };
     if (folder.album) return { kind: "album", id: folder.album.id, name: folder.album.name };
+    if (onMap) return { kind: "map" };
     if (folder.collection) return { kind: "collection", collection: folder.collection };
     return { kind: "folder", path: folder.path };
   }
@@ -1730,7 +1746,7 @@
     const spot = here();
     const { kind } = spot.place;
     const name =
-      kind === "map" || kind === "people"
+      kind === "people" || (kind === "map" && spot.view === "grid")
         ? t(`${kind}.title`)
         : kind === "start"
           ? ""
@@ -1743,8 +1759,9 @@
       selected: folder.selected,
       chosen: folder.chosen,
       query: folder.query,
-      top: spot.place.kind === "map" ? mapScrolledTo() : (photoGrid?.scrolledTo() ?? 0),
+      top: photoGrid?.scrolledTo() ?? 0,
       map: mapPosition(),
+      within: folder.within,
     };
   });
 
@@ -1814,12 +1831,14 @@
     const { place } = screen;
     const leafed = viewing && !showing && screen.view === "grid";
     cleaning = null;
-    if (place.kind === "map" || place.kind === "people") {
+    if (place.kind === "people") {
       viewing = false;
-      mapFocus = null;
-      if (place.kind === "map") startMapAt(screen.map, screen.top);
       showing = place.kind;
       return;
+    }
+    if (place.kind === "map") {
+      startMapAt(screen.map);
+      mapVisit++;
     }
     const still = folder.status === "done" && samePlace(placeBelow(), place);
     showing = null;
@@ -1828,9 +1847,11 @@
       if (place.kind === "start") closeFolder();
       else if (place.kind === "folder") await openFolder(place.path);
       else if (place.kind === "album") await openAlbum(albums.list.find((a) => a.id === place.id) ?? place);
+      else if (place.kind === "map") await openMap();
       else await openCollection(place.collection);
       if (!(await allRead(step))) return;
     }
+    if (place.kind === "map") setWithin(screen.within);
     if (folder.query !== screen.query) setQuery(screen.query);
     // Back from a photo to its own grid: the one shown last stays selected.
     if (!(still && leafed)) {
@@ -1845,7 +1866,7 @@
     }
     viewing = false;
     const stayed = photoGrid;
-    returnGridTo(folder.path, screen.top);
+    returnGridTo(gridPlace, screen.top);
     await tick();
     if (!isCurrent(step)) return;
     if (stayed && stayed === photoGrid) stayed.scrollBackTo(screen.top);
@@ -1868,7 +1889,7 @@
       singleView?.zoomStep(step);
       return;
     }
-    if (folder.status === "idle") return;
+    if (folder.status === "idle" || onMap) return;
     const factor = step === "in" ? 1.25 : step === "out" ? 0.8 : 0;
     const size = factor === 0 ? CELL_DEFAULT : clampCell(Math.round(settings.thumbSize * factor));
     if (size === settings.thumbSize) return;
@@ -1908,7 +1929,7 @@
       listen(PHOTO_FOLDERS_EVENT, () => {
         void loadPhotoFolders();
         // A folder more or less in the timeline (#31, #47).
-        if (overview === "timeline") void refreshFolder();
+        if (overview === "timeline" || overview === "map") void refreshFolder();
       }),
       listen("menu://open-settings", openSettings),
       listen("menu://open-about", openAbout),
@@ -1998,6 +2019,57 @@
   // updater.beforeRestart = async () => { await save(); };
 </script>
 
+<!-- The photos of the open folder or collection: the usual grid, the one
+     beside the map, the strip below it. -->
+{#snippet grid(entries: Entry[], strip = false, onpoint?: (name: string | null) => void)}
+  <PhotoGrid
+    bind:this={photoGrid}
+    path={folder.path}
+    place={gridPlace}
+    {entries}
+    selection={selection()}
+    cell={strip ? STRIP_CELL : onMap ? MAP_CELL : settings.thumbSize}
+    padding={onMap ? 4 : undefined}
+    {strip}
+    {onpoint}
+    label={t("folder.listLabel", { name: folder.name })}
+    onselect={setSelection}
+    onopen={openView}
+    pending={folder.pending}
+    writable={folder.writable}
+    onrate={(stars, names) => void rateAndTell(stars, names)}
+    onmenu={onGridMenu}
+    headings={folder.deep}
+    rootLabel={folder.name}
+    groupOf={byMonth ? monthKey : byYear ? yearKey : undefined}
+    groupLabel={byYear ? yearHeading : monthHeading}
+    scrubber={byMonth}
+    {renaming}
+    onrenamed={(name, stem) => void onRenamed(name, stem)}
+    ondropfolder={(names, target) => void moveAndTell(names, target)}
+    oncopyfolder={(names, target) => void copyPathsAndTell(names.map(pathOf), target)}
+    ontray={(names) => void trayAndTell(names)}
+    ondropalbum={(names, id) => {
+      const album = albums.list.find((a) => a.id === id);
+      if (album) void albumAndTell(names.map(pathOf), album);
+    }}
+  />
+{/snippet}
+
+{#snippet info()}
+  {#if settings.showInfo}
+    <PhotoInfo
+      path={folder.selected ? pathOf(folder.selected) : ""}
+      entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
+      {tagging}
+      {captioning}
+      note={folder.chosen.size > 1 ? chosenText() : undefined}
+      onshowplace={showPlace}
+      onshowperson={openPerson}
+    />
+  {/if}
+{/snippet}
+
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")} data-drag-scroll="">
     <div class="titlebar" data-tauri-drag-region></div>
@@ -2052,11 +2124,7 @@
       <p class="drop-notice" role="status">{dropNotice}</p>
     {/if}
 
-    {#if showing === "map"}
-      {#key mapFocus}
-        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} {...backProps} />
-      {/key}
-    {:else if showing === "people"}
+    {#if showing === "people"}
       <PeopleView onopen={openPerson} onname={nameFaces} {...backProps} />
     {:else if folder.status === "idle"}
       <ViewHead {...backProps} />
@@ -2167,6 +2235,16 @@
         ontrim={trimAndTell}
         ontrimmable={(ok) => (videoTrimmable = ok)}
       />
+    {:else if onMap}
+      {#key mapVisit}
+        <MapView
+          photos={grid}
+          {info}
+          chosen={folder.chosen.size > 1 ? chosenText() : undefined}
+          onmoved={() => photoGrid?.scrollBackTo(0)}
+          {...backProps}
+        />
+      {/key}
     {:else}
       <ViewHead
         title={folder.name}
@@ -2263,45 +2341,8 @@
         </div>
       {:else}
         <div class="grid-body">
-          <PhotoGrid
-            bind:this={photoGrid}
-            path={folder.path}
-            entries={visible()}
-            selection={selection()}
-            cell={settings.thumbSize}
-            label={t("folder.listLabel", { name: folder.name })}
-            onselect={setSelection}
-            onopen={openView}
-            pending={folder.pending}
-            writable={folder.writable}
-            onrate={(stars, names) => void rateAndTell(stars, names)}
-            onmenu={onGridMenu}
-            headings={folder.deep}
-            rootLabel={folder.name}
-            groupOf={byMonth ? monthKey : byYear ? yearKey : undefined}
-            groupLabel={byYear ? yearHeading : monthHeading}
-            scrubber={byMonth}
-            {renaming}
-            onrenamed={(name, stem) => void onRenamed(name, stem)}
-            ondropfolder={(names, target) => void moveAndTell(names, target)}
-            oncopyfolder={(names, target) => void copyPathsAndTell(names.map(pathOf), target)}
-            ontray={(names) => void trayAndTell(names)}
-            ondropalbum={(names, id) => {
-              const album = albums.list.find((a) => a.id === id);
-              if (album) void albumAndTell(names.map(pathOf), album);
-            }}
-          />
-          {#if settings.showInfo}
-            <PhotoInfo
-              path={folder.selected ? pathOf(folder.selected) : ""}
-              entry={folder.entries.find((e) => e.name === folder.selected) ?? null}
-              {tagging}
-              {captioning}
-              note={folder.chosen.size > 1 ? chosenText() : undefined}
-              onshowplace={showPlace}
-              onshowperson={openPerson}
-            />
-          {/if}
+          {@render grid(visible())}
+          {@render info()}
         </div>
       {/if}
     {/if}

@@ -1,11 +1,11 @@
 <script lang="ts" module>
   /** Where the grid was scrolled when it went away (for the single view),
    * so it comes back at the same place. */
-  let left: { path: string; top: number } | null = null;
+  let left: { place: string; top: number } | null = null;
 
-  /** Where the grid of `path` starts when it comes back (#97). */
-  export function returnGridTo(path: string, top: number): void {
-    left = { path, top };
+  /** Where the grid of `place` starts when it comes back (#97). */
+  export function returnGridTo(place: string, top: number): void {
+    left = { place, top };
   }
 </script>
 
@@ -46,6 +46,8 @@
   interface Props {
     /** Folder path the entries are in. */
     path: string;
+    /** What is shown, if the path does not tell: every collection is in "/". */
+    place?: string;
     entries: Entry[];
     /** The selected photos and the current one (grid/selection.ts). */
     selection: Selection;
@@ -85,10 +87,17 @@
     ontray?: (names?: string[]) => void;
     /** Photos dropped on an album in the sidebar (#19). */
     ondropalbum?: (names: string[], id: string) => void;
+    /** Room around the photos, in CSS pixels. */
+    padding?: number;
+    /** All in one row that scrolls sideways, below the map (#103): for a few hundred photos at most. */
+    strip?: boolean;
+    /** The photo under the pointer, or none (#101). */
+    onpoint?: (name: string | null) => void;
   }
 
   let {
     path,
+    place = path,
     entries,
     selection,
     cell,
@@ -110,6 +119,9 @@
     oncopyfolder = () => {},
     ontray = () => {},
     ondropalbum = () => {},
+    padding = 32,
+    strip = false,
+    onpoint,
   }: Props = $props();
 
   // --- Renaming (#27) -----------------------------------------------------
@@ -179,8 +191,7 @@
   const selected = $derived(selection.selected);
   const names = $derived(entries.map((e) => e.name));
 
-  /** Same as --space-6 and --space-1 in tokens.css; the layout needs numbers. */
-  const PADDING = 32;
+  /** Same as --space-1 in tokens.css; the layout needs numbers. */
   const GAP = 4;
   /** Rows rendered above and below the screen. */
   const BUFFER = 2;
@@ -214,10 +225,12 @@
   /** The timeline (#31): larger month headings that stay at the top (#67). */
   const months = $derived(groupOf !== undefined);
   const headingHeight = $derived(months ? MONTH_HEADING_HEIGHT : HEADING_HEIGHT);
-  const layout = $derived(sectionLayout(Math.max(0, outerWidth - 2 * PADDING), cell, GAP, groups, grouped, headingHeight));
+  /** A strip is a grid just wide enough for everything in one row. */
+  const innerWidth = $derived(strip ? Math.max(1, entries.length) * (cell + GAP) - GAP : Math.max(0, outerWidth - 2 * padding));
+  const layout = $derived(sectionLayout(innerWidth, cell, GAP, groups, grouped, headingHeight));
   const headingRows = $derived(months ? layout.list.filter((r) => r.heading !== null) : []);
-  const sticky = $derived(months ? stickyHeading(headingRows, scrollTop - PADDING) : null);
-  const range = $derived(visibleRows(scrollTop - PADDING, viewport, layout, BUFFER));
+  const sticky = $derived(months ? stickyHeading(headingRows, scrollTop - padding) : null);
+  const range = $derived(visibleRows(scrollTop - padding, viewport, layout, BUFFER));
   // Nothing before the grid knows its size: with a width of 0 it would
   // ask for hundreds of thumbnails for cells one pixel wide.
   const measured = $derived(outerWidth > 0 && viewport > 0);
@@ -345,13 +358,13 @@
   let before = 0;
   const PLACING_MS = 1500;
   onDestroy(() => {
-    left = { path, top: scrollTop };
+    left = { place, top: scrollTop };
   });
 
-  function place(index: number, current: typeof layout, height: number) {
+  function putAt(index: number, current: typeof layout, height: number) {
     if (!scroller) return;
     const from = scroller.scrollTop || before;
-    const target = index < 0 ? from : returnScrollTop(index, from - PADDING, height, current) + PADDING;
+    const target = index < 0 ? from : returnScrollTop(index, from - padding, height, current) + padding;
     if (Math.abs(scroller.scrollTop - target) > 1) scroller.scrollTop = Math.max(0, target);
     scrollTop = scroller.scrollTop;
   }
@@ -366,7 +379,7 @@
     // Once more after the browser laid it out, for what no effect sees.
     const settle = () => {
       if (!placing || performance.now() > placingUntil) return;
-      place(selectedIndex, layout, viewport);
+      putAt(selectedIndex, layout, viewport);
       requestAnimationFrame(settle);
     };
     requestAnimationFrame(settle);
@@ -379,7 +392,8 @@
 
   /** Back to this place (#97), for a grid that stayed while its photos changed. */
   export function scrollBackTo(top: number): void {
-    startPlacing(top);
+    if (strip) scroller?.scrollTo({ left: 0 });
+    else startPlacing(top);
   }
 
   /** The user scrolls, clicks or types: the grid is theirs now. */
@@ -396,9 +410,13 @@
     if (!scroller || height === 0 || outerWidth === 0) return;
     untrack(() => {
       if (!scroller) return;
-      if (placing && placingUntil === 0) startPlacing(left?.path === path ? left.top : 0);
+      if (strip) {
+        document.getElementById(`photo-${index}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return;
+      }
+      if (placing && placingUntil === 0) startPlacing(left?.place === place ? left.top : 0);
       if (placing && performance.now() <= placingUntil) {
-        place(index, current, height);
+        putAt(index, current, height);
         return;
       }
       placing = false;
@@ -406,8 +424,8 @@
       const top = scroller.scrollTop;
       // In the first row, show the padding above it too.
       const first = photoRowOf(current, index) === 0;
-      const target = first ? 0 : scrollTopFor(index, top - PADDING, height, current, months ? headingHeight : 0) + PADDING;
-      if (first ? top > PADDING : Math.abs(target - top) > 1) scroller.scrollTop = target;
+      const target = first ? 0 : scrollTopFor(index, top - padding, height, current, months ? headingHeight : 0) + padding;
+      if (first ? top > padding : Math.abs(target - top) > 1) scroller.scrollTop = target;
     });
   });
 
@@ -454,6 +472,10 @@
     }
     const index = names.indexOf(cell.dataset.name);
     onselect(click(selection, names, index, { toggle: event.metaKey, extend: event.shiftKey }));
+  }
+
+  function nameAt(event: Event): string | null {
+    return (event.target as Element).closest<HTMLElement>("[data-name]")?.dataset.name ?? null;
   }
 
   function ondblclick(event: MouseEvent) {
@@ -504,7 +526,7 @@
 </script>
 
 <div
-  class={["grid", { dragging: drag.source !== null }]}
+  class={["grid", { dragging: drag.source !== null, strip }]}
   role="grid"
   tabindex="0"
   aria-label={label}
@@ -522,6 +544,8 @@
   {onpointerdown}
   {oncontextmenu}
   {onkeydown}
+  onpointerover={onpoint && ((event) => onpoint(nameAt(event)))}
+  onpointerleave={onpoint && (() => onpoint(null))}
 >
   {#if sticky}
     <!-- The month at the top (#67); the real heading is in the grid. -->
@@ -531,7 +555,7 @@
       </div>
     </div>
   {/if}
-  <div class="canvas" style:height="{layout.height + 2 * PADDING}px">
+  <div class="canvas" style:height="{layout.height + 2 * padding}px" style:width={strip ? `${innerWidth + 2 * padding}px` : undefined}>
     {#each shownRows as { row, r } (row)}
       {#if r.heading !== null}
         <div
@@ -539,7 +563,7 @@
           role="row"
           aria-rowindex={row + 1}
           style:height="{r.height}px"
-          style:transform="translateY({PADDING + r.top}px)"
+          style:transform="translateY({padding + r.top}px)"
         >
           <div role="rowheader"><h2 class="selectable">{headingText(r.heading)}</h2></div>
         </div>
@@ -548,7 +572,8 @@
         class="row"
         role="row"
         aria-rowindex={row + 1}
-        style:transform="translateY({PADDING + r.top}px)"
+        style:left="{padding}px"
+        style:transform="translateY({padding + r.top}px)"
         style:grid-template-columns="repeat({layout.cols}, {layout.size}px)"
         style:height="{layout.size}px"
       >
@@ -674,6 +699,13 @@
     contain: strict;
   }
 
+  /* As tall as its row, and a scroll bar below it where the system shows one. */
+  .grid.strip {
+    flex: none;
+    overflow: auto hidden;
+    contain: layout paint style;
+  }
+
   .canvas {
     position: relative;
   }
@@ -681,7 +713,6 @@
   .row {
     position: absolute;
     top: 0;
-    left: var(--space-6);
     display: grid;
     gap: var(--space-1);
     will-change: transform;

@@ -626,13 +626,23 @@ beides). Vor der Zustimmung (`mapAllowed`, Einstellungen › Datenschutz,
 `PrivacySection`) wird nichts geladen. `map_points` liefert die Fotos der
 Fotoordner mit Ort aus dem Index (ohne 0/0 und ungültige Werte).
 Bündel macht die GeoJSON-Quelle selbst (`cluster: true`); ein Klick zoomt
-mit `getClusterExpansionZoom`. Der Streifen unten zeigt die Fotos im
-Ausschnitt (`pointsIn`, neueste zuerst, höchstens 200) und funktioniert
-auch ohne Netz. „Im Raster zeigen“ öffnet sie als Sammlung `place`
-(`collection_entries`); „‹ Zurück zur Karte“ im Kopf der Sammlung zeigt
-die Karte wieder, und zwar dort, wo sie war (`lastView` im Modul-Skript von
-`MapView`). Die Karte ersetzt den Inhalt (`showing`), bis etwas anderes
-geöffnet wird. Farben bekommt MapLibre als `rgb(…)` über `tokenColour`
+mit `getClusterExpansionZoom`.
+
+Die Karte ist eine Sammlung wie die Zeitleiste (`Collection.kind: "map"`,
+#103). `openCollection` liest zuerst die Orte (`folder.points`), dann die
+Einträge dazu (`collection_entries`). Der Ausschnitt steht als Namensmenge
+in `folder.within`: `MapView` setzt ihn nach jeder Bewegung mit `setWithin`,
+`visible()` filtert damit, und die Auswahl behält nur, was noch zu sehen
+ist. Auswahl, Sterne, Kontextmenü, Ziehen und Menübefehle sind dadurch
+dieselben wie überall. Ohne Netz oder Zustimmung bleibt `within` `null`, und
+alle Fotos sind da. Das Raster kommt als Snippet `grid` aus `+page.svelte`:
+in der Anordnung „Raster“ (`mapLayout: "grid"`, #102) neben der Karte, in
+„Streifen“ mit `strip` als eine Zeile mit den neuesten 200. Die Markierung
+(#101) ist ein `Marker` am Ort des Fotos unter dem Zeiger, sonst des
+ausgewählten. „Zurück“ stellt Kartenausschnitt (`lastView` im Modul-Skript
+von `MapView`), `within`, Auswahl und Scrollstelle wieder her.
+
+Farben bekommt MapLibre als `rgb(…)` über `tokenColour`
 (`style.ts`): Der Akzent von macOS ist `color-mix()` und käme sonst als
 `color(srgb …)` an, das MapLibre nicht liest.
 
@@ -641,7 +651,7 @@ nur mit derselben Zustimmung `mapAllowed` (vorher ein Knopf „Karte
 laden“). Nicht bedienbar (`interactive: false`), Zoom `PLACE_ZOOM`; beim
 Fotowechsel nur `jumpTo` und `setData`. Ohne Netz blendet sie sich aus. Ein
 Klick ruft `onshowplace` → `showPlace` in `+page.svelte`, das die große
-Karte mit `focus` öffnet.
+Karte mit `startMapAtPhoto` dort öffnet.
 
 **Collage (#30):** `CollageDialog.svelte` baut die Vorschau aus
 Vorschaubildern mit `collageCells` (`src/lib/edit/collage.ts`); dieselbe

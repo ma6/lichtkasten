@@ -306,15 +306,18 @@ your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. With the map come the photos
 in the part of it you see, newest first. The switch at the top chooses how:
 
-- **Map**: a large map with a strip of the newest 200 photos below it.
-- **Photos**: all of the photos in a grid, with a smaller map beside it (above
+- **Strip**: a large map with the newest 200 photos in a row below it.
+- **Grid**: all of the photos in a grid, with a smaller map beside it (above
   it in a narrow window). Move the map to choose the area.
 
 Point at a photo, or move to it with the keyboard, and a mark with the name
-of the place shows where it was taken, also inside a circle. Click a photo
-to see it large, or choose **Show in Grid** for all the usual tools;
-**Back** takes you back to where you were on the map. Phones usually save
-the place with a photo; many cameras don’t.
+of the place shows where it was taken, also inside a circle. Apart from
+that, the photos work as in the timeline: click to select, with ⌘ or ⇧ for
+several, then give stars, drag them to a folder or an album, or right-click
+for more. Double-click a photo to see it large; **Back** takes you back to
+where you were on the map. When you move the map, photos that leave it are
+no longer selected. Phones usually save the place with a photo; many
+cameras don’t.
 
 For photos with a place, Lichtkasten also knows the name of the town,
 region and country, without the internet: they come from a list of about

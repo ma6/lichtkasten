@@ -586,16 +586,12 @@
     "inView": "{n} photos in this part of the map",
     "inView_one": "1 photo in this part of the map",
     "more": "newest {n} shown",
-    "showInGrid": "Show in Grid",
-    "place": "Photos from the Map",
     "label": "Map with your photos",
-    "strip": "Photos in this part of the map",
-    "layout": "Layout",
+    "layout": "Photo layout",
     "layouts": {
-      "map": "Map",
-      "photos": "Photos"
+      "strip": "Strip",
+      "grid": "Grid"
     },
-    "placeNote": "Photos from the part of the map you chose",
     "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place."
   },
   "privacy": {

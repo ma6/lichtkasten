@@ -2,6 +2,7 @@
 // the photos in batches over a Channel; nothing is copied or imported.
 
 import { onThisDay } from "$lib/timeline";
+import { mergePoints, nameOf, type MapPoint } from "$lib/map/points";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
 import { filterEntries } from "./filter";
@@ -90,16 +91,21 @@ const INDEX_GATHER_MS = 250;
 let gathered: { key: string; entries: IndexUpdate["entries"] }[] = [];
 let gatherTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** The timeline and the map show all photos of the photo folders, by date. */
+function showsAll(): boolean {
+  return folder.collection?.kind === "timeline" || folder.collection?.kind === "map";
+}
+
 /** Which grid an update was meant for: news for another one is dropped. */
 function gridKey(): string {
-  return folder.collection?.kind === "timeline" ? "timeline" : `${folder.path}\n${folder.deep}`;
+  return showsAll() ? (folder.collection?.kind as string) : `${folder.path}\n${folder.deep}`;
 }
 
 /** `index://updated`: applied when it is about the open folder, or with subfolders (#14) one below it. */
 export function onIndexUpdated(update: IndexUpdate): void {
   let entries: IndexUpdate["entries"];
-  if (folder.collection?.kind === "timeline") {
-    // New photos in the saved folders: read the timeline again, calmly.
+  if (showsAll()) {
+    // New photos in the saved folders: read them again, calmly.
     const prefix = subfolderPrefix("/", update.folder) ?? "";
     entries = update.entries.map((e) => ({ ...e, name: prefix + e.name }));
     if (timelineTimer === undefined) {
@@ -198,20 +204,24 @@ class FolderState {
   deep = $state(false);
   /** An album is shown instead of a folder (#19): `path` is then "/". */
   album = $state<{ id: string; name: string } | null>(null);
-  /** The timeline, a place or a person instead of a folder (#31, #29, #28): `path` is "/". */
+  /** The timeline, the map or a person instead of a folder (#31, #103, #28): `path` is "/". */
   collection = $state<Collection | null>(null);
+  /** On the map (#103): where the photos were taken. */
+  points = $state.raw<MapPoint[] | null>(null);
+  /** On the map: the names of the photos in the part of it shown; null for all. */
+  within = $state.raw<ReadonlySet<string> | null>(null);
 }
 
 export const folder = new FolderState();
 
 /**
  * Photos from many folders shown as one (#31, #29, #28), as an album is:
- * the timeline of the saved folders, the photos of a place on the map, the
- * photos of a person. `paths` for a place or a person.
+ * the timeline of the saved folders, their photos with a place on the map,
+ * the photos of a person. `paths` for a person.
  */
 export type Collection = {
   /** `day`: "On This Day" (#83), the photos of today's day in earlier years. */
-  kind: "timeline" | "place" | "person" | "day";
+  kind: "timeline" | "map" | "person" | "day";
   name: string;
   paths?: string[];
   /** A person's faces, for "Not This Person" (#28). */
@@ -234,8 +244,12 @@ const ordered = $derived.by(() => {
   const sorted = sortEntries(folder.entries, folder.sort);
   return folder.deep ? groupByDir(sorted) : sorted;
 });
-/** Apart from `ordered`, so typing in the search field does not sort again (#87). */
-const shown = $derived(filterEntries(ordered, folder.query, appSettings.labels));
+/** Apart from `ordered`, so neither moving the map nor typing in the search field sorts again (#87). */
+const inReach = $derived.by(() => {
+  const { within } = folder;
+  return within === null ? ordered : ordered.filter((e) => within.has(e.name));
+});
+const shown = $derived(filterEntries(inReach, folder.query, appSettings.labels));
 
 /** The photos in grid order, after sorting (#13) and searching (#17). */
 export function visible(): Entry[] {
@@ -307,6 +321,23 @@ export async function setSort(order: SortOrder): Promise<void> {
 /** Narrows the grid (#17); the selection keeps only what is still shown. */
 export function setQuery(query: string): void {
   folder.query = query;
+  keepShown();
+}
+
+/**
+ * The map shows another part (#103): the grid keeps its photos, and the
+ * selection only those. False if they are the same as before.
+ */
+export function setWithin(names: ReadonlySet<string> | null): boolean {
+  const before = folder.within;
+  if (before === names) return false;
+  if (before && names && before.size === names.size && [...names].every((n) => before.has(n))) return false;
+  folder.within = names;
+  keepShown();
+  return true;
+}
+
+function keepShown(): void {
   const names = new Set(visibleNames());
   const chosen = new Set([...folder.chosen].filter((n) => names.has(n)));
   if (chosen.size === folder.chosen.size && (folder.selected === null || names.has(folder.selected))) return;
@@ -350,6 +381,8 @@ export async function openFolder(path: string, options: { keepSelection?: boolea
     deep: again ? folder.deep : (sessionDeep.get(path) ?? false),
     album: null,
     collection: null,
+    points: null,
+    within: null,
   });
   if (!isTauri()) return;
   if (!again) await loadFolderSettings(path, mine);
@@ -492,6 +525,8 @@ export function closeFolder(): void {
     reason: null,
     album: null,
     collection: null,
+    points: null,
+    within: null,
   });
 }
 
@@ -947,6 +982,9 @@ function renameLocally(from: string, to: string) {
     anchor: swap(folder.anchor),
   });
   folder.pending = new Set([...folder.pending].map((n) => swap(n) as string));
+  // On the map it stays where it was taken.
+  if (folder.within?.has(from)) folder.within = new Set([...folder.within].map((n) => swap(n) as string));
+  if (folder.points) folder.points = folder.points.map((p) => (nameOf(p) === from ? { ...p, path: `/${to}` } : p));
 }
 
 /** Gives photo `name` the file name `newName` (same extension); ⌘Z takes it back. */
@@ -1060,6 +1098,8 @@ export async function openAlbum(album: { id: string; name: string }): Promise<vo
     deep: true,
     album,
     collection: null,
+    points: null,
+    within: null,
   });
   const entries = isTauri() ? await invoke<Entry[]>("album_entries", { id: album.id }) : [];
   if (mine !== generation) return;
@@ -1087,8 +1127,17 @@ async function refreshAlbum(): Promise<void> {
 /** Where the timeline starts: newest first, by month. */
 const TIMELINE_SORT: SortOrder = { key: "taken", desc: true };
 
+/** The map's photos (#103): their places first, so the map need not wait for the entries. */
+async function mapEntries(mine: number): Promise<Entry[]> {
+  const points = mergePoints(folder.points, await invoke<MapPoint[]>("map_points"));
+  if (mine !== generation) return [];
+  folder.points = points;
+  return invoke<Entry[]>("collection_entries", { paths: points.map((p) => p.path) });
+}
+
 function collectionEntries(collection: Collection): Promise<Entry[]> {
   if (!isTauri()) return Promise.resolve([]);
+  if (collection.kind === "map") return mapEntries(generation);
   if (collection.kind === "day")
     return invoke<Entry[]>("timeline_entries").then((all) => onThisDay(all, new Date()).flatMap((y) => y.entries));
   return collection.kind === "timeline"
@@ -1098,14 +1147,14 @@ function collectionEntries(collection: Collection): Promise<Entry[]> {
 
 /**
  * Shows a collection. The timeline is sorted by date with a heading per
- * month; a place or a person is grouped by folder, as an album is.
+ * month, the map's photos by date without; a person is grouped by folder,
+ * as an album is.
  */
-export async function openCollection(collection: Collection, select?: string): Promise<void> {
+export async function openCollection(collection: Collection): Promise<void> {
   const mine = ++generation;
   if (isTauri()) void invoke("cancel_scan");
-  const timeline = collection.kind === "timeline";
   // "On This Day" goes by date too, with a heading per year.
-  const dated = timeline || collection.kind === "day";
+  const dated = collection.kind !== "person";
   Object.assign(folder, {
     status: "loading",
     path: "/",
@@ -1125,15 +1174,14 @@ export async function openCollection(collection: Collection, select?: string): P
     deep: !dated,
     album: null,
     collection,
+    points: null,
+    within: null,
   });
   const entries = await collectionEntries(collection);
   if (mine !== generation) return;
   folder.entries = sortByName(entries);
   countKinds(entries);
   folder.status = "done";
-  // A photo from the map strip (#29): its name is its path below "/".
-  const name = select?.replace(/^\/+/, "");
-  if (name && entries.some((e) => e.name === name)) setSelection({ selected: name, chosen: new Set([name]), anchor: name });
 }
 
 async function refreshCollection(): Promise<void> {

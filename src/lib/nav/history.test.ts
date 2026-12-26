@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SCREENS_MAX, pop, push, sameSpot, type Place, type Screen } from "./history";
 
 const screen = (place: Place, view: Screen["view"] = "grid", selected: string | null = null): Screen => ({
-  place, view, selected, name: "", chosen: new Set(), query: "", top: 0, map: null,
+  place, view, selected, name: "", chosen: new Set(), query: "", top: 0, map: null, within: null,
 });
 const folder = (path: string, view: Screen["view"] = "grid", selected: string | null = null) =>
   screen({ kind: "folder", path }, view, selected);

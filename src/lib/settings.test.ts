@@ -23,8 +23,8 @@ describe("settings", () => {
   });
 
   it("knows the two layouts of the map and starts with the large map", () => {
-    expect(DEFAULT_SETTINGS.mapLayout).toBe("map");
-    expect(isValid("mapLayout", "photos")).toBe(true);
+    expect(DEFAULT_SETTINGS.mapLayout).toBe("strip");
+    expect(isValid("mapLayout", "grid")).toBe(true);
     expect(isValid("mapLayout", "list")).toBe(false);
   });
 });

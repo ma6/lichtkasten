@@ -586,16 +586,12 @@
     "inView": "{n} Fotos in diesem Ausschnitt",
     "inView_one": "1 Foto in diesem Ausschnitt",
     "more": "die neuesten {n} gezeigt",
-    "showInGrid": "Im Raster zeigen",
-    "place": "Fotos von der Karte",
     "label": "Karte mit deinen Fotos",
-    "strip": "Fotos in diesem Ausschnitt",
-    "layout": "Darstellung",
+    "layout": "Anordnung der Fotos",
     "layouts": {
-      "map": "Karte",
-      "photos": "Fotos"
+      "strip": "Streifen",
+      "grid": "Raster"
     },
-    "placeNote": "Fotos aus dem gewählten Kartenausschnitt",
     "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen."
   },
   "privacy": {

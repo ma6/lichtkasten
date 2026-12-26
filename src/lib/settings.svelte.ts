@@ -34,9 +34,9 @@ export const EXPORT_FORMATS: readonly ExportChoice["format"][] = ["jpeg", "heic"
 /** Seconds per photo in the slideshow (#26). */
 export const SLIDE_INTERVALS: readonly number[] = [3, 5, 10];
 
-/** The map screen (#102): a large map with a strip of photos, or many photos beside a small map. */
-export type MapLayout = "map" | "photos";
-export const MAP_LAYOUTS: readonly MapLayout[] = ["map", "photos"];
+/** The photos on the map screen (#102): in a strip below a large map, or in a grid beside a small one. */
+export type MapLayout = "strip" | "grid";
+export const MAP_LAYOUTS: readonly MapLayout[] = ["strip", "grid"];
 
 export interface Settings {
   colourScheme: ColourScheme;
@@ -132,7 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   printMargins: true,
   slideCaptions: true,
   mapAllowed: false,
-  mapLayout: "map",
+  mapLayout: "strip",
   faces: false,
   labels: true,
 };

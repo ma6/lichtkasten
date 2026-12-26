@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundsOf, pointsIn, toGeoJSON, type MapPoint, commonPlace } from "./points";
+import { boundsOf, pointsIn, toGeoJSON, type MapPoint, commonPlace, mergePoints, nameOf } from "./points";
 import { STYLE_URL } from "./style";
 import conf from "../../../src-tauri/tauri.conf.json";
 import { DEFAULT_SETTINGS } from "../settings.svelte";
@@ -51,5 +51,14 @@ describe("commonPlace (#85)", () => {
     expect(commonPlace([lisbon, porto, lisbon, {}], "de")).toBe("Lissabon");
     expect(commonPlace([lisbon, porto, lisbon], "en")).toBe("Lisbon");
     expect(commonPlace([{}, {}], "en")).toBeNull();
+  });
+
+  it("keeps the old points when nothing changed, and names them as entries", () => {
+    const old = [at("/f/a.jpg", 1, 2), at("/f/b.jpg", 3, 4)];
+    expect(mergePoints(old, old.map((p) => ({ ...p })))).toBe(old);
+    const moved = [old[0], { ...old[1], lat: 5 }];
+    expect(mergePoints(old, moved)).toBe(moved);
+    expect(mergePoints(null, moved)).toBe(moved);
+    expect(nameOf(old[0])).toBe("f/a.jpg");
   });
 });

@@ -26,10 +26,12 @@ export interface Screen extends Spot {
   selected: string | null;
   chosen: ReadonlySet<string>;
   query: string;
-  /** Where the grid was scrolled, or the photos beside the map. */
+  /** Where the grid was scrolled. */
   top: number;
   /** The part of the map shown. */
   map: MapPosition | null;
+  /** The photos in it (#103); null for all. */
+  within: ReadonlySet<string> | null;
 }
 
 export const SCREENS_MAX = 50;
@@ -38,7 +40,7 @@ export function samePlace(a: Place, b: Place): boolean {
   if (a.kind === "folder" && b.kind === "folder") return a.path === b.path;
   if (a.kind === "album" && b.kind === "album") return a.id === b.id;
   if (a.kind === "collection" && b.kind === "collection") {
-    // There is one timeline and one "On This Day", but many places and people.
+    // There is one timeline and one "On This Day", but many people.
     const single = a.collection.kind === "timeline" || a.collection.kind === "day";
     return single ? a.collection.kind === b.collection.kind : a.collection === b.collection;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, baseName, flushIndexUpdates, folder, onIndexUpdated, oneLine, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, baseName, flushIndexUpdates, folder, onIndexUpdated, oneLine, selection, setSelection, setWithin, visible, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -157,5 +157,23 @@ describe("caption (#80)", () => {
     expect(folder.entries[0].caption).toBeUndefined();
     folder.writable = false;
     expect(await setCaption("a.jpg", "x")).toEqual({ ok: false, error: "readOnly" });
+  });
+});
+
+describe("the part of the map shown (#103)", () => {
+  it("narrows the grid and keeps only what is still shown selected", () => {
+    folder.collection = { kind: "map", name: "" };
+    folder.entries = ["a.jpg", "b.jpg", "c.jpg"].map(entry);
+    folder.within = null;
+    setSelection({ selected: "a.jpg", chosen: new Set(["a.jpg", "b.jpg"]), anchor: "a.jpg" });
+    expect(setWithin(new Set(["b.jpg", "c.jpg"]))).toBe(true);
+    expect(visible().map((e) => e.name).sort()).toEqual(["b.jpg", "c.jpg"]);
+    expect(selection()).toEqual({ selected: "b.jpg", chosen: new Set(["b.jpg"]), anchor: "b.jpg" });
+    expect(setWithin(new Set(["c.jpg", "b.jpg"]))).toBe(false);
+    setWithin(new Set());
+    expect(selection()).toEqual({ selected: null, chosen: new Set(), anchor: null });
+    setWithin(null);
+    expect(visible()).toHaveLength(3);
+    folder.collection = null;
   });
 });
