@@ -306,9 +306,9 @@ your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. With the map come the photos
 in the part of it you see, newest first. The switch at the top chooses how:
 
+- **Grid**, to begin with: all of the photos in a grid, with a smaller map
+  beside it (above it in a narrow window). Move the map to choose the area.
 - **Strip**: a large map with the newest 200 photos in a row below it.
-- **Grid**: all of the photos in a grid, with a smaller map beside it (above
-  it in a narrow window). Move the map to choose the area.
 
 Point at a photo, or move to it with the keyboard, and a mark with the name
 of the place shows where it was taken, also inside a circle. Apart from

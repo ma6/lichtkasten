@@ -132,7 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   printMargins: true,
   slideCaptions: true,
   mapAllowed: false,
-  mapLayout: "strip",
+  mapLayout: "grid",
   faces: false,
   labels: true,
 };

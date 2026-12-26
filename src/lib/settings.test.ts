@@ -22,9 +22,9 @@ describe("settings", () => {
     expect(isValid("slideInterval", 7)).toBe(false);
   });
 
-  it("knows the two layouts of the map and starts with the large map", () => {
-    expect(DEFAULT_SETTINGS.mapLayout).toBe("strip");
-    expect(isValid("mapLayout", "grid")).toBe(true);
+  it("knows the two layouts of the map and starts with the grid", () => {
+    expect(DEFAULT_SETTINGS.mapLayout).toBe("grid");
+    expect(isValid("mapLayout", "strip")).toBe(true);
     expect(isValid("mapLayout", "list")).toBe(false);
   });
 });
