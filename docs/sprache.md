@@ -133,9 +133,9 @@ auftauchen.
 | Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
 | Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |
 | In den Papierkorb legen | Move to Trash | Menü „Datei“, ⌘⌫; nie „löschen“ im Menü, denn endgültig gelöscht wird nichts |
-| Einsortieren, Ordner einsortieren … | Sort In, Sort In Folder… | Fotos und Videos aus einem Ordner (Speicherkarte) nach Aufnahmedatum in den Zielordner kopieren; nie „Importieren“, denn es gibt keine Bibliothek |
+| Einsortieren, Ordner einsortieren … | Sort In, Sort In Folder… | „Einsortieren“ heißt auch das Untermenü im Menü Datei mit den drei Befehlen; Fotos und Videos aus einem Ordner (Speicherkarte) nach Aufnahmedatum in den Zielordner kopieren; nie „Importieren“, denn es gibt keine Bibliothek |
 | Ordner einsortieren nach … | Sort In Folder To… | wie „Ordner einsortieren …“, fragt aber auch nach dem Zielordner; nur für diesen einen Lauf |
-| Diesen Ordner einsortieren … | Sort In This Folder… | wie „Ordner einsortieren …“ für den Ordner, der gerade offen ist, ohne Ordnerwahl; im Menü Datei, im Kontextmenü des Rasters und im „…“-Knopf; nicht bei Alben und Übersichten |
+| Diesen Ordner einsortieren … | Sort In This Folder… | wie „Ordner einsortieren …“ für den Ordner, der gerade offen ist, ohne Ordnerwahl; im Menü Datei › Einsortieren, im Kontextmenü des Rasters und im „…“-Knopf; nicht bei Alben und Übersichten |
 | Trotzdem einsortieren | Sort In Anyway | übernimmt Fotos, die schon einmal einsortiert und im Zielordner gelöscht waren |
 | Vergessen … (schon einsortierte Fotos) | Forget… | Lichtkasten vergisst, was schon einsortiert war; gelöschte Fotos kommen beim nächsten Mal wieder |
 | Neue Fotos automatisch einsortieren | Sort in new photos automatically | Switch unter Einstellungen › Einsortieren; überwacht die Ordner der Liste, solange Lichtkasten geöffnet ist |

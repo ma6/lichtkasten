@@ -66,6 +66,8 @@ pub const SLIDESHOW_ID: &str = "slideshow";
 /// View › Tidy Up… (#42, #43); the frontend shows it.
 pub const CLEANUP_ID: &str = "cleanup";
 /// File › Sort In Folder… (#59); the frontend asks which folder.
+/// The submenu with the three ways to sort in photos (#108).
+pub const INTAKE_MENU_ID: &str = "intake-menu";
 pub const INTAKE_ID: &str = "intake";
 pub const INTAKE_TO_ID: &str = "intake-to";
 /// File › Sort In This Folder… (#93): the open folder, without asking.
@@ -215,6 +217,7 @@ pub struct Labels {
     pub find: &'static str,
     pub slideshow: &'static str,
     pub cleanup: &'static str,
+    pub intake_menu: &'static str,
     pub intake: &'static str,
     pub intake_to: &'static str,
     pub intake_here: &'static str,
@@ -281,6 +284,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Suchen",
             slideshow: "Diashow",
             cleanup: "Aufräumen\u{202f}…",
+            intake_menu: "Einsortieren",
             intake: "Ordner einsortieren\u{202f}…",
             intake_to: "Ordner einsortieren nach\u{202f}…",
             intake_here: "Diesen Ordner einsortieren\u{202f}…",
@@ -344,6 +348,7 @@ pub fn labels(lang: Lang) -> Labels {
             find: "Find",
             slideshow: "Slideshow",
             cleanup: "Tidy Up…",
+            intake_menu: "Sort In",
             intake: "Sort In Folder…",
             intake_to: "Sort In Folder To…",
             intake_here: "Sort In This Folder…",
@@ -402,6 +407,8 @@ pub fn build<R: Runtime>(
     let intake_here = MenuItem::with_id(app, INTAKE_HERE_ID, l.intake_here, state.intake_here_enabled, None::<&str>)?;
     let intake = MenuItem::with_id(app, INTAKE_ID, l.intake, true, None::<&str>)?;
     let intake_to = MenuItem::with_id(app, INTAKE_TO_ID, l.intake_to, true, None::<&str>)?;
+    let intake_menu =
+        Submenu::with_id_and_items(app, INTAKE_MENU_ID, l.intake_menu, true, &[&intake_here, &intake, &intake_to])?;
     let open_recent = Submenu::new(app, l.open_recent, true)?;
     for (i, label) in recent.iter().enumerate() {
         open_recent.append(&MenuItem::with_id(app, format!("{RECENT_PREFIX}{i}"), label, true, None::<&str>)?)?;
@@ -552,9 +559,7 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
-                &intake_here,
-                &intake,
-                &intake_to,
+                &intake_menu,
                 &PredefinedMenuItem::separator(app)?,
                 &save_folder,
                 &PredefinedMenuItem::separator(app)?,
@@ -583,9 +588,7 @@ pub fn build<R: Runtime>(
                 &open_folder,
                 &open_recent,
                 &PredefinedMenuItem::separator(app)?,
-                &intake_here,
-                &intake,
-                &intake_to,
+                &intake_menu,
                 &PredefinedMenuItem::separator(app)?,
                 &save_folder,
                 &PredefinedMenuItem::separator(app)?,

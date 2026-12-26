@@ -1,5 +1,5 @@
 <script lang="ts">
-  // File › Sort In Folder… (#59): says what will happen, sorts the folder
+  // File › Sort In › Sort In Folder… (#59): says what will happen, sorts the folder
   // in on request, shows the progress and at the end what came of it.
   import { onMount } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";

@@ -182,7 +182,7 @@ a copy, it moves the copy to the Trash.
 
 ### Sort in photos
 
-**File → Sort In Folder…** copies the photos and videos from a folder, such
+**File → Sort In → Sort In Folder…** copies the photos and videos from a folder, such
 as a memory card or your Downloads, into a target folder of your choice and
 sorts them by date taken: `2026/12/IMG_20261213-095620.jpg`, videos
 `VID_…`. Subfolders of the source (like `DCIM/100CANON`) are included. Before
@@ -194,12 +194,12 @@ camera's name) under **Settings → Sort In**. The date comes from the photo's
 EXIF data (the details the camera stores in the file) or the video's own
 record, else from when the file was last changed.
 
-**File → Sort In Folder To…** asks for the target folder as well, for a
+**File → Sort In → Sort In Folder To…** asks for the target folder as well, for a
 one-off run, say an old memory card into an archive folder. Photos and
 videos both go there; subfolders, file names and what happens to the
 originals follow your settings. The settings themselves stay as they are.
 
-**File → Sort In This Folder…** sorts in the folder you have open, without
+**File → Sort In → Sort In This Folder…** sorts in the folder you have open, without
 asking for it: open the memory card, look through the photos, then sort
 them in. It is also in the grid’s context menu and behind the **…** button.
 

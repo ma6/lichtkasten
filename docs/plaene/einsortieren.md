@@ -4,7 +4,7 @@
 
 Neue Fotos und Videos (Speicherkarte, Downloads, AirDrop) landen ohne
 Handarbeit nach Datum geordnet und einheitlich benannt in den eigenen
-Fotoordnern. Von Hand für einen Ordner (Datei › Ordner einsortieren …) und
+Fotoordnern. Von Hand für einen Ordner (Datei › Einsortieren › Ordner einsortieren …) und
 automatisch für überwachte Ordner.
 
 Das ist eine bewusste Ausnahme zu den Grundprinzipien 1 und 5 in

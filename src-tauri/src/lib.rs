@@ -209,11 +209,15 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::TRIM_ID, state.trim_enabled),
             (menu::SLIDESHOW_ID, state.slideshow_enabled),
             (menu::CLEANUP_ID, state.cleanup_enabled && cfg!(target_os = "macos")),
-            (menu::INTAKE_HERE_ID, state.intake_here_enabled),
             (menu::BACK_ID, state.back_enabled),
         ] {
             if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
                 let _ = item.set_enabled(enabled);
+            }
+        }
+        if let Some(intake) = submenu.get(menu::INTAKE_MENU_ID).as_ref().and_then(|i| i.as_submenu()) {
+            if let Some(item) = intake.get(menu::INTAKE_HERE_ID).as_ref().and_then(|i| i.as_menuitem()) {
+                let _ = item.set_enabled(state.intake_here_enabled);
             }
         }
         if let Some(sort) = submenu.get(menu::SORT_MENU_ID).as_ref().and_then(|i| i.as_submenu()) {
