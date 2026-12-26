@@ -305,8 +305,8 @@ count.
 your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. Below the map, a strip shows
 the photos in the part of the map you see; click one to see it large, or
-choose **Show in Grid** to see them all in the grid; **‹ Back to Map**
-there takes you back to where you were on the map. Phones usually save
+choose **Show in Grid** to see them all in the grid; **Back** takes you
+back to where you were on the map. Phones usually save
 the place with a photo; many cameras don’t.
 
 For photos with a place, Lichtkasten also knows the name of the town,
@@ -427,12 +427,22 @@ photos, the details panel and, for a folder, Sort In This Folder, Save
 Folder, Add to Photo Folders and Show in Finder. They are the same commands
 as in the menu bar, with the same shortcuts.
 
+### Go back
+
+**Back** at the top left (or **View → Back**, ⌘[) returns to the screen you
+came from: from a person to the photo you started at, from a photo to the
+map, from one folder to the one before. Go back as many steps as you like;
+each screen comes back as you left it, with the same photos selected, the
+same search and the same place in the grid or on the map. Hold the pointer
+over **Back** to see where it leads. Lichtkasten forgets the steps when you
+quit it.
+
 ### Look at one photo
 
 Double-click a photo, or press Return or Space, to see it large in the
 window. The left and right arrow keys (or the arrows at the sides) show the
-previous and next photo in the folder; Esc, Space or **Back** return to the
-grid with that photo selected.
+previous and next photo in the folder; Esc, Space or **Back** return to
+where you opened it from: the grid, with that photo selected, or the map.
 
 To look closer, use **View → Zoom In** (⌘+) and **Zoom Out** (⌘−), pinch on
 the trackpad, or double-click the photo to switch between the whole photo
@@ -443,7 +453,7 @@ make the thumbnails larger and smaller.
 
 Videos (MOV, MP4, M4V) play in the same place: Space or a click plays and
 pauses them, the bar at the bottom shows the time and lets you jump to
-another point, Esc returns to the grid. If a video uses a format the Mac
+another point, Esc goes back. If a video uses a format the Mac
 cannot play there, **Open with Default App** hands it to the app your Mac
 uses for it.
 

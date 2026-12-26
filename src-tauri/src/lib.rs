@@ -210,6 +210,7 @@ fn set_photo_menu(app: AppHandle, state: menu::MenuState) {
             (menu::SLIDESHOW_ID, state.slideshow_enabled),
             (menu::CLEANUP_ID, state.cleanup_enabled && cfg!(target_os = "macos")),
             (menu::INTAKE_HERE_ID, state.intake_here_enabled),
+            (menu::BACK_ID, state.back_enabled),
         ] {
             if let Some(item) = submenu.get(id).as_ref().and_then(|i| i.as_menuitem()) {
                 let _ = item.set_enabled(enabled);
@@ -522,6 +523,8 @@ pub fn run() {
                 let _ = app.emit_to("main", "menu://intake-here", ());
             } else if id == menu::CLEANUP_ID {
                 let _ = app.emit_to("main", "menu://cleanup", ());
+            } else if id == menu::BACK_ID {
+                let _ = app.emit_to("main", "menu://back", ());
             } else if id == menu::TIMELINE_ID {
                 let _ = app.emit_to("main", "menu://timeline", ());
             } else if id == menu::ON_THIS_DAY_ID {

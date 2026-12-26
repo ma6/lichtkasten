@@ -70,6 +70,8 @@ pub const INTAKE_ID: &str = "intake";
 pub const INTAKE_TO_ID: &str = "intake-to";
 /// File › Sort In This Folder… (#93): the open folder, without asking.
 pub const INTAKE_HERE_ID: &str = "intake-here";
+/// Back to the screen this one was opened from (#97).
+pub const BACK_ID: &str = "back";
 /// The overviews of the saved folders (#31, #29, #28).
 pub const TIMELINE_ID: &str = "timeline";
 pub const ON_THIS_DAY_ID: &str = "on-this-day";
@@ -141,6 +143,8 @@ pub struct MenuState {
     pub cleanup_enabled: bool,
     /// A real folder is open, no album or collection (#93).
     pub intake_here_enabled: bool,
+    /// There is a screen to go back to (#97).
+    pub back_enabled: bool,
 }
 
 /// Zoom in the single view, thumbnail size in the grid (#7). Followed by
@@ -214,6 +218,7 @@ pub struct Labels {
     pub intake: &'static str,
     pub intake_to: &'static str,
     pub intake_here: &'static str,
+    pub back: &'static str,
     pub timeline: &'static str,
     pub on_this_day: &'static str,
     pub map: &'static str,
@@ -279,6 +284,7 @@ pub fn labels(lang: Lang) -> Labels {
             intake: "Ordner einsortieren\u{202f}…",
             intake_to: "Ordner einsortieren nach\u{202f}…",
             intake_here: "Diesen Ordner einsortieren\u{202f}…",
+            back: "Zurück",
             timeline: "Zeitleiste",
             on_this_day: "An diesem Tag",
             map: "Karte",
@@ -341,6 +347,7 @@ pub fn labels(lang: Lang) -> Labels {
             intake: "Sort In Folder…",
             intake_to: "Sort In Folder To…",
             intake_here: "Sort In This Folder…",
+            back: "Back",
             timeline: "Timeline",
             on_this_day: "On This Day",
             map: "Map",
@@ -462,6 +469,9 @@ pub fn build<R: Runtime>(
         l.view,
         true,
         &[
+            // As in Safari and the Finder; macOS moves it to ⌘Ö on a German keyboard.
+            &MenuItem::with_id(app, BACK_ID, l.back, state.back_enabled, Some("CmdOrCtrl+["))?,
+            &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, TIMELINE_ID, l.timeline, true, None::<&str>)?,
             &MenuItem::with_id(app, ON_THIS_DAY_ID, l.on_this_day, true, None::<&str>)?,
             &MenuItem::with_id(app, MAP_ID, l.map, true, None::<&str>)?,
