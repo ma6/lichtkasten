@@ -81,7 +81,7 @@
     "larger": "Größer",
     "smaller": "Kleiner",
     "defaultSize": "Standardgröße",
-    "back": "Zurück zur Übersicht",
+    "back": "Zurück",
     "expand": "Unterordner aufklappen",
     "collapse": "Unterordner zuklappen",
     "gone": "„{name}“ ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
@@ -114,6 +114,7 @@
   },
   "view": {
     "back": "Zurück",
+    "backTo": "Zurück zu „{name}“",
     "position": "{n} von {total}",
     "previous": "Vorheriges Foto",
     "next": "Nächstes Foto",
@@ -586,8 +587,7 @@
     "label": "Karte mit deinen Fotos",
     "strip": "Fotos in diesem Ausschnitt",
     "placeNote": "Fotos aus dem gewählten Kartenausschnitt",
-    "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen.",
-    "back": "‹ Zurück zur Karte"
+    "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen."
   },
   "privacy": {
     "title": "Datenschutz",

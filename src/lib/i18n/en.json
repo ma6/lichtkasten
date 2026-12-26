@@ -81,7 +81,7 @@
     "larger": "Larger",
     "smaller": "Smaller",
     "defaultSize": "Default Size",
-    "back": "Back to Overview",
+    "back": "Back",
     "expand": "Expand Subfolders",
     "collapse": "Collapse Subfolders",
     "gone": "“{name}” is no longer there. It may have been moved or deleted in the Finder.",
@@ -114,6 +114,7 @@
   },
   "view": {
     "back": "Back",
+    "backTo": "Back to “{name}”",
     "position": "{n} of {total}",
     "previous": "Previous Photo",
     "next": "Next Photo",
@@ -586,8 +587,7 @@
     "label": "Map with your photos",
     "strip": "Photos in this part of the map",
     "placeNote": "Photos from the part of the map you chose",
-    "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place.",
-    "back": "‹ Back to Map"
+    "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place."
   },
   "privacy": {
     "title": "Privacy",

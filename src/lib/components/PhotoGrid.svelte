@@ -2,6 +2,11 @@
   /** Where the grid was scrolled when it went away (for the single view),
    * so it comes back at the same place. */
   let left: { path: string; top: number } | null = null;
+
+  /** Where the grid of `path` starts when it comes back (#97). */
+  export function returnGridTo(path: string, top: number): void {
+    left = { path, top };
+  }
 </script>
 
 <script lang="ts">
@@ -351,6 +356,32 @@
     scrollTop = scroller.scrollTop;
   }
 
+  function startPlacing(top: number) {
+    if (!scroller) return;
+    placing = true;
+    placingUntil = performance.now() + PLACING_MS;
+    before = top;
+    left = null;
+    scroller.scrollTop = before;
+    // Once more after the browser laid it out, for what no effect sees.
+    const settle = () => {
+      if (!placing || performance.now() > placingUntil) return;
+      place(selectedIndex, layout, viewport);
+      requestAnimationFrame(settle);
+    };
+    requestAnimationFrame(settle);
+  }
+
+  /** Where the grid is scrolled, to come back there (#97). */
+  export function scrolledTo(): number {
+    return scrollTop;
+  }
+
+  /** Back to this place (#97), for a grid that stayed while its photos changed. */
+  export function scrollBackTo(top: number): void {
+    startPlacing(top);
+  }
+
   /** The user scrolls, clicks or types: the grid is theirs now. */
   function stopPlacing() {
     placing = false;
@@ -365,19 +396,7 @@
     if (!scroller || height === 0 || outerWidth === 0) return;
     untrack(() => {
       if (!scroller) return;
-      if (placing && placingUntil === 0) {
-        placingUntil = performance.now() + PLACING_MS;
-        before = left?.path === path ? left.top : 0;
-        left = null;
-        scroller.scrollTop = before;
-        // Once more after the browser laid it out, for what no effect sees.
-        const settle = () => {
-          if (!placing || performance.now() > placingUntil) return;
-          place(selectedIndex, layout, viewport);
-          requestAnimationFrame(settle);
-        };
-        requestAnimationFrame(settle);
-      }
+      if (placing && placingUntil === 0) startPlacing(left?.path === path ? left.top : 0);
       if (placing && performance.now() <= placingUntil) {
         place(index, current, height);
         return;

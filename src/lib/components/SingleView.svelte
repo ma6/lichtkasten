@@ -5,6 +5,7 @@
   // they are, the other formats at screen size and, once zoomed in past
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
   // plain control bar; Space plays and pauses them.
+  import BackButton from "./BackButton.svelte";
   import { pressToDrag, type DragSource } from "$lib/drag.svelte";
   import type { Person } from "$lib/components/PeopleView.svelte";
   import { untrack } from "svelte";
@@ -45,7 +46,12 @@
     /** Stars may be set (the folder may be written). */
     writable: boolean;
     onshow: (name: string) => void;
+    /** Back to where the photo was opened (#97). */
     onclose: () => void;
+    /** What that is called, for the tooltip. */
+    backTo?: string;
+    /** No photo is left to show. */
+    onempty: () => void;
     /** Stars for the photo shown (#12). */
     onrate: (stars: number) => void;
     /** Right-click or ⇧F10 on the photo (#38); the page builds the menu. */
@@ -80,6 +86,8 @@
     writable,
     onshow,
     onclose,
+    backTo = "",
+    onempty,
     onrate,
     onmenu,
     tagging = null,
@@ -237,7 +245,7 @@
 
   // The grid's current photo was removed (Trash) and nothing is left.
   $effect(() => {
-    if (index < 0) onclose();
+    if (index < 0) onempty();
   });
 
   function onload(event: Event) {
@@ -452,10 +460,7 @@
   {onkeydown}
 >
   <div class="bar">
-    <button class="button" type="button" onclick={onclose}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-      {t("view.back")}
-    </button>
+    <BackButton onback={onclose} to={backTo} />
     <div class="title">
       <span class="name selectable" title={name}>{name}</span>
       <span class="text-secondary">{position}</span>
@@ -662,16 +667,6 @@
     gap: var(--space-3);
     padding: var(--space-2) var(--space-4);
     border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .bar .button svg {
-    width: 12px;
-    height: 12px;
-    vertical-align: -1px;
-  }
-
-  .bar > .button {
-    justify-self: start;
   }
 
   .title {

@@ -1,4 +1,7 @@
 <script module lang="ts">
+  /** Where the list was scrolled, to come back there (#97). */
+  let lastTop = 0;
+
   export interface FaceRef {
     path: string;
     idx: number | null;
@@ -27,7 +30,7 @@
   // in the background (faces/mod.rs). A click shows a person's photos;
   // dragging a person onto another merges them. ⌘-click picks several to
   // merge at once; "Is this also …?" offers groups like a named one (#49).
-  import { onMount } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -43,9 +46,13 @@
     onopen: (person: Person) => void;
     /** Gives the faces a name; resolves when the sidecars are written. */
     onname: (faces: FaceRef[], name: string) => Promise<void>;
+    /** The "Back" button (#97), if there is a way back. */
+    back?: Snippet;
   }
 
-  let { onopen, onname }: Props = $props();
+  let { onopen, onname, back }: Props = $props();
+
+  let root = $state<HTMLElement>();
 
   const FACE = 96;
   /** People are read again at most this often while the worker finds faces. */
@@ -70,7 +77,9 @@
       people = [];
       return;
     }
+    const first = people === null;
     people = await invoke<Person[]>("people_list");
+    if (first && lastTop > 0) void tick().then(() => root?.scrollTo({ top: lastTop }));
     const ids = new Set(people.map((p) => p.id));
     chosen = chosen.filter((id) => ids.has(id));
   }
@@ -267,8 +276,16 @@
   }}
 />
 
-<section class="people-view" aria-label={t("people.title")}>
+<section
+  class="people-view"
+  aria-label={t("people.title")}
+  bind:this={root}
+  onscroll={() => {
+    if (people !== null) lastTop = root?.scrollTop ?? 0;
+  }}
+>
   <header class="head">
+    {@render back?.()}
     <h1>{t("people.title")}</h1>
     {#if settings.faces && progress.total > 0}
       <p class="text-secondary" role="status">

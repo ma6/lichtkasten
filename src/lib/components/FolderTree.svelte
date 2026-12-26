@@ -13,6 +13,7 @@
   import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
   import { drag as photoDrag } from "$lib/drag.svelte";
+  import { leave } from "$lib/nav/nav.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
   import { addPhotoFolder, inPhotoFolders } from "$lib/photo-folders.svelte";
   import {
@@ -76,8 +77,12 @@
     focused = path;
     clearTimeout(timer);
     if (path === folder.path) return;
-    if (delay === 0) void openFolder(path);
-    else timer = setTimeout(() => void openFolder(path), delay);
+    const open = () => {
+      leave({ browse: delay > 0 });
+      void openFolder(path);
+    };
+    if (delay === 0) open();
+    else timer = setTimeout(open, delay);
   }
 
   // A folder springs open when photos are held over it (#76), as in the
@@ -158,7 +163,9 @@
         enabled: node.available,
         action: () => {
           cleanupRequest.path = node.path;
-          if (folder.path !== node.path) void openFolder(node.path);
+          if (folder.path === node.path) return;
+          leave();
+          void openFolder(node.path);
         },
       },
       SEPARATOR,

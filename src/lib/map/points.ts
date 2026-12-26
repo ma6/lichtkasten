@@ -68,3 +68,9 @@ export function newestFirst(a: MapPoint, b: MapPoint): number {
   if (b.taken === null) return -1;
   return b.taken.localeCompare(a.taken);
 }
+
+/** The part of the map shown, to come back to it (#97). */
+export interface MapPosition {
+  center: [number, number];
+  zoom: number;
+}

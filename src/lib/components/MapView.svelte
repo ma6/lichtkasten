@@ -1,6 +1,17 @@
 <script lang="ts" module>
+  import type { MapPosition } from "$lib/map/points";
+
   /** Where the map was last, to come back there (from its photos, #29). */
-  let lastView: { center: [number, number]; zoom: number } | null = null;
+  let lastView: MapPosition | null = null;
+
+  export function mapPosition(): MapPosition | null {
+    return lastView;
+  }
+
+  /** Where the map starts next (#97); null: with all photos. */
+  export function startMapAt(position: MapPosition | null): void {
+    lastView = position;
+  }
 </script>
 
 <script lang="ts">
@@ -10,7 +21,7 @@
   // map library itself is part of the app. Below the map, a strip with the
   // photos in the part of the map shown; it also works when the map can't
   // be reached.
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from "maplibre-gl";
@@ -30,9 +41,11 @@
     onopen: (paths: string[], path: string) => void;
     /** Start at this place (from the small map in the details, #48) instead of all photos. */
     focus?: { lat: number; lon: number } | null;
+    /** The "Back" button (#97), if there is a way back. */
+    back?: Snippet;
   }
 
-  let { onshowgrid, onopen, focus = null }: Props = $props();
+  let { onshowgrid, onopen, focus = null, back }: Props = $props();
 
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
@@ -80,6 +93,8 @@
       dragRotate: false,
       pitchWithRotate: false,
     });
+    // Left without moving it, the map comes back here too.
+    if (focus) lastView = { center: [focus.lon, focus.lat], zoom: PLACE_ZOOM + 2 };
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
     let styled = false;
@@ -197,6 +212,7 @@
 
 <section class="map-view" aria-label={t("map.title")}>
   <header class="head">
+    {@render back?.()}
     <h1>{t("map.title")}</h1>
   </header>
 
@@ -257,6 +273,11 @@
     flex-direction: column;
     gap: var(--space-3);
     padding: 0 var(--space-6) var(--space-4);
+  }
+
+  .head {
+    display: grid;
+    gap: var(--space-1);
   }
 
   .head h1 {

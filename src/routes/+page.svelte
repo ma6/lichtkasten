@@ -3,7 +3,7 @@
   // opaque surface. Shows the open folder, or the start screen with the
   // recent folders. Opens Settings and About for the native menu, because
   // only the frontend knows the translated window titles.
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -58,7 +58,8 @@
   import { isSaved, loadSidebar, openRoot, refreshStats, refreshTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
-  import PhotoGrid from "$lib/components/PhotoGrid.svelte";
+  import BackButton from "$lib/components/BackButton.svelte";
+  import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
   import ExportDialog from "$lib/components/ExportDialog.svelte";
@@ -88,7 +89,9 @@
   } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
-  import MapView from "$lib/components/MapView.svelte";
+  import MapView, { mapPosition, startMapAt } from "$lib/components/MapView.svelte";
+  import { samePlace, type Place, type Screen, type Spot } from "$lib/nav/history";
+  import { arrived, backTarget, describeWith, isCurrent, leave, takeBack } from "$lib/nav/nav.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
   import IntakeDialog from "$lib/components/IntakeDialog.svelte";
@@ -155,6 +158,7 @@
   /** One photo large instead of the grid (#7): the folder's current photo. */
   let viewing = $state(false);
   let singleView = $state<ReturnType<typeof SingleView>>();
+  let photoGrid = $state<ReturnType<typeof PhotoGrid>>();
   /** The photo in the edit view (#20) and what its sidecar held when it opened. */
   let editing = $state<{ name: string; before: Recipe | null } | null>(null);
   let editView = $state<ReturnType<typeof EditView>>();
@@ -242,10 +246,12 @@
   async function takePending(): Promise<boolean> {
     const pending = await invoke<{ path: string; select: string | null; view: boolean } | null>("take_pending_open");
     if (pending === null) return false;
+    const step = leave();
     viewing = false;
     void loadSidebar();
     await openRoot(pending.path, pending.select);
-    if (pending.view && folder.selected !== null) viewing = true;
+    // Back from the photo: first the grid of its folder (#97).
+    if (pending.view && (await allRead(step)) && folder.selected !== null) openView(folder.selected);
     return true;
   }
 
@@ -453,34 +459,6 @@
     });
   }
 
-  // "Move to Trash" in the menu only when there is something to move. The
-  // "…" button (#94) reads the same, so both agree.
-  const menuState = $derived({
-      trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
-      renameEnabled:
-        folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
-      infoShown: settings.showInfo,
-      folderOpen: folder.status !== "idle",
-      folderSaved: folder.status !== "idle" && !isVirtual() && isSaved(folder.path),
-      albumOpen: folder.album !== null,
-      sortKey: folder.sort.key,
-      sortDesc: folder.sort.desc,
-      editEnabled: editTarget() !== null && editing === null,
-      rotateEnabled: folder.status === "done" && folder.writable && (editing !== null || rotateTargets().length > 0),
-      revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
-      copyEnabled: editing === null && copyTarget() !== null,
-      exportEnabled: editing === null && exportTargets().length > 0,
-      printEnabled: editing === null && exportTargets().length > 0,
-      trimEnabled: editing === null && viewing && videoTrimmable,
-      slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
-      cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
-      intakeHereEnabled: editing === null && !viewing && canIntakeHere(),
-  });
-  $effect(() => {
-    const state = menuState;
-    if (isTauri()) void invoke("set_photo_menu", { state });
-  });
-
   // Watch the folder shown (#11); the saved ones Rust watches anyway.
   /** The open folder as FSEvents names it (links resolved). */
   let watchedPath = "";
@@ -581,6 +559,7 @@
   }
 
   function openAlbumView(album: Album) {
+    leave();
     if (viewing) closeView();
     void openAlbum(album);
   }
@@ -613,6 +592,8 @@
     const name = path.slice(path.lastIndexOf("/") + 1);
     const inOpen = folder.status === "done" && folder.entries.some((e) => pathOf(e.name) === path);
     if (inOpen) {
+      if (viewing || showing) leave();
+      showing = null;
       if (viewing) closeView();
       setSelection(only(folder.entries.find((e) => pathOf(e.name) === path)?.name ?? name));
     } else if (isTauri()) {
@@ -637,8 +618,9 @@
   );
 
   function openOverview(which: Overview) {
-    if (viewing) closeView();
     if (editing || cleaning) return;
+    leave();
+    if (viewing) closeView();
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
     else if (which === "day") {
       today = new Date();
@@ -652,13 +634,10 @@
 
   // --- People (#28) -----------------------------------------------------------
 
-  /** From the details (#53): out of the single view, to the person's photos. */
-  function showPerson(person: Person) {
-    if (viewing) closeView();
-    openPerson(person);
-  }
-
+  /** From the people, or from the details (#53) out of the single view. */
   function openPerson(person: Person) {
+    leave();
+    if (viewing) closeView();
     void openCollection({
       kind: "person",
       name: person.name ?? t("people.unnamed"),
@@ -712,26 +691,23 @@
   /** The big map at a place (from the small map in the details, #48). */
   let mapFocus = $state<{ lat: number; lon: number } | null>(null);
   function showPlace(lat: number, lon: number) {
-    if (viewing) closeView();
     if (editing || cleaning) return;
+    leave();
+    if (viewing) closeView();
     mapFocus = { lat, lon };
-    showing = "map";
-  }
-
-  /** From the photos of a place back to the map, where it was. */
-  function backToMap() {
-    mapFocus = null;
     showing = "map";
   }
 
   /** Photos from the map as a collection; with `path`, that one large. */
   async function openPlace(paths: string[], path?: string) {
+    const step = leave();
     await openCollection({ kind: "place", name: t("map.place"), paths }, path);
-    if (path !== undefined && folder.selected !== null) viewing = true;
+    if (path !== undefined && folder.selected !== null && isCurrent(step)) viewing = true;
   }
 
   /** In the timeline, an album and the like: the photo's own folder, with it selected. */
   function showInFolder(path: string) {
+    leave();
     if (viewing) closeView();
     const dir = path.slice(0, path.lastIndexOf("/")) || "/";
     void openFolder(dir, { select: path.slice(path.lastIndexOf("/") + 1) });
@@ -1099,6 +1075,7 @@
     if (editing || cleaning) return;
     const targets = cleanupTargets();
     if (targets.length < 2) return;
+    leave();
     viewing = false;
     cleaningFor = folder.path;
     cleaning = targets;
@@ -1116,7 +1093,7 @@
   async function cleanupTrash(names: string[]) {
     const result = await trashNames(names);
     if (result) afterTrash(result, "done");
-    if (result?.ok) cleaning = null;
+    if (result?.ok && cleaning) void goBack();
   }
 
   // From the folder tree: once the folder is open.
@@ -1630,7 +1607,7 @@
     const view = singleView;
     void popup(
       [
-        { text: t("menu.back"), action: closeView },
+        { text: t("menu.back"), action: () => void goBack() },
         {
           text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"),
           accelerator: "CmdOrCtrl+I",
@@ -1671,6 +1648,7 @@
 
   /** Shows one photo large; the grid keeps it selected for the way back. */
   function openView(name: string) {
+    leave();
     setSelection(only(name));
     viewing = true;
   }
@@ -1679,6 +1657,151 @@
     viewing = false;
     // Back to the grid with the keyboard where it was.
     queueMicrotask(() => document.querySelector<HTMLElement>(".grid")?.focus({ preventScroll: true }));
+  }
+
+  // --- Back (#97) ---------------------------------------------------------
+
+  /** Before that there is nothing to go back to: the start screen only flashed by. */
+  let launched = false;
+
+  /** What the folder state holds, also while the map or the people cover it. */
+  function placeBelow(): Place {
+    if (folder.status === "idle") return { kind: "start" };
+    if (folder.album) return { kind: "album", id: folder.album.id, name: folder.album.name };
+    if (folder.collection) return { kind: "collection", collection: folder.collection };
+    return { kind: "folder", path: folder.path };
+  }
+
+  function here(): Spot {
+    if (showing) return { place: { kind: showing }, view: "grid" };
+    return { place: placeBelow(), view: cleaning ? "cleanup" : viewing ? "photo" : "grid" };
+  }
+
+  describeWith(() => {
+    // "Tidy Up" is not come back to: what it was opened from is remembered.
+    if (!launched || cleaning) return null;
+    const spot = here();
+    const { kind } = spot.place;
+    const name =
+      kind === "map" || kind === "people"
+        ? t(`${kind}.title`)
+        : kind === "start"
+          ? ""
+          : spot.view === "photo"
+            ? baseName(folder.selected ?? "")
+            : folder.name;
+    return {
+      ...spot,
+      name,
+      selected: folder.selected,
+      chosen: folder.chosen,
+      query: folder.query,
+      top: photoGrid?.scrolledTo() ?? 0,
+      map: mapPosition(),
+    };
+  });
+
+  const placeExists = (place: Place) => place.kind !== "album" || albums.list.some((a) => a.id === place.id);
+
+  /** Where "Back" leads, if anywhere. */
+  const back = $derived(backTarget(here(), placeExists));
+  /** Not over an open edit, which has Cancel and Done, nor behind a dialog. */
+  const backBlocked = $derived(
+    !!(editing || slideshow || exporting || printing || printJob || collaging || intaking || namingPeople),
+  );
+
+  // "Move to Trash" in the menu only when there is something to move. The
+  // "…" button (#94) reads the same, so both agree.
+  const menuState = $derived({
+      trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
+      renameEnabled:
+        folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
+      infoShown: settings.showInfo,
+      folderOpen: folder.status !== "idle",
+      folderSaved: folder.status !== "idle" && !isVirtual() && isSaved(folder.path),
+      albumOpen: folder.album !== null,
+      sortKey: folder.sort.key,
+      sortDesc: folder.sort.desc,
+      editEnabled: editTarget() !== null && editing === null,
+      rotateEnabled: folder.status === "done" && folder.writable && (editing !== null || rotateTargets().length > 0),
+      revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
+      copyEnabled: editing === null && copyTarget() !== null,
+      exportEnabled: editing === null && exportTargets().length > 0,
+      printEnabled: editing === null && exportTargets().length > 0,
+      trimEnabled: editing === null && viewing && videoTrimmable,
+      slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
+      cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
+      backEnabled: !backBlocked && (back !== null || viewing || cleaning !== null),
+      intakeHereEnabled: editing === null && !viewing && canIntakeHere(),
+  });
+  $effect(() => {
+    const state = menuState;
+    if (isTauri()) void invoke("set_photo_menu", { state });
+  });
+
+  /** ⌘[, the "Back" button, Esc in the single view: the screen this one was opened from. */
+  async function goBack() {
+    if (backBlocked || document.querySelector("dialog[open]")) return;
+    const taken = takeBack(here(), placeExists);
+    if (!taken) {
+      if (cleaning) cleaning = null;
+      else if (viewing) closeView();
+      return;
+    }
+    const { screen, step } = taken;
+    try {
+      await restore(screen, step);
+    } finally {
+      arrived(step);
+    }
+  }
+
+  /** Waits for the photos, which can arrive after the call that asked for them; false if that failed or another step came first. */
+  async function allRead(step: number): Promise<boolean> {
+    while (folder.status === "loading" && isCurrent(step)) await new Promise((done) => setTimeout(done, 16));
+    return isCurrent(step) && folder.status === "done";
+  }
+
+  async function restore(screen: Screen, step: number) {
+    const { place } = screen;
+    const leafed = viewing && !showing && screen.view === "grid";
+    cleaning = null;
+    if (place.kind === "map" || place.kind === "people") {
+      viewing = false;
+      mapFocus = null;
+      if (place.kind === "map") startMapAt(screen.map);
+      showing = place.kind;
+      return;
+    }
+    const still = folder.status === "done" && samePlace(placeBelow(), place);
+    showing = null;
+    if (!still) {
+      viewing = false;
+      if (place.kind === "start") closeFolder();
+      else if (place.kind === "folder") await openFolder(place.path);
+      else if (place.kind === "album") await openAlbum(albums.list.find((a) => a.id === place.id) ?? place);
+      else await openCollection(place.collection);
+      if (!(await allRead(step))) return;
+    }
+    if (folder.query !== screen.query) setQuery(screen.query);
+    // Back from a photo to its own grid: the one shown last stays selected.
+    if (!(still && leafed)) {
+      const names = new Set(visible().map((e) => e.name));
+      const selected = screen.selected !== null && names.has(screen.selected) ? screen.selected : null;
+      const chosen = new Set([...screen.chosen].filter((n) => names.has(n)));
+      setSelection({ selected: selected ?? [...chosen][0] ?? null, chosen, anchor: selected });
+      if (screen.view === "photo" && selected !== null) {
+        viewing = true;
+        return;
+      }
+    }
+    viewing = false;
+    const stayed = photoGrid;
+    returnGridTo(folder.path, screen.top);
+    await tick();
+    if (!isCurrent(step)) return;
+    if (stayed && stayed === photoGrid) stayed.scrollBackTo(screen.top);
+    document.querySelector<HTMLElement>(".grid")?.focus({ preventScroll: true });
   }
 
   // Another folder: back to the grid. (An emptied folder closes the view
@@ -1755,6 +1878,7 @@
       listen("menu://info", toggleInfo),
       listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
       listen("menu://find", onFind),
+      listen("menu://back", () => void goBack()),
       listen("menu://timeline", () => openOverview("timeline")),
       listen("menu://on-this-day", () => openOverview("day")),
       listen("menu://map", () => openOverview("map")),
@@ -1813,7 +1937,7 @@
       if (opened) return;
       await foldersLoaded;
       if (folder.status === "idle") openOverview("timeline");
-    });
+    }).finally(() => (launched = true));
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);
@@ -1825,6 +1949,10 @@
   // updater.busy = () => (running ? "running" : unsaved ? "unsaved" : null);
   // updater.beforeRestart = async () => { await save(); };
 </script>
+
+{#snippet backButton()}
+  <BackButton onback={() => void goBack()} to={back?.name} />
+{/snippet}
 
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")} data-drag-scroll="">
@@ -1884,12 +2012,13 @@
 
     {#if showing === "map"}
       {#key mapFocus}
-        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} />
+        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} back={back ? backButton : undefined} />
       {/key}
     {:else if showing === "people"}
-      <PeopleView onopen={openPerson} onname={nameFaces} />
+      <PeopleView onopen={openPerson} onname={nameFaces} back={back ? backButton : undefined} />
     {:else if folder.status === "idle"}
       <div class="start">
+        {#if back}{@render backButton()}{/if}
         <h1>{t("home.title")}</h1>
         <p class="text-secondary">{t("home.empty")}</p>
         <div class="actions">
@@ -1934,6 +2063,7 @@
       </div>
     {:else if folder.status === "failed" && folder.reason}
       <div class="start" role="alert">
+        {#if back}{@render backButton()}{/if}
         <h1>{t(`folder.error.${folder.reason}.title`, { name: folder.name })}</h1>
         <p class="text-secondary">{t(`folder.error.${folder.reason}.text`)}</p>
         <div class="actions">
@@ -1958,7 +2088,7 @@
         entries={cleaning}
         {pathOf}
         writable={folder.writable}
-        ondone={() => (cleaning = null)}
+        ondone={() => void goBack()}
         ontrash={cleanupTrash}
       />
     {:else if editing && folder.entries.some((e) => e.name === editing?.name)}
@@ -1980,7 +2110,9 @@
         writable={folder.writable}
         onrate={(stars) => void rateAndTell(stars)}
         onshow={(name) => setSelection(only(name))}
-        onclose={closeView}
+        onclose={() => void goBack()}
+        backTo={back?.name}
+        onempty={closeView}
         onmenu={onViewMenu}
         {tagging}
         {captioning}
@@ -1989,15 +2121,13 @@
         ondrag={() => (folder.selected ? dragPaths([pathOf(folder.selected)], folder.writable) : null)}
         onedit={() => void startEdit()}
         onshowplace={showPlace}
-        onshowperson={showPerson}
+        onshowperson={openPerson}
         ontrim={trimAndTell}
         ontrimmable={(ok) => (videoTrimmable = ok)}
       />
     {:else}
       <header class="folder-head">
-        {#if folder.collection?.kind === "place"}
-          <button class="button back" type="button" onclick={backToMap}>{t("map.back")}</button>
-        {/if}
+        {#if back}{@render backButton()}{/if}
         <h1>{folder.name}</h1>
         <p class="text-secondary path selectable">
           {folder.album
@@ -2111,6 +2241,7 @@
       {:else}
         <div class="grid-body">
           <PhotoGrid
+            bind:this={photoGrid}
             path={folder.path}
             entries={visible()}
             selection={selection()}
@@ -2145,7 +2276,7 @@
               {captioning}
               note={folder.chosen.size > 1 ? chosenText() : undefined}
               onshowplace={showPlace}
-              onshowperson={showPerson}
+              onshowperson={openPerson}
             />
           {/if}
         </div>
@@ -2474,11 +2605,6 @@
     gap: var(--space-1);
     padding: var(--space-4) var(--space-6) var(--space-3);
     border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .back {
-    justify-self: start;
-    margin-bottom: var(--space-1);
   }
 
   .path {
