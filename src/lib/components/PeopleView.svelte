@@ -30,7 +30,7 @@
   // in the background (faces/mod.rs). A click shows a person's photos;
   // dragging a person onto another merges them. ⌘-click picks several to
   // merge at once; "Is this also …?" offers groups like a named one (#49).
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -123,7 +123,8 @@
   // Switched on or off (here or in the settings).
   $effect(() => {
     void settings.faces;
-    void load();
+    // Untracked: it reads the list it writes, and would start itself again (#100).
+    untrack(() => void load());
   });
 
   async function enable() {
