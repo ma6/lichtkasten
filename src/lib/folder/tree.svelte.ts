@@ -128,6 +128,10 @@ export const tree = {
   get recent(): RecentFolder[] {
     return lists.recent;
   },
+  /** The recent folders the sidebar shows: only those that are there now (#109). */
+  get recentShown(): RecentFolder[] {
+    return lists.recent.filter((r) => r.available);
+  },
   expanded: new SvelteSet<string>(),
   children: new SvelteMap<string, Children>(),
   stats: new SvelteMap<string, FolderStat>(),

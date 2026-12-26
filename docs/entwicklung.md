@@ -216,8 +216,11 @@ mit mehreren Wurzeln): „Gemerkte Ordner“ (`saved.rs`, Pfade unter
 (`recent.rs`) ohne die gemerkten. `loadSidebar` holt beide Listen, bei
 `saved://changed` und `recent://changed` neu. Ein von außen geöffneter Ordner
 wird aufgeklappt und frisch gelesen (`openRoot`); ein Klick im Baum ruft
-nur `openFolder` und ändert „Zuletzt geöffnet“ nicht. Fehlt eine Wurzel
-(Platte nicht da), steht sie ausgegraut ohne Unterordner in der Liste.
+nur `openFolder` und ändert „Zuletzt geöffnet“ nicht. Fehlt ein gemerkter
+Ordner (Platte nicht da), steht er ausgegraut ohne Unterordner in der Liste.
+Ein fehlender unter „Zuletzt geöffnet“ ist ausgeblendet (`tree.recentShown`),
+bis er wieder da ist; geprüft wird auch, wenn das Fenster nach vorn kommt.
+Der Papierkorb kommt nie in die Liste (`in_trash` in `recent.rs`, #109).
 Kontextmenü (Rechtsklick, ⇧F10) über `Menu.popup` aus `@tauri-apps/api/menu`;
 „Im Finder zeigen“ geht über den Befehl `reveal_folder`, damit der Opener im
 WebView auf Web-Links beschränkt bleibt. Gemerkte Wurzeln lassen sich ziehen:

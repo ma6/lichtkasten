@@ -23,6 +23,12 @@ pub fn with_added(list: &[String], path: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether `path` is a Trash or inside one: `~/.Trash`, or `.Trashes` on
+/// other disks. Such folders never count as recently opened (#109).
+fn in_trash(path: &str) -> bool {
+    Path::new(path).components().any(|c| c.as_os_str() == ".Trash" || c.as_os_str() == ".Trashes")
+}
+
 /// The folder's name; for two folders with the same name, the parent's
 /// name follows ("Urlaub — 2023"), as macOS does in its own recent menus.
 pub fn labels(paths: &[String]) -> Vec<String> {
@@ -57,6 +63,7 @@ pub fn load<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
         .and_then(|store| store.get(KEY))
         .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
         .map(|mut list| {
+            list.retain(|p| !in_trash(p));
             list.truncate(MAX);
             list
         })
@@ -72,7 +79,9 @@ pub fn save<R: Runtime>(app: &AppHandle<R>, list: &[String]) {
 }
 
 pub fn add<R: Runtime>(app: &AppHandle<R>, path: &str) {
-    save(app, &with_added(&load(app), path));
+    if !in_trash(path) {
+        save(app, &with_added(&load(app), path));
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -126,6 +135,14 @@ mod tests {
         let list = paths(&["/a", "/b", "/c"]);
         assert_eq!(with_added(&list, "/b"), paths(&["/b", "/a", "/c"]));
         assert_eq!(with_added(&list, "/d"), paths(&["/d", "/a", "/b", "/c"]));
+    }
+
+    #[test]
+    fn knows_the_trash() {
+        assert!(in_trash("/Users/lucja/.Trash"));
+        assert!(in_trash("/Users/lucja/.Trash/Urlaub"));
+        assert!(in_trash("/Volumes/Karte/.Trashes/501"));
+        assert!(!in_trash("/Users/lucja/Pictures/Trash"));
     }
 
     #[test]

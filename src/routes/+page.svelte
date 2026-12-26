@@ -1946,6 +1946,8 @@
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadSidebar()),
       listen("saved://changed", () => void loadSidebar()),
+      // A disk may have come or gone while another app was in front (#109).
+      listen("tauri://focus", () => void loadSidebar()),
       listen("menu://save-folder", onPhotos(toggleSaved)),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
@@ -2184,10 +2186,10 @@
         renaming={renamingAlbum}
       />
     </section>
-    {#if tree.recent.length > 0}
+    {#if tree.recentShown.length > 0}
       <section class="sidebar-section" aria-labelledby="recent-side-title">
         <h2 id="recent-side-title">{t("recent.title")}</h2>
-        <FolderTree roots={tree.recent} label={t("recent.title")} kind="recent" oncurrent={showCurrent} />
+        <FolderTree roots={tree.recentShown} label={t("recent.title")} kind="recent" oncurrent={showCurrent} />
       </section>
     {/if}
     <div class="sidebar-end">
