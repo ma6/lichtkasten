@@ -115,13 +115,6 @@ pub fn remove_recent_folder(app: AppHandle, path: String) {
     let _ = app.emit_to("main", CHANGED_EVENT, ());
 }
 
-#[tauri::command]
-pub fn clear_recent_folders(app: AppHandle) {
-    save(&app, &[]);
-    crate::refresh_menu(&app);
-    let _ = app.emit_to("main", CHANGED_EVENT, ());
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

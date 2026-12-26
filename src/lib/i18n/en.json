@@ -21,8 +21,7 @@
   },
   "recent": {
     "title": "Recent",
-    "unavailable": "not available",
-    "clear": "Clear List"
+    "unavailable": "not available"
   },
   "folder": {
     "loading": "Reading “{name}”…",

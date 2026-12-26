@@ -278,10 +278,6 @@
     closeFolder();
   }
 
-  async function clearRecent() {
-    await invoke("clear_recent_folders");
-  }
-
   /** File › Save Folder: the folder the content shows. */
   function toggleSaved() {
     if (folder.status === "idle" || isVirtual()) return;
@@ -2213,41 +2209,6 @@
           <button class="button button--primary" type="button" onclick={chooseFolder}>{t("home.openFolder")}</button>
           <button class="button" type="button" onclick={openSettings}>{t("home.openSettings")}</button>
         </div>
-        {#if tree.saved.length > 0}
-          <section class="recent" aria-labelledby="saved-start-title">
-            <h2 id="saved-start-title">{t("sidebar.saved")}</h2>
-            <ul>
-              {#each tree.saved as item (item.path)}
-                <li>
-                  <button class="link" type="button" title={item.path} onclick={() => openRecent(item.path)}>
-                    {item.label}
-                  </button>
-                  {#if !item.available}
-                    <span class="text-secondary">({t("recent.unavailable")})</span>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/if}
-        {#if tree.recent.length > 0}
-          <section class="recent" aria-labelledby="recent-title">
-            <h2 id="recent-title">{t("recent.title")}</h2>
-            <ul>
-              {#each tree.recent as item (item.path)}
-                <li>
-                  <button class="link" type="button" title={item.path} onclick={() => openRecent(item.path)}>
-                    {item.label}
-                  </button>
-                  {#if !item.available}
-                    <span class="text-secondary">({t("recent.unavailable")})</span>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-            <button class="button" type="button" onclick={clearRecent}>{t("recent.clear")}</button>
-          </section>
-        {/if}
       </div>
     {:else if folder.status === "failed" && folder.reason}
       <ViewHead title={folder.name} hint={folder.path} {...backProps} />
@@ -2652,40 +2613,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .recent {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-  }
-
-  .recent h2 {
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .recent ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .link {
-    font: inherit;
-    color: var(--accent-ink);
-    background: none;
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-    text-align: start;
-  }
-
-  .link:hover {
-    text-decoration: underline;
   }
 
   /* The grid and, with ⌘I, the details of the current photo beside it. */

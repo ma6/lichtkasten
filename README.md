@@ -132,8 +132,7 @@ your photo folders and saved folders (with their subfolders) and the folder
 you are looking at; nothing else.
 
 A recent folder on a disk that is not plugged in is hidden until the disk is
-back; the Trash is never listed. Recent folders are also under **File → Open Recent** and on the start
-screen. **Clear Menu** empties the list, **Remove from List** in the
+back; the Trash is never listed. Recent folders are also under **File → Open Recent**. **Clear Menu** empties the list, **Remove from List** in the
 sidebar removes one folder; the folders themselves stay untouched.
 
 The first time you open a folder on your desktop, in Documents, Downloads or

@@ -21,8 +21,7 @@
   },
   "recent": {
     "title": "Zuletzt geöffnet",
-    "unavailable": "nicht verfügbar",
-    "clear": "Liste leeren"
+    "unavailable": "nicht verfügbar"
   },
   "folder": {
     "loading": "Liest „{name}“ …",

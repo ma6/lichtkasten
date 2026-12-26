@@ -620,7 +620,6 @@ pub fn run() {
             trash::undo_trash,
             recent::recent_folders,
             recent::remove_recent_folder,
-            recent::clear_recent_folders,
             photo_folders::photo_folders,
             photo_folders::add_photo_folder,
             photo_folders::remove_photo_folder,
