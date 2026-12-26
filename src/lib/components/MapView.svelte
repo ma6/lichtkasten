@@ -24,7 +24,7 @@
   import { onDestroy, onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-  import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from "maplibre-gl";
+  import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature, Marker } from "maplibre-gl";
   import "maplibre-gl/dist/maplibre-gl.css";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
@@ -58,6 +58,10 @@
   let offline = $state(false);
   let container = $state<HTMLDivElement>();
   let map: MapLibre | null = null;
+  /** The photo under the pointer, or with the keyboard focus: marked on the map (#101). */
+  let hovered = $state.raw<MapPoint | null>(null);
+  let focused = $state.raw<MapPoint | null>(null);
+  let marker: Marker | null = null;
 
   async function loadPoints() {
     const list = isTauri() ? await invoke<MapPoint[]>("map_points") : [];
@@ -76,6 +80,8 @@
   function updateInView() {
     if (!map || !points) return;
     const b = map.getBounds();
+    // A photo that goes from under the pointer does not say so.
+    hovered = focused = null;
     inView = pointsIn(points, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
   }
 
@@ -98,6 +104,7 @@
     // Left without moving it, the map comes back here too.
     if (focus) lastView = { center: [focus.lon, focus.lat], zoom: PLACE_ZOOM + 2 };
     map.touchZoomRotate.disableRotation();
+    marker = new maplibre.Marker({ element: markerElement() });
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
     let styled = false;
     map.on("error", () => {
@@ -168,6 +175,32 @@
     });
   }
 
+  function markerElement(): HTMLElement {
+    const element = document.createElement("div");
+    element.className = "photo-marker";
+    element.append(document.createElement("span"));
+    return element;
+  }
+
+  /** Marks where a photo was taken, also inside a circle; the map stays where it is. */
+  function mark(point: MapPoint | null) {
+    if (!map || !marker) return;
+    if (!point) {
+      marker.remove();
+      return;
+    }
+    const element = marker.getElement();
+    const label = element.firstElementChild as HTMLElement;
+    label.textContent = commonPlace([point], i18n.locale) ?? "";
+    // The name turns inwards at the edges of the map.
+    const { x, y } = map.project([point.lon, point.lat]);
+    const { clientWidth, clientHeight } = map.getContainer();
+    element.dataset.side = x < 100 ? "start" : x > clientWidth - 100 ? "end" : "middle";
+    element.dataset.above = String(y > clientHeight - 60);
+    marker.setLngLat([point.lon, point.lat]).addTo(map);
+  }
+  $effect(() => mark(hovered ?? focused));
+
   /** The place most photos of a group were taken in, as the tooltip. */
   async function nameGroup(feature: MapGeoJSONFeature | undefined, list: MapPoint[]) {
     if (!map || !feature) return;
@@ -195,12 +228,12 @@
   $effect(() => {
     if (settings.mapAllowed || !map) return;
     map.remove();
-    map = null;
+    map = marker = null;
   });
 
   onDestroy(() => {
     map?.remove();
-    map = null;
+    map = marker = null;
   });
 
   function thumb(point: MapPoint): string {
@@ -255,6 +288,10 @@
             class="photo"
             title={point.path.slice(point.path.lastIndexOf("/") + 1)}
             onclick={() => onopen(inView.map((p) => p.path), point.path)}
+            onpointerenter={() => (hovered = point)}
+            onpointerleave={() => (hovered = null)}
+            onfocus={(event) => (focused = event.currentTarget.matches(":focus-visible") ? point : null)}
+            onblur={() => (focused = null)}
           >
             <img src={thumb(point)} alt="" loading="lazy" decoding="async" />
           </button>
@@ -309,6 +346,61 @@
     overflow: hidden;
     border-radius: var(--radius);
     background: var(--surface-sunken);
+  }
+
+  /* Larger than the dots and the other way round, white in the accent
+     colour, so it shows on a circle too. Made by the script, so global. */
+  .map :global(.photo-marker) {
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    border: 5px solid var(--accent);
+    border-radius: 50%;
+    background: var(--accent-text);
+    box-shadow:
+      0 0 0 2px var(--accent-text),
+      0 2px 8px 2px color-mix(in srgb, var(--slideshow) 45%, transparent);
+    pointer-events: none;
+  }
+
+  .map :global(.photo-marker span) {
+    position: absolute;
+    top: calc(100% + var(--space-3));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 180px;
+    padding: var(--space-1) var(--space-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-ui);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-tight);
+    color: var(--text);
+    background: var(--surface-raised);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--slideshow) 35%, transparent);
+  }
+
+  .map :global(.photo-marker span:empty) {
+    display: none;
+  }
+
+  .map :global(.photo-marker[data-side="start"] span) {
+    left: 0;
+    transform: none;
+  }
+
+  .map :global(.photo-marker[data-side="end"] span) {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .map :global(.photo-marker[data-above="true"] span) {
+    top: auto;
+    bottom: calc(100% + var(--space-3));
   }
 
   .offline {

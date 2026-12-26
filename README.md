@@ -305,7 +305,9 @@ count.
 your photo folders that know where they were taken, as circles with the
 number of photos. Click a circle to zoom in. Below the map, a strip shows
 the photos in the part of the map you see; click one to see it large, or
-choose **Show in Grid** to see them all in the grid; **Back** takes you
+choose **Show in Grid** to see them all in the grid. Point at a photo, or
+move to it with Tab, and a mark with the name of the place shows where it
+was taken, also inside a circle; **Back** takes you
 back to where you were on the map. Phones usually save
 the place with a photo; many cameras don’t.
 
