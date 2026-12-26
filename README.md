@@ -429,13 +429,14 @@ as in the menu bar, with the same shortcuts.
 
 ### Go back
 
-**Back** at the top left (or **View → Back**, ⌘[) returns to the screen you
-came from: from a person to the photo you started at, from a photo to the
-map, from one folder to the one before. Go back as many steps as you like;
-each screen comes back as you left it, with the same photos selected, the
-same search and the same place in the grid or on the map. Hold the pointer
-over **Back** to see where it leads. Lichtkasten forgets the steps when you
-quit it.
+When you jump from one screen into another, the arrow at the top left (or
+**View → Back**, ⌘[) takes you back: from a person to the photo you started
+at, from a photo to the map or the grid, from **Show in Folder** to the
+album. Go back as many steps as you came; each screen comes back as you left
+it, with the same photos selected, the same search and the same place in the
+grid or on the map. Hold the pointer over the arrow to see where it leads.
+Choosing something in the sidebar or opening a folder starts afresh, without
+a way back.
 
 ### Look at one photo
 

@@ -57,13 +57,23 @@ describe("nav", () => {
   });
   const path = (s: Screen | null | undefined) => (s?.place.kind === "folder" ? s.place.path : null);
 
-  it("counts a run of arrow keys in the tree as one step", () => {
-    for (const next of ["/b", "/c", "/d"]) {
-      nav.leave({ browse: true });
-      here = folder(next);
-    }
-    expect(path(nav.takeBack(here, all)?.screen)).toBe("/a");
-    expect(nav.backTarget(folder("/a"), all)).toBeNull();
+  it("has no way back from a main screen, only from jumps after it", () => {
+    nav.leave();
+    here = folder("/b");
+    nav.startOver();
+    here = folder("/c");
+    expect(nav.backTarget(here, all)).toBeNull();
+    nav.leave();
+    here = folder("/c", "photo");
+    expect(path(nav.takeBack(here, all)?.screen)).toBe("/c");
+    expect(nav.backTarget(folder("/c"), all)).toBeNull();
+  });
+
+  it("drops a screen still being brought back when a main screen is opened", () => {
+    nav.leave();
+    const taken = nav.takeBack(folder("/b"), all)!;
+    nav.startOver();
+    expect(nav.isCurrent(taken.step)).toBe(false);
   });
 
   it("goes on from the screen being brought back, not from the one half read", () => {

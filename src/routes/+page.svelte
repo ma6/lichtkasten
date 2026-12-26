@@ -91,7 +91,7 @@
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
   import MapView, { mapPosition, startMapAt } from "$lib/components/MapView.svelte";
   import { samePlace, type Place, type Screen, type Spot } from "$lib/nav/history";
-  import { arrived, backTarget, describeWith, isCurrent, leave, takeBack } from "$lib/nav/nav.svelte";
+  import { arrived, backTarget, describeWith, isCurrent, leave, startOver, takeBack } from "$lib/nav/nav.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
   import CollageDialog, { type CollagePhoto } from "$lib/components/CollageDialog.svelte";
   import IntakeDialog from "$lib/components/IntakeDialog.svelte";
@@ -246,7 +246,9 @@
   async function takePending(): Promise<boolean> {
     const pending = await invoke<{ path: string; select: string | null; view: boolean } | null>("take_pending_open");
     if (pending === null) return false;
-    const step = leave();
+    // A photo from the tray was jumped to; anything else is a new start (#98).
+    const step = fromTray ? leave() : startOver();
+    fromTray = false;
     viewing = false;
     void loadSidebar();
     await openRoot(pending.path, pending.select);
@@ -559,7 +561,7 @@
   }
 
   function openAlbumView(album: Album) {
-    leave();
+    startOver();
     if (viewing) closeView();
     void openAlbum(album);
   }
@@ -586,6 +588,9 @@
     announce(added === 0 ? t("tray.already") : t("tray.added", { count: added, n: formatNumber(added, i18n.locale) }));
   }
 
+  /** The folder about to be opened is that of a photo in the tray. */
+  let fromTray = false;
+
   /** A click on a photo in the tray: its folder, with it selected. */
   function showFromTray(path: string) {
     const dir = path.slice(0, path.lastIndexOf("/")) || "/";
@@ -597,10 +602,22 @@
       if (viewing) closeView();
       setSelection(only(folder.entries.find((e) => pathOf(e.name) === path)?.name ?? name));
     } else if (isTauri()) {
-      void invoke("open_paths", { paths: [path] });
+      fromTray = true;
+      void invoke<boolean>("open_paths", { paths: [path] }).then((opened) => {
+        if (!opened) fromTray = false;
+      });
     } else {
       void openFolder(dir);
     }
+  }
+
+  /** The open folder chosen again in the sidebar: its grid, out of the photo, the map or the people (#98). */
+  function showCurrent() {
+    if (editing || !(viewing || showing || cleaning)) return;
+    startOver();
+    viewing = false;
+    showing = null;
+    cleaning = null;
   }
 
   // --- Overviews (#31) -----------------------------------------------------
@@ -619,7 +636,7 @@
 
   function openOverview(which: Overview) {
     if (editing || cleaning) return;
-    leave();
+    startOver();
     if (viewing) closeView();
     if (which === "timeline") void openCollection({ kind: "timeline", name: t("timeline.title") });
     else if (which === "day") {
@@ -1661,9 +1678,6 @@
 
   // --- Back (#97) ---------------------------------------------------------
 
-  /** Before that there is nothing to go back to: the start screen only flashed by. */
-  let launched = false;
-
   /** What the folder state holds, also while the map or the people cover it. */
   function placeBelow(): Place {
     if (folder.status === "idle") return { kind: "start" };
@@ -1679,7 +1693,7 @@
 
   describeWith(() => {
     // "Tidy Up" is not come back to: what it was opened from is remembered.
-    if (!launched || cleaning) return null;
+    if (cleaning) return null;
     const spot = here();
     const { kind } = spot.place;
     const name =
@@ -1937,7 +1951,7 @@
       if (opened) return;
       await foldersLoaded;
       if (folder.status === "idle") openOverview("timeline");
-    }).finally(() => (launched = true));
+    });
     // Once, quietly, and never in development builds.
     void loadSettings().then(() => {
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);
@@ -1967,7 +1981,7 @@
     {#if tree.saved.length > 0}
       <section class="sidebar-section" aria-labelledby="saved-title">
         <h2 id="saved-title">{t("sidebar.saved")}</h2>
-        <FolderTree roots={tree.saved} label={t("sidebar.saved")} kind="saved" />
+        <FolderTree roots={tree.saved} label={t("sidebar.saved")} kind="saved" oncurrent={showCurrent} />
       </section>
     {/if}
     <section class="sidebar-section" aria-labelledby="albums-title">
@@ -1995,7 +2009,7 @@
     {#if tree.recent.length > 0}
       <section class="sidebar-section" aria-labelledby="recent-side-title">
         <h2 id="recent-side-title">{t("recent.title")}</h2>
-        <FolderTree roots={tree.recent} label={t("recent.title")} kind="recent" />
+        <FolderTree roots={tree.recent} label={t("recent.title")} kind="recent" oncurrent={showCurrent} />
       </section>
     {/if}
     <div class="sidebar-end">

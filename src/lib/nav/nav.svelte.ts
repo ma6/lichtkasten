@@ -1,4 +1,6 @@
-// The way back (#97) for this session: nothing of it is stored.
+// The way back (#97) for this session: nothing of it is stored. It begins
+// anew with every main screen (#98): only a jump from one screen into
+// another can be taken back.
 
 import { pop, push, type Place, type Screen, type Spot } from "./history";
 
@@ -8,8 +10,6 @@ let restoring = $state.raw<Screen | null>(null);
 let describe: () => Screen | null = () => null;
 /** Counts steps, so what a slow folder brings after the next step is dropped. */
 let steps = 0;
-/** The last step was made with the arrow keys in the folder tree. */
-let browsing = false;
 
 /** The main window says how to describe what it shows; null: nothing worth going back to. */
 export function describeWith(fn: () => Screen | null): void {
@@ -17,16 +17,19 @@ export function describeWith(fn: () => Screen | null): void {
 }
 
 /**
- * Call before showing another screen, while the old one is still there.
- * `browse`: the arrow keys in the folder tree; a run of them is one step.
+ * Call before jumping from this screen into another, while it is still there.
  * Returns the number of this step, for `isCurrent`.
  */
-export function leave({ browse = false } = {}): number {
-  if (!(browse && browsing)) {
-    const screen = restoring ?? describe();
-    if (screen) screens = push(screens, screen);
-  }
-  browsing = browse;
+export function leave(): number {
+  const screen = restoring ?? describe();
+  if (screen) screens = push(screens, screen);
+  restoring = null;
+  return ++steps;
+}
+
+/** Call instead for a main screen (sidebar, menu, a folder opened): no way back from there. */
+export function startOver(): number {
+  screens = [];
   restoring = null;
   return ++steps;
 }
@@ -47,7 +50,6 @@ export function takeBack(here: Spot, exists: (place: Place) => boolean): { scree
   if (!found) return null;
   screens = found.rest;
   restoring = found.screen;
-  browsing = false;
   return { screen: found.screen, step: ++steps };
 }
 

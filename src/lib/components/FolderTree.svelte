@@ -13,7 +13,7 @@
   import { announce } from "$lib/announcer.svelte";
   import { folder, openFolder } from "$lib/folder/folder.svelte";
   import { drag as photoDrag } from "$lib/drag.svelte";
-  import { leave } from "$lib/nav/nav.svelte";
+  import { startOver } from "$lib/nav/nav.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
   import { addPhotoFolder, inPhotoFolders } from "$lib/photo-folders.svelte";
   import {
@@ -33,9 +33,11 @@
     label: string;
     /** Saved roots can be moved; recent ones removed from the list. */
     kind: "saved" | "recent";
+    /** The open folder was chosen again: its grid, whatever covers it (#98). */
+    oncurrent: () => void;
   }
 
-  let { roots, label: treeLabel, kind }: Props = $props();
+  let { roots, label: treeLabel, kind, oncurrent }: Props = $props();
 
   const SELECT_DELAY_MS = 150;
   /** Pixels the pointer must travel before a press becomes a drag. */
@@ -76,9 +78,12 @@
   function select(path: string, delay = 0) {
     focused = path;
     clearTimeout(timer);
-    if (path === folder.path) return;
     const open = () => {
-      leave({ browse: delay > 0 });
+      if (path === folder.path) {
+        oncurrent();
+        return;
+      }
+      startOver();
       void openFolder(path);
     };
     if (delay === 0) open();
@@ -164,7 +169,7 @@
         action: () => {
           cleanupRequest.path = node.path;
           if (folder.path === node.path) return;
-          leave();
+          startOver();
           void openFolder(node.path);
         },
       },
