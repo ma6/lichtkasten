@@ -453,7 +453,7 @@
   /** ⌘A: text in a field, else all photos of the folder. */
   function onSelectAll() {
     if (editingText()) document.execCommand("selectAll");
-    else if (folder.status === "done" && !viewing) setSelection(all(selection(), visible().map((e) => e.name)));
+    else if (photosReady && !viewing) setSelection(all(selection(), visible().map((e) => e.name)));
   }
 
   // With several photos selected, say how many, once the clicking settles.
@@ -1778,27 +1778,29 @@
 
   // "Move to Trash" in the menu only when there is something to move. The
   // "…" button (#94) reads the same, so both agree.
+  /** The people cover the folder below (#105): nothing in it can be meant. */
+  const photosReady = $derived(folder.status === "done" && !showing);
   const menuState = $derived({
-      trashEnabled: folder.status === "done" && folder.writable && folder.selected !== null,
+      trashEnabled: photosReady && folder.writable && folder.selected !== null,
       renameEnabled:
-        folder.status === "done" && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
+        photosReady && folder.writable && folder.selected !== null && (viewing || folder.chosen.size <= 1),
       infoShown: settings.showInfo,
-      folderOpen: folder.status !== "idle",
-      folderSaved: folder.status !== "idle" && !isVirtual() && isSaved(folder.path),
+      folderOpen: folder.status !== "idle" && !showing,
+      folderSaved: folder.status !== "idle" && !showing && !isVirtual() && isSaved(folder.path),
       albumOpen: folder.album !== null,
       sortKey: folder.sort.key,
       sortDesc: folder.sort.desc,
-      editEnabled: editTarget() !== null && editing === null,
-      rotateEnabled: folder.status === "done" && folder.writable && (editing !== null || rotateTargets().length > 0),
-      revertEnabled: editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
-      copyEnabled: editing === null && copyTarget() !== null,
-      exportEnabled: editing === null && exportTargets().length > 0,
-      printEnabled: editing === null && exportTargets().length > 0,
+      editEnabled: !showing && editTarget() !== null && editing === null,
+      rotateEnabled: photosReady && folder.writable && (editing !== null || rotateTargets().length > 0),
+      revertEnabled: !showing && editing === null && editTarget() !== null && editedEntry(editTarget()) !== null,
+      copyEnabled: !showing && editing === null && copyTarget() !== null,
+      exportEnabled: !showing && editing === null && exportTargets().length > 0,
+      printEnabled: !showing && editing === null && exportTargets().length > 0,
       trimEnabled: editing === null && viewing && videoTrimmable,
-      slideshowEnabled: editing === null && folder.status === "done" && visible().length > 0,
-      cleanupEnabled: editing === null && cleaning === null && cleanupTargets().length > 1,
+      slideshowEnabled: editing === null && photosReady && visible().length > 0,
+      cleanupEnabled: !showing && editing === null && cleaning === null && cleanupTargets().length > 1,
       backEnabled: !backBlocked && (back !== null || viewing || cleaning !== null),
-      intakeHereEnabled: editing === null && !viewing && canIntakeHere(),
+      intakeHereEnabled: !showing && editing === null && !viewing && canIntakeHere(),
   });
   $effect(() => {
     const state = menuState;
@@ -1920,6 +1922,13 @@
       announce(t(`folder.error.${folder.reason}.title`, { name: folder.name }));
   });
 
+  /** A menu command for the photos on screen: does nothing while the people cover them (#105). */
+  const onPhotos =
+    <A extends unknown[]>(command: (...args: A) => void) =>
+    (...args: A) => {
+      if (!showing) command(...args);
+    };
+
   onMount(() => {
     if (!isTauri()) return;
     void getCurrentWindow()
@@ -1937,17 +1946,17 @@
       listen("folder://pending", () => void takePending()),
       listen("recent://changed", () => void loadSidebar()),
       listen("saved://changed", () => void loadSidebar()),
-      listen("menu://save-folder", toggleSaved),
+      listen("menu://save-folder", onPhotos(toggleSaved)),
       listen<string[]>("fs://changed", (event) => onFsChanged(event.payload)),
       listen<IndexUpdate>("index://updated", (event) => onIndexUpdated(event.payload)),
       listen<{ done: number; total: number }>("labels://progress", (event) => (recognising = event.payload.total > 0)),
-      listen("menu://trash", () => void moveToTrash()),
+      listen("menu://trash", onPhotos(() => void moveToTrash())),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
-      listen<string>("menu://zoom", (event) => onZoom(event.payload)),
+      listen<string>("menu://zoom", onPhotos((event) => onZoom(event.payload))),
       listen("menu://info", toggleInfo),
-      listen<string>("menu://sort", (event) => onSortMenu(event.payload)),
-      listen("menu://find", onFind),
+      listen<string>("menu://sort", onPhotos((event) => onSortMenu(event.payload))),
+      listen("menu://find", onPhotos(onFind)),
       listen("menu://back", () => void goBack()),
       listen("menu://timeline", () => openOverview("timeline")),
       listen("menu://on-this-day", () => openOverview("day")),
@@ -1957,22 +1966,22 @@
         void loadAlbums();
         if (folder.album) void refreshFolder();
       }),
-      listen("menu://rename", startRename),
+      listen("menu://rename", onPhotos(startRename)),
       listen("menu://redo", onRedo),
-      listen("menu://edit-photo", () => void startEdit()),
-      listen<string>("menu://rotate", (event) => void rotateAndTell(event.payload)),
-      listen("menu://revert", () => void revertAndTell()),
-      listen("menu://save-copy", () => void saveCopyAndTell()),
-      listen("menu://export", () => startExport()),
-      listen("menu://print", () => startPrint()),
+      listen("menu://edit-photo", onPhotos(() => void startEdit())),
+      listen<string>("menu://rotate", onPhotos((event) => void rotateAndTell(event.payload))),
+      listen("menu://revert", onPhotos(() => void revertAndTell())),
+      listen("menu://save-copy", onPhotos(() => void saveCopyAndTell())),
+      listen("menu://export", onPhotos(() => startExport())),
+      listen("menu://print", onPhotos(() => startPrint())),
       listen("menu://trim", () => singleView?.startTrim()),
-      listen("menu://slideshow", startSlideshow),
-      listen("menu://cleanup", startCleanup),
+      listen("menu://slideshow", onPhotos(startSlideshow)),
+      listen("menu://cleanup", onPhotos(startCleanup)),
       listen("menu://intake", () => void startIntake()),
       listen("menu://intake-to", () => void startIntake({ chooseTarget: true })),
-      listen("menu://intake-here", () => void intakeHere()),
+      listen("menu://intake-here", onPhotos(() => void intakeHere())),
       listen<IntakeDone>(INTAKE_DONE_EVENT, (event) => intakeDoneAuto(event.payload)),
-      listen("menu://move", () => void chooseAndMove()),
+      listen("menu://move", onPhotos(() => void chooseAndMove())),
       getCurrentWebview().onDragDropEvent((event) => {
         const drag = event.payload;
         if (dragState.native) {
