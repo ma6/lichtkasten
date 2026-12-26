@@ -97,7 +97,11 @@
   "grid": {
     "more": "Weitere Aktionen",
     "size": "Größe der Vorschaubilder",
-    "sizeShort": "Zoom",
+    "sortShort": {
+      "name": "Name",
+      "taken": "Datum",
+      "size": "Größe"
+    },
     "video": "Video",
     "unreadable": "„{name}“ lässt sich nicht anzeigen",
     "sort": "Reihenfolge",
@@ -109,8 +113,7 @@
       "size": "Größe (kleinste zuerst)",
       "sizeDesc": "Größe (größte zuerst)"
     },
-    "subfolders": "Mit Unterordnern",
-    "subfoldersHint": "Zeigt auch die Fotos aller Unterordner, nach Ordnern gruppiert"
+    "subfolders": "Mit Unterordnern"
   },
   "view": {
     "back": "Zurück",

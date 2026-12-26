@@ -4,6 +4,7 @@
   // into the sidecar and the original stays as it is. Rust renders every
   // preview (edit_preview) from a decoded copy it keeps, so what you see
   // here is what the grid, the single view and an export show.
+  import ViewHead from "./ViewHead.svelte";
   import { onDestroy, untrack } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { t } from "$lib/i18n/index.svelte";
@@ -354,20 +355,15 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="edit" aria-label={t("edit.title", { name: entry.name })} tabindex="-1" bind:this={root} {onkeydown}>
-  <div class="bar">
-    <span></span>
-    <div class="title">
-      <span class="name" title={entry.name}>{entry.name}</span>
-      {#if changed}<span class="text-secondary">{t("edit.unsaved")}</span>{/if}
-    </div>
+  <ViewHead title={entry.name.slice(entry.name.lastIndexOf("/") + 1)} hint={entry.name} subtitle={changed ? t("edit.unsaved") : ""}>
+    {#snippet tools()}
     <!-- Cancel beside Done, as in macOS dialogs: both where the eye is. -->
-    <div class="actions">
       <button class="button" type="button" onclick={oncancel}>{t("edit.cancel")}</button>
       <button class="button button--primary" type="button" onclick={() => ondone(isOriginal(recipe) ? null : $state.snapshot(recipe))}>
         {t("edit.done")}
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </ViewHead>
 
   <div class="body">
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -575,35 +571,6 @@
     display: flex;
     flex-direction: column;
     outline: none;
-  }
-
-  .bar {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .actions {
-    justify-self: end;
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .name {
-    font-weight: var(--font-weight-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .body {

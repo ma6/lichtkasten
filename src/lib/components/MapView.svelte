@@ -21,7 +21,7 @@
   // map library itself is part of the app. Below the map, a strip with the
   // photos in the part of the map shown; it also works when the map can't
   // be reached.
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature } from "maplibre-gl";
@@ -32,6 +32,7 @@
   import { PLACE_ZOOM, STYLE_URL, tokenColour } from "$lib/map/style";
   import { boundsOf, commonPlace, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
   import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
+  import ViewHead from "./ViewHead.svelte";
   import NoPhotoFolders from "./NoPhotoFolders.svelte";
 
   interface Props {
@@ -41,11 +42,12 @@
     onopen: (paths: string[], path: string) => void;
     /** Start at this place (from the small map in the details, #48) instead of all photos. */
     focus?: { lat: number; lon: number } | null;
-    /** The "Back" button (#97), if there is a way back. */
-    back?: Snippet;
+    /** The way back (#97), if there is one, and where to. */
+    onback?: () => void;
+    backTo?: string;
   }
 
-  let { onshowgrid, onopen, focus = null, back }: Props = $props();
+  let { onshowgrid, onopen, focus = null, onback, backTo }: Props = $props();
 
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
@@ -210,12 +212,9 @@
   const placeInView = $derived(commonPlace(inView, i18n.locale));
 </script>
 
-<section class="map-view" aria-label={t("map.title")}>
-  <header class="head">
-    {@render back?.()}
-    <h1>{t("map.title")}</h1>
-  </header>
-
+<section class="view" aria-label={t("map.title")}>
+  <ViewHead title={t("map.title")} {onback} {backTo} />
+  <div class="map-view">
   {#if points === null}
     <p class="message text-secondary">{t("map.loading")}</p>
   {:else if points.length === 0}
@@ -263,25 +262,24 @@
       {/each}
     </ul>
   {/if}
+  </div>
 </section>
 
 <style>
+  .view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   .map-view {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: 0 var(--space-6) var(--space-4);
-  }
-
-  .head {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .head h1 {
-    margin: 0;
+    padding: var(--space-4) var(--space-6);
   }
 
   .message,

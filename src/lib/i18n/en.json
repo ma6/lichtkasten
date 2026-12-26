@@ -97,7 +97,11 @@
   "grid": {
     "more": "More Actions",
     "size": "Thumbnail size",
-    "sizeShort": "Zoom",
+    "sortShort": {
+      "name": "Name",
+      "taken": "Date",
+      "size": "Size"
+    },
     "video": "Video",
     "unreadable": "“{name}” can’t be shown",
     "sort": "Order",
@@ -109,8 +113,7 @@
       "size": "Size (smallest first)",
       "sizeDesc": "Size (largest first)"
     },
-    "subfolders": "Include subfolders",
-    "subfoldersHint": "Also shows the photos of all subfolders, grouped by folder"
+    "subfolders": "Include Subfolders"
   },
   "view": {
     "back": "Back",

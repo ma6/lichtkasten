@@ -58,7 +58,7 @@
   import { isSaved, loadSidebar, openRoot, refreshStats, refreshTree, tree } from "$lib/folder/tree.svelte";
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
-  import BackButton from "$lib/components/BackButton.svelte";
+  import ViewHead from "$lib/components/ViewHead.svelte";
   import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
@@ -183,9 +183,19 @@
   const sortLabel = (choice: string) => t(`grid.sortBy.${choice.replace("-desc", "Desc")}`);
   const sortChoice = $derived(`${folder.sort.key}${folder.sort.desc ? "-desc" : ""}`);
 
-  function onSortChoice(event: Event) {
-    const [key, desc] = (event.currentTarget as HTMLSelectElement).value.split("-");
-    void setSort({ key: key as SortKey, desc: desc === "desc" });
+  /** The order next to the search field: the same choices as in View › Sort By. */
+  function onSortButton(event: MouseEvent) {
+    void popup(
+      SORT_CHOICES.map((choice) => ({
+        text: sortLabel(choice),
+        checked: choice === sortChoice,
+        action: () => {
+          const [key, desc] = choice.split("-");
+          void setSort({ key: key as SortKey, desc: desc === "desc" });
+        },
+      })),
+      anchorOf(undefined, event.currentTarget as HTMLElement),
+    );
   }
 
   /** View › Sort By in the native menu: a key, or which way round. */
@@ -1605,6 +1615,12 @@
         { text: settings.showInfo ? t("menu.hideInfo") : t("menu.showInfo"), accelerator: "CmdOrCtrl+I", action: toggleInfo },
         ...(real
           ? [
+              {
+                text: t("grid.subfolders"),
+                checked: folder.deep,
+                enabled: folder.status === "done",
+                action: () => void setDeep(!folder.deep),
+              },
               SEPARATOR,
               { text: t("intake.here"), enabled: m.intakeHereEnabled, action: intakeHere },
               SEPARATOR,
@@ -1650,6 +1666,23 @@
       ],
       menu.anchor,
     );
+  }
+
+  /** On pointing at the title: the folder's path, or what an overview shows. */
+  function folderHint(): string {
+    if (folder.album) return t("albums.note");
+    switch (folder.collection?.kind) {
+      case "timeline":
+        return t("timeline.note");
+      case "day":
+        return t("onThisDay.note");
+      case "place":
+        return t("map.placeNote");
+      case "person":
+        return t("people.note");
+      default:
+        return folder.path;
+    }
   }
 
   function summary(): string {
@@ -1719,6 +1752,7 @@
 
   /** Where "Back" leads, if anywhere. */
   const back = $derived(backTarget(here(), placeExists));
+  const backProps = $derived(back ? { onback: () => void goBack(), backTo: back.name } : {});
   /** Not over an open edit, which has Cancel and Done, nor behind a dialog. */
   const backBlocked = $derived(
     !!(editing || slideshow || exporting || printing || printJob || collaging || intaking || namingPeople),
@@ -1964,10 +1998,6 @@
   // updater.beforeRestart = async () => { await save(); };
 </script>
 
-{#snippet backButton()}
-  <BackButton onback={() => void goBack()} to={back?.name} />
-{/snippet}
-
 <div class="layout">
   <nav class="sidebar" aria-label={t("sidebar.label")} data-drag-scroll="">
     <div class="titlebar" data-tauri-drag-region></div>
@@ -2018,21 +2048,19 @@
   </nav>
 
   <main class="content">
-    <div class="titlebar" data-tauri-drag-region></div>
-
     {#if dropNotice}
       <p class="drop-notice" role="status">{dropNotice}</p>
     {/if}
 
     {#if showing === "map"}
       {#key mapFocus}
-        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} back={back ? backButton : undefined} />
+        <MapView focus={mapFocus} onshowgrid={(paths) => void openPlace(paths)} onopen={(paths, path) => void openPlace(paths, path)} {...backProps} />
       {/key}
     {:else if showing === "people"}
-      <PeopleView onopen={openPerson} onname={nameFaces} back={back ? backButton : undefined} />
+      <PeopleView onopen={openPerson} onname={nameFaces} {...backProps} />
     {:else if folder.status === "idle"}
+      <ViewHead {...backProps} />
       <div class="start">
-        {#if back}{@render backButton()}{/if}
         <h1>{t("home.title")}</h1>
         <p class="text-secondary">{t("home.empty")}</p>
         <div class="actions">
@@ -2076,8 +2104,8 @@
         {/if}
       </div>
     {:else if folder.status === "failed" && folder.reason}
+      <ViewHead title={folder.name} hint={folder.path} {...backProps} />
       <div class="start" role="alert">
-        {#if back}{@render backButton()}{/if}
         <h1>{t(`folder.error.${folder.reason}.title`, { name: folder.name })}</h1>
         <p class="text-secondary">{t(`folder.error.${folder.reason}.text`)}</p>
         <div class="actions">
@@ -2140,29 +2168,17 @@
         ontrimmable={(ok) => (videoTrimmable = ok)}
       />
     {:else}
-      <header class="folder-head">
-        {#if back}{@render backButton()}{/if}
-        <h1>{folder.name}</h1>
-        <p class="text-secondary path selectable">
-          {folder.album
-            ? t("albums.note")
-            : overview === "timeline"
-              ? t("timeline.note")
-              : folder.collection?.kind === "place"
-                ? t("map.placeNote")
-                : folder.collection?.kind === "day"
-                  ? t("onThisDay.note")
-                : folder.collection?.kind === "person"
-                  ? t("people.note")
-                  : folder.path}
-        </p>
-        <div class="toolbar">
-          {#if folder.status === "loading"}
-            <p class="text-secondary">{t("folder.loading", { name: folder.name })}</p>
-          {:else}
-            <p class="text-secondary">{folder.chosen.size > 1 ? `${summary()} · ${chosenText()}` : summary()}</p>
-          {/if}
-          <div class="controls">
+      <ViewHead
+        title={folder.name}
+        hint={folderHint()}
+        subtitle={folder.status === "loading"
+          ? t("folder.loading", { name: folder.name })
+          : folder.chosen.size > 1
+            ? chosenText()
+            : summary()}
+        {...backProps}
+      >
+        {#snippet tools()}
           <input
             class="search"
             type="search"
@@ -2176,40 +2192,29 @@
             oninput={(event) => setQuery(event.currentTarget.value)}
             onkeydown={onSearchKey}
           />
-          {#if !isVirtual()}
-          <label class="deep" title={t("grid.subfoldersHint")}>
-            <input
-              type="checkbox"
-              checked={folder.deep}
-              disabled={folder.status !== "done"}
-              onchange={(event) => void setDeep(event.currentTarget.checked)}
-            />
-            {t("grid.subfolders")}
-          </label>
-          {/if}
-          <label class="labelled">
-            {t("grid.sort")}
-            <select class="sort" value={sortChoice} onchange={onSortChoice}>
-              {#each SORT_CHOICES as choice (choice)}
-                <option value={choice}>{sortLabel(choice)}</option>
-              {/each}
-            </select>
-          </label>
-          <span class="zoom">
-          <label class="labelled" title={t("grid.size")}>
-            {t("grid.sizeShort")}
-            <input
-              class="size"
-              type="range"
-              min={CELL_MIN}
-              max={CELL_MAX}
-              step="1"
-              value={settings.thumbSize}
-              aria-label={t("grid.size")}
-              oninput={onSizeInput}
-              onchange={onSizeChange}
-            />
-          </label>
+          <button
+            class="button sort"
+            type="button"
+            aria-haspopup="menu"
+            aria-label={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+            title={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+            onclick={onSortButton}
+          >
+            {t(`grid.sortShort.${folder.sort.key}`)}
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+          </button>
+          <input
+            class="size"
+            type="range"
+            min={CELL_MIN}
+            max={CELL_MAX}
+            step="1"
+            value={settings.thumbSize}
+            aria-label={t("grid.size")}
+            title={t("grid.size")}
+            oninput={onSizeInput}
+            onchange={onSizeChange}
+          />
           <button
             class="button more"
             type="button"
@@ -2219,13 +2224,11 @@
             disabled={folder.status === "loading"}
             onclick={onMoreMenu}
           >…</button>
-          </span>
-          </div>
-        </div>
-        {#if !folder.writable}
-          <p class="note">{t("folder.readOnly")}</p>
-        {/if}
-      </header>
+        {/snippet}
+      </ViewHead>
+      {#if !folder.writable}
+        <p class="note">{t("folder.readOnly")}</p>
+      {/if}
 
       {#if folder.status === "done" && folder.entries.length === 0 && overview === "timeline"}
         <NoPhotoFolders message={hasPhotoFolders() ? t("timeline.empty") : t("timeline.noFolders")} />
@@ -2481,8 +2484,13 @@
     gap: var(--space-2);
   }
 
+  /* Below the head, over what is there. */
   .drop-notice {
-    margin: var(--space-3) var(--space-6) 0;
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--head-height) + var(--space-3));
+    left: var(--space-6);
+    right: var(--space-6);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
     background: var(--surface-sunken);
@@ -2552,6 +2560,8 @@
   }
 
   .content {
+    position: relative;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -2614,60 +2624,12 @@
     display: flex;
   }
 
-  .folder-head {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-4) var(--space-6) var(--space-3);
-    border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .path {
-    overflow-wrap: anywhere;
-  }
-
   .note {
-    margin-top: var(--space-2);
+    margin: var(--space-3) var(--space-6) 0;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
     background: var(--surface-sunken);
     color: var(--status-info);
-  }
-
-  /* In a narrow window the controls move below the count, then wrap
-     among themselves, instead of running out of the window (#94). */
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-  }
-
-  .toolbar > p {
-    white-space: nowrap;
-  }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2) var(--space-5);
-    flex: 0 1 auto;
-    margin-left: auto;
-  }
-
-  .deep,
-  .labelled {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    white-space: nowrap;
-  }
-
-  .labelled {
-    gap: var(--space-1);
-    color: var(--text-secondary);
   }
 
   .search {
@@ -2687,15 +2649,30 @@
   }
 
   .size {
-    width: 140px;
+    width: 110px;
     flex: none;
   }
 
-  /* Zoom and the "…" button stay together when the controls wrap. */
-  .zoom {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-3);
+  .sort {
+    gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+
+  .sort svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* A narrow window (#99): first the slider goes (⌘+ and ⌘− stay), and
+     the search field gets shorter, so the title keeps its room. */
+  @container view-head (max-width: 620px) {
+    .size {
+      display: none;
+    }
+
+    .search {
+      width: 120px;
+    }
   }
 
   /* The "…" button (#94): square, as high as the controls beside it. */

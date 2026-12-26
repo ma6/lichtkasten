@@ -5,7 +5,7 @@
   // they are, the other formats at screen size and, once zoomed in past
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
   // plain control bar; Space plays and pauses them.
-  import BackButton from "./BackButton.svelte";
+  import ViewHead from "./ViewHead.svelte";
   import { pressToDrag, type DragSource } from "$lib/drag.svelte";
   import type { Person } from "$lib/components/PeopleView.svelte";
   import { untrack } from "svelte";
@@ -459,16 +459,13 @@
   bind:this={root}
   {onkeydown}
 >
-  <div class="bar">
-    <BackButton onback={onclose} to={backTo} />
-    <div class="title">
-      <span class="name selectable" title={name}>{name}</span>
-      <span class="text-secondary">{position}</span>
+  <ViewHead title={name.slice(name.lastIndexOf("/") + 1)} hint={name} subtitle={position} onback={onclose} {backTo}>
+    {#snippet beside()}
       {#if entry && !isVideo}
         <StarRating stars={entry.rating} disabled={!writable} hint={t("stars.readOnly")} {onrate} />
       {/if}
-    </div>
-    <div class="tools">
+    {/snippet}
+    {#snippet tools()}
     {#if entry && !isVideo}
       <button
         class="button"
@@ -487,8 +484,8 @@
       </button>
       <button class="button" type="button" disabled={isVideo} title={t("view.zoomIn")} aria-label={t("view.zoomIn")} onclick={() => zoomStep("in")}>+</button>
     </div>
-    </div>
-  </div>
+    {/snippet}
+  </ViewHead>
 
   <div class="body">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -660,38 +657,16 @@
     outline: none;
   }
 
-  .bar {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .name {
-    font-weight: var(--font-weight-medium);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .tools {
-    justify-self: end;
-    display: flex;
-    gap: var(--space-3);
-  }
-
   .zoom {
     display: flex;
     gap: var(--space-1);
+  }
+
+  /* A narrow window: ⌘+, ⌘− and a double-click still zoom. */
+  @container view-head (max-width: 520px) {
+    .zoom {
+      display: none;
+    }
   }
 
   .percent {

@@ -20,6 +20,7 @@
   // blurry or badly exposed photos. Rust measures on the device and caches
   // the results; this view only proposes. Nothing goes to the Trash before
   // the button at the bottom is clicked, and ⌘Z brings it all back.
+  import ViewHead from "./ViewHead.svelte";
   import { onDestroy, onMount, untrack } from "svelte";
   import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -246,8 +247,8 @@
 {/snippet}
 
 <div class="cleanup">
-  <div class="bar">
-    <h2 class="title">{t("cleanup.title")} · {title}</h2>
+  <ViewHead title={t("cleanup.title")} subtitle={title}>
+    {#snippet tools()}
     <div class="status" role="status">
       {#if progress && !finished}
         <span>{t("cleanup.checking", { done: formatNumber(progress.done, i18n.locale), total: formatNumber(progress.total, i18n.locale) })}</span>
@@ -255,8 +256,9 @@
         <button class="button" type="button" onclick={() => void invoke("cancel_analysis")}>{t("cleanup.cancel")}</button>
       {/if}
     </div>
-    <button class="button button--primary done" type="button" onclick={ondone}>{t("cleanup.done")}</button>
-  </div>
+    <button class="button button--primary" type="button" onclick={ondone}>{t("cleanup.done")}</button>
+    {/snippet}
+  </ViewHead>
 
   <div class="content">
     {#if unsupported}
@@ -332,24 +334,6 @@
     flex-direction: column;
   }
 
-  .bar {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: var(--border-width) solid var(--separator);
-  }
-
-  .title {
-    margin: 0;
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-semibold);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .status {
     display: flex;
     align-items: center;
@@ -363,11 +347,17 @@
     width: 140px;
   }
 
+  @container view-head (max-width: 620px) {
+    .status progress {
+      display: none;
+    }
+  }
+
   .content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-6);
     display: grid;
     align-content: start;
     gap: var(--space-6);

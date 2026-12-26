@@ -147,7 +147,7 @@ macOS knows, and MOV, MP4 and M4V videos.
 ### Browse the photos
 
 The photos and videos of a folder appear as a grid of thumbnails, sorted by
-name (IMG_2 before IMG_10) unless you choose another order. The slider above the grid makes them larger or
+name (IMG_2 before IMG_10) unless you choose another order. The slider above the grid (or ⌘+ and ⌘−) makes them larger or
 smaller; Lichtkasten remembers the size. Click a photo to select it, or move
 with the arrow keys, Page Up, Page Down, Home and End. Videos have a small
 play sign.
@@ -391,7 +391,7 @@ that name again.
 
 ### Sort and search
 
-The menu above the grid (or **View → Sort By**) sorts by name, by the date
+The menu next to the search field (or **View → Sort By**) sorts by name, by the date
 the photo was taken, or by size, either way round. Photos without a date
 taken count by the date the file was last changed. The order is remembered
 for each folder in a small hidden file named `.lichtkasten` next to the
@@ -400,7 +400,7 @@ you quit. Dates come from the photos themselves; for a large folder they
 arrive within a few seconds after the thumbnails, and later opens are
 instant.
 
-The search field next to it (**Edit → Find**, ⌘F) narrows the grid while you
+The search field above the grid (**Edit → Find**, ⌘F) narrows the grid while you
 type: it finds part of a file name, a tag, a person’s name, a word of the
 caption, a place, what is in the photo (“dog”, “beach”, “snow”, in English
 or German), or a date such as `2019`,
@@ -416,16 +416,18 @@ the first time, a large collection takes a while (on an Apple Silicon Mac
 about 25 photos a second, so 10,000 photos take about seven minutes). Turn
 it off under **Settings → Privacy**.
 
-Tick **Include subfolders** to see the photos of all folders inside the open
+Choose **Include Subfolders** in the **…** menu above the grid to see the photos of all folders inside the open
 one as well, grouped under a heading for each folder. Lichtkasten never
 follows aliases or links into other folders and skips packages such as a
 Photos library. The choice is remembered in `.lichtkasten` too.
 
-The **…** button next to the zoom slider holds the main actions for what
+Pointing at the title above the grid shows the folder’s full path.
+
+The **…** button at the top right holds the main actions for what
 you are looking at: slideshow, Tidy Up, export and print for the selected
-photos, the details panel and, for a folder, Sort In This Folder, Save
-Folder, Add to Photo Folders and Show in Finder. They are the same commands
-as in the menu bar, with the same shortcuts.
+photos, the details panel and, for a folder, Include Subfolders, Sort In This Folder, Save
+Folder, Add to Photo Folders and Show in Finder. Most of them are
+in the menu bar too, with the same shortcuts.
 
 ### Go back
 

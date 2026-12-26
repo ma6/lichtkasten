@@ -30,7 +30,7 @@
   // in the background (faces/mod.rs). A click shows a person's photos;
   // dragging a person onto another merges them. ⌘-click picks several to
   // merge at once; "Is this also …?" offers groups like a named one (#49).
-  import { onMount, tick, type Snippet } from "svelte";
+  import { onMount, tick } from "svelte";
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -39,6 +39,7 @@
   import { setSetting, settings } from "$lib/settings.svelte";
   import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
   import FaceThumb from "./FaceThumb.svelte";
+  import ViewHead from "./ViewHead.svelte";
   import NoPhotoFolders from "./NoPhotoFolders.svelte";
   import SuggestionsDialog from "./SuggestionsDialog.svelte";
 
@@ -46,11 +47,12 @@
     onopen: (person: Person) => void;
     /** Gives the faces a name; resolves when the sidecars are written. */
     onname: (faces: FaceRef[], name: string) => Promise<void>;
-    /** The "Back" button (#97), if there is a way back. */
-    back?: Snippet;
+    /** The way back (#97), if there is one, and where to. */
+    onback?: () => void;
+    backTo?: string;
   }
 
-  let { onopen, onname, back }: Props = $props();
+  let { onopen, onname, onback, backTo }: Props = $props();
 
   let root = $state<HTMLElement>();
 
@@ -276,27 +278,25 @@
   }}
 />
 
-<section
-  class="people-view"
-  aria-label={t("people.title")}
-  bind:this={root}
-  onscroll={() => {
-    if (people !== null) lastTop = root?.scrollTop ?? 0;
-  }}
->
-  <header class="head">
-    {@render back?.()}
-    <h1>{t("people.title")}</h1>
-    {#if settings.faces && progress.total > 0}
-      <p class="text-secondary" role="status">
-        {t("people.searching", {
+<section class="view" aria-label={t("people.title")}>
+  <ViewHead
+    title={t("people.title")}
+    subtitle={settings.faces && progress.total > 0
+      ? t("people.searching", {
           done: formatNumber(progress.done, i18n.locale),
           total: formatNumber(progress.total, i18n.locale),
-        })}
-      </p>
-    {/if}
-  </header>
-
+        })
+      : ""}
+    {onback}
+    {backTo}
+  />
+  <div
+    class="people-view"
+    bind:this={root}
+    onscroll={() => {
+      if (people !== null) lastTop = root?.scrollTop ?? 0;
+    }}
+  >
   {#if !settings.faces}
     <div class="intro">
       <p>{t("people.intro")}</p>
@@ -334,6 +334,7 @@
       {/if}
     {/if}
   {/if}
+  </div>
 </section>
 
 {#snippet entry(person: Person)}
@@ -422,23 +423,23 @@
 {/if}
 
 <style>
+  .view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   .people-view {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: 0 var(--space-6) var(--space-4);
+    padding: var(--space-4) var(--space-6);
     overflow-y: auto;
   }
 
-  .head {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .head h1,
-  .head p,
   .hint {
     margin: 0;
   }
