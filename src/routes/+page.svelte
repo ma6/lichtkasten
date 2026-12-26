@@ -89,7 +89,7 @@
   } from "$lib/drag.svelte";
   import AlbumList from "$lib/components/AlbumList.svelte";
   import OverviewList, { type Overview } from "$lib/components/OverviewList.svelte";
-  import MapView, { mapPosition, startMapAt } from "$lib/components/MapView.svelte";
+  import MapView, { mapPosition, mapScrolledTo, startMapAt } from "$lib/components/MapView.svelte";
   import { samePlace, type Place, type Screen, type Spot } from "$lib/nav/history";
   import { arrived, backTarget, describeWith, isCurrent, leave, startOver, takeBack } from "$lib/nav/nav.svelte";
   import PeopleView, { type FaceRef, type Person } from "$lib/components/PeopleView.svelte";
@@ -1743,7 +1743,7 @@
       selected: folder.selected,
       chosen: folder.chosen,
       query: folder.query,
-      top: photoGrid?.scrolledTo() ?? 0,
+      top: spot.place.kind === "map" ? mapScrolledTo() : (photoGrid?.scrolledTo() ?? 0),
       map: mapPosition(),
     };
   });
@@ -1817,7 +1817,7 @@
     if (place.kind === "map" || place.kind === "people") {
       viewing = false;
       mapFocus = null;
-      if (place.kind === "map") startMapAt(screen.map);
+      if (place.kind === "map") startMapAt(screen.map, screen.top);
       showing = place.kind;
       return;
     }

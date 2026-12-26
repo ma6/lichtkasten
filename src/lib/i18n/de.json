@@ -580,7 +580,7 @@
     "consent": "Die Karte lädt ihre Kacheln von OpenFreeMap aus dem Internet. Dabei sieht der Dienst deine IP-Adresse und den Kartenausschnitt; bei der kleinen Karte in den Infos ist das die Gegend, in der das Foto entstanden ist. Fotos und Koordinaten werden nicht gesendet.",
     "allow": "Karte laden",
     "later": "In den Einstellungen unter Datenschutz kannst du das wieder ausschalten.",
-    "offline": "Die Karte ist gerade nicht erreichbar. Deine Fotos mit Ort findest du trotzdem unten.",
+    "offline": "Die Karte ist gerade nicht erreichbar. Deine Fotos mit Ort findest du trotzdem hier.",
     "loading": "Liest die Orte deiner Fotos …",
     "noPlaces": "In deinen Fotoordnern hat Lichtkasten noch keine Fotos mit Ort gefunden. Ob ein Foto einen Ort hat, hängt von der Kamera ab: Handys speichern ihn meist.",
     "inView": "{n} Fotos in diesem Ausschnitt",
@@ -590,6 +590,11 @@
     "place": "Fotos von der Karte",
     "label": "Karte mit deinen Fotos",
     "strip": "Fotos in diesem Ausschnitt",
+    "layout": "Darstellung",
+    "layouts": {
+      "map": "Karte",
+      "photos": "Fotos"
+    },
     "placeNote": "Fotos aus dem gewählten Kartenausschnitt",
     "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen."
   },

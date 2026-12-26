@@ -303,12 +303,17 @@ count.
 
 **Map** at the top of the sidebar (or **View → Map**) shows the photos of
 your photo folders that know where they were taken, as circles with the
-number of photos. Click a circle to zoom in. Below the map, a strip shows
-the photos in the part of the map you see; click one to see it large, or
-choose **Show in Grid** to see them all in the grid. Point at a photo, or
-move to it with Tab, and a mark with the name of the place shows where it
-was taken, also inside a circle; **Back** takes you
-back to where you were on the map. Phones usually save
+number of photos. Click a circle to zoom in. With the map come the photos
+in the part of it you see, newest first. The switch at the top chooses how:
+
+- **Map**: a large map with a strip of the newest 200 photos below it.
+- **Photos**: all of the photos in a grid, with a smaller map beside it (above
+  it in a narrow window). Move the map to choose the area.
+
+Point at a photo, or move to it with the keyboard, and a mark with the name
+of the place shows where it was taken, also inside a circle. Click a photo
+to see it large, or choose **Show in Grid** for all the usual tools;
+**Back** takes you back to where you were on the map. Phones usually save
 the place with a photo; many cameras don’t.
 
 For photos with a place, Lichtkasten also knows the name of the town,
@@ -317,8 +322,8 @@ region and country, without the internet: they come from a list of about
 CC BY 4.0, every place with at least 1,000 inhabitants). A part of a city
 comes with its city, “Warnemünde, Rostock”, and the search finds it by
 either name. The name shows in
-the info panel above the coordinates, above the strip for the photos in
-view and as the tooltip of a circle, and the search field finds photos by
+the info panel above the coordinates, at the top of the map for the photos
+in view and as the tooltip of a circle, and the search field finds photos by
 it, in English and German (“Lisbon” and “Lissabon”). Photos taken more
 than 30 km from any such place get only the region and country, and at sea
 none.
@@ -326,8 +331,8 @@ none.
 The map tiles come from [OpenFreeMap](https://openfreemap.org) over the
 internet, map data © OpenStreetMap contributors. Nothing is loaded before
 you choose **Load Map** the first time; turn it off again under
-**Settings → Privacy**. If the map can’t be reached, the strip with your
-photos still works.
+**Settings → Privacy**. If the map can’t be reached, your photos still
+show.
 
 ### People
 

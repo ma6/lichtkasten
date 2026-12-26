@@ -21,4 +21,10 @@ describe("settings", () => {
     expect(isValid("slideInterval", 5)).toBe(true);
     expect(isValid("slideInterval", 7)).toBe(false);
   });
+
+  it("knows the two layouts of the map and starts with the large map", () => {
+    expect(DEFAULT_SETTINGS.mapLayout).toBe("map");
+    expect(isValid("mapLayout", "photos")).toBe(true);
+    expect(isValid("mapLayout", "list")).toBe(false);
+  });
 });

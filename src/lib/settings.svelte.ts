@@ -34,6 +34,10 @@ export const EXPORT_FORMATS: readonly ExportChoice["format"][] = ["jpeg", "heic"
 /** Seconds per photo in the slideshow (#26). */
 export const SLIDE_INTERVALS: readonly number[] = [3, 5, 10];
 
+/** The map screen (#102): a large map with a strip of photos, or many photos beside a small map. */
+export type MapLayout = "map" | "photos";
+export const MAP_LAYOUTS: readonly MapLayout[] = ["map", "photos"];
+
 export interface Settings {
   colourScheme: ColourScheme;
   uiLanguage: UiLanguage;
@@ -52,6 +56,7 @@ export interface Settings {
   slideCaptions: boolean;
   /** The map may load tiles from OpenFreeMap (#29); asked the first time. */
   mapAllowed: boolean;
+  mapLayout: MapLayout;
   /** Faces are looked for in the saved folders (#28); off until switched on. */
   faces: boolean;
   /** Photos are found by what is in them (#84), with Vision on the Mac; on. */
@@ -91,6 +96,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   printMargins: isBoolean,
   slideCaptions: isBoolean,
   mapAllowed: isBoolean,
+  mapLayout: oneOf<MapLayout>(MAP_LAYOUTS),
   faces: isBoolean,
   labels: isBoolean,
 };
@@ -126,6 +132,7 @@ export const DEFAULT_SETTINGS: Settings = {
   printMargins: true,
   slideCaptions: true,
   mapAllowed: false,
+  mapLayout: "map",
   faces: false,
   labels: true,
 };

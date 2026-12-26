@@ -580,7 +580,7 @@
     "consent": "The map loads its tiles from OpenFreeMap over the internet. The service sees your IP address and the part of the map you look at; for the small map in the details, that is the area where the photo was taken. No photos and no coordinates are sent.",
     "allow": "Load Map",
     "later": "You can turn this off again in Settings under Privacy.",
-    "offline": "The map can’t be reached right now. You’ll still find your photos with a place below.",
+    "offline": "The map can’t be reached right now. You’ll still find your photos with a place here.",
     "loading": "Reading the places of your photos…",
     "noPlaces": "Lichtkasten hasn’t found any photos with a place in your photo folders yet. Whether a photo has a place depends on the camera: phones usually save it.",
     "inView": "{n} photos in this part of the map",
@@ -590,6 +590,11 @@
     "place": "Photos from the Map",
     "label": "Map with your photos",
     "strip": "Photos in this part of the map",
+    "layout": "Layout",
+    "layouts": {
+      "map": "Map",
+      "photos": "Photos"
+    },
     "placeNote": "Photos from the part of the map you chose",
     "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place."
   },

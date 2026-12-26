@@ -26,7 +26,7 @@ export interface Screen extends Spot {
   selected: string | null;
   chosen: ReadonlySet<string>;
   query: string;
-  /** Where the grid was scrolled. */
+  /** Where the grid was scrolled, or the photos beside the map. */
   top: number;
   /** The part of the map shown. */
   map: MapPosition | null;

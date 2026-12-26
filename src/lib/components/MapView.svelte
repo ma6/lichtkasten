@@ -9,8 +9,16 @@
   }
 
   /** Where the map starts next (#97); null: with all photos. */
-  export function startMapAt(position: MapPosition | null): void {
+  export function startMapAt(position: MapPosition | null, top = 0): void {
     lastView = position;
+    lastTop = top;
+  }
+
+  /** Where the photos beside the map were scrolled to (#102). */
+  let lastTop = 0;
+
+  export function mapScrolledTo(): number {
+    return lastTop;
   }
 </script>
 
@@ -18,20 +26,23 @@
   // The map (#29): photos of the photo folders (#47) that know where they were
   // taken, bundled into circles with a count. Nothing is loaded from the
   // internet before "Load Map" was chosen once (settings.mapAllowed); the
-  // map library itself is part of the app. Below the map, a strip with the
-  // photos in the part of the map shown; it also works when the map can't
-  // be reached.
-  import { onDestroy, onMount } from "svelte";
+  // map library itself is part of the app. With it, the photos in the part
+  // of the map shown: a strip below a large map or, in the layout "photos"
+  // (#102), a grid beside a small one. Both also work when the map can't be
+  // reached. The layouts differ in CSS only as far as the map goes: it stays
+  // the same element, so switching neither loads nor moves it.
+  import { onDestroy, onMount, untrack } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
   import type { GeoJSONSource, Map as MapLibre, MapGeoJSONFeature, Marker } from "maplibre-gl";
   import "maplibre-gl/dist/maplibre-gl.css";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
-  import { setSetting, settings } from "$lib/settings.svelte";
+  import { MAP_LAYOUTS, setSetting, settings } from "$lib/settings.svelte";
   import { PLACE_ZOOM, STYLE_URL, tokenColour } from "$lib/map/style";
   import { boundsOf, commonPlace, newestFirst, pointsIn, toGeoJSON, type MapPoint } from "$lib/map/points";
   import { hasPhotoFolders, PHOTO_FOLDERS_EVENT } from "$lib/photo-folders.svelte";
+  import MapPhotos from "./MapPhotos.svelte";
   import ViewHead from "./ViewHead.svelte";
   import NoPhotoFolders from "./NoPhotoFolders.svelte";
 
@@ -62,6 +73,9 @@
   let hovered = $state.raw<MapPoint | null>(null);
   let focused = $state.raw<MapPoint | null>(null);
   let marker: Marker | null = null;
+  let grid = $state<MapPhotos>();
+  // Another place than last time: its photos from the start.
+  if (untrack(() => focus)) lastTop = 0;
 
   async function loadPoints() {
     const list = isTauri() ? await invoke<MapPoint[]>("map_points") : [];
@@ -77,12 +91,16 @@
     return () => void stop.then((f) => f());
   });
 
-  function updateInView() {
-    if (!map || !points) return;
+  /** Whether other photos are in view now. */
+  function updateInView(): boolean {
+    if (!map || !points) return false;
     const b = map.getBounds();
     // A photo that goes from under the pointer does not say so.
     hovered = focused = null;
-    inView = pointsIn(points, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+    const next = pointsIn(points, { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+    if (next.length === inView.length && next.every((p, i) => p === inView[i])) return false;
+    inView = next;
+    return true;
   }
 
   async function startMap(element: HTMLDivElement, list: MapPoint[]) {
@@ -147,7 +165,10 @@
       updateInView();
     });
     map.on("moveend", () => {
-      updateInView();
+      if (updateInView()) {
+        lastTop = 0;
+        grid?.toTop();
+      }
       if (!map) return;
       const c = map.getCenter();
       lastView = { center: [c.lng, c.lat], zoom: map.getZoom() };
@@ -243,11 +264,43 @@
   const shown = $derived(inView.slice(0, STRIP_MAX));
   /** Where most photos in view were taken (#85). */
   const placeInView = $derived(commonPlace(inView, i18n.locale));
+  const beside = $derived(settings.mapLayout === "photos");
+  const summary = $derived.by(() => {
+    if (!points || points.length === 0) return "";
+    // The count first: a narrow window cuts off the end.
+    const parts = [t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })];
+    if (placeInView) parts.push(placeInView);
+    if (!beside && inView.length > STRIP_MAX) parts.push(t("map.more", { n: formatNumber(STRIP_MAX, i18n.locale) }));
+    return parts.join(" · ");
+  });
+
+  const open = (point: MapPoint) => onopen(inView.map((p) => p.path), point.path);
 </script>
 
 <section class="view" aria-label={t("map.title")}>
-  <ViewHead title={t("map.title")} {onback} {backTo} />
-  <div class="map-view">
+  <ViewHead title={t("map.title")} subtitle={summary} hint={summary} {onback} {backTo}>
+    {#snippet tools()}
+      {#if points && points.length > 0}
+        <div class="segmented" role="radiogroup" aria-label={t("map.layout")}>
+          {#each MAP_LAYOUTS as value (value)}
+            <label>
+              <input
+                type="radio"
+                name="map-layout"
+                {value}
+                checked={settings.mapLayout === value}
+                onchange={() => void setSetting("mapLayout", value)}
+              />{t(`map.layouts.${value}`)}
+            </label>
+          {/each}
+        </div>
+        <button class="button" type="button" disabled={inView.length === 0} onclick={() => onshowgrid(inView.map((p) => p.path))}>
+          {t("map.showInGrid")}
+        </button>
+      {/if}
+    {/snippet}
+  </ViewHead>
+  <div class={["map-view", { beside: beside && points !== null && points.length > 0 }]}>
   {#if points === null}
     <p class="message text-secondary">{t("map.loading")}</p>
   {:else if points.length === 0}
@@ -270,16 +323,19 @@
   {/if}
 
   {#if points && points.length > 0}
-    <div class="strip-head">
-      <p class="text-secondary">
-        {#if placeInView}<strong class="place">{placeInView}</strong> · {/if}{t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })}{inView.length > STRIP_MAX
-          ? ` · ${t("map.more", { n: formatNumber(STRIP_MAX, i18n.locale) })}`
-          : ""}
-      </p>
-      <button class="button" type="button" disabled={inView.length === 0} onclick={() => onshowgrid(inView.map((p) => p.path))}>
-        {t("map.showInGrid")}
-      </button>
-    </div>
+    {#if beside}
+      <MapPhotos
+        bind:this={grid}
+        photos={inView}
+        label={t("map.strip")}
+        {thumb}
+        top={mapScrolledTo()}
+        onscrolled={(top) => (lastTop = top)}
+        onopen={open}
+        onpoint={(point) => (hovered = point)}
+        onreach={(point) => (focused = point)}
+      />
+    {:else}
     <ul class="strip" aria-label={t("map.strip")}>
       {#each shown as point (point.path)}
         <li>
@@ -287,7 +343,7 @@
             type="button"
             class="photo"
             title={point.path.slice(point.path.lastIndexOf("/") + 1)}
-            onclick={() => onopen(inView.map((p) => p.path), point.path)}
+            onclick={() => open(point)}
             onpointerenter={() => (hovered = point)}
             onpointerleave={() => (hovered = null)}
             onfocus={(event) => (focused = event.currentTarget.matches(":focus-visible") ? point : null)}
@@ -298,12 +354,14 @@
         </li>
       {/each}
     </ul>
+    {/if}
   {/if}
   </div>
 </section>
 
 <style>
   .view {
+    container: map-screen / inline-size;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -346,6 +404,43 @@
     overflow: hidden;
     border-radius: var(--radius);
     background: var(--surface-sunken);
+  }
+
+  /* The layout "photos" (#102): the photos have most of the room, the map
+     stays put beside them. */
+  .beside {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .beside > :global(.photos) {
+    order: -1;
+  }
+
+  .beside > .map-box {
+    min-height: 0;
+  }
+
+  .beside > .consent {
+    align-content: start;
+  }
+
+  /* Too narrow for two columns: the map above, the photos below. */
+  @container map-screen (max-width: 620px) {
+    .beside {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(200px, 34%) minmax(0, 1fr);
+    }
+
+    .beside:has(.consent) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .beside > :global(.photos) {
+      order: 0;
+    }
   }
 
   /* Larger than the dots and the other way round, white in the accent
@@ -411,17 +506,6 @@
     border-radius: var(--radius);
     background: var(--surface-raised);
     color: var(--text);
-  }
-
-  .strip-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .strip-head p {
-    margin: 0;
   }
 
   .strip {
