@@ -128,6 +128,7 @@ auftauchen.
 | Im Finder zeigen | Show in Finder | Kontextmenü; markiert Fotos oder Ordner im Finder |
 | Mit Standardprogramm öffnen | Open with Default App | Kontextmenü; das Programm, das macOS für den Dateityp nimmt |
 | Pfad kopieren, Pfade kopieren | Copy Path, Copy Paths | Kontextmenü; ein Pfad pro Zeile |
+| Drehen, Datei (Kontextmenü) | Rotate, File | Untermenüs im Kontextmenü eines Fotos: „Nach rechts drehen“, „Nach links drehen“ bzw. „Im Finder zeigen“, „Mit Standardprogramm öffnen“, „Pfad kopieren“ |
 | Zurück zur Übersicht | Back to Overview | Kontextmenü der Einzelansicht; der Button heißt kurz „Zurück“ |
 | Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
 | Größer, Kleiner, Standardgröße | Larger, Smaller, Default Size | Kontextmenü im Raster, für die Vorschaubilder |

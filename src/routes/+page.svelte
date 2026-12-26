@@ -1506,16 +1506,12 @@
         action: () => void startEdit(names[0]),
       },
       {
-        text: t("edit.rotateRight"),
+        text: t("menu.rotate"),
         enabled: photos && folder.writable,
-        accelerator: "CmdOrCtrl+R",
-        action: () => void rotateAndTell("right"),
-      },
-      {
-        text: t("edit.rotateLeft"),
-        enabled: photos && folder.writable,
-        accelerator: "CmdOrCtrl+Alt+R",
-        action: () => void rotateAndTell("left"),
+        items: [
+          { text: t("edit.rotateRight"), accelerator: "CmdOrCtrl+R", action: () => void rotateAndTell("right") },
+          { text: t("edit.rotateLeft"), accelerator: "CmdOrCtrl+Alt+R", action: () => void rotateAndTell("left") },
+        ],
       },
       ...(one && editedEntry(names[0]) !== null
         ? [
@@ -1523,6 +1519,7 @@
             { text: t("edit.saveCopy"), accelerator: "CmdOrCtrl+Shift+S", action: () => void saveCopyAndTell(names[0]) },
           ]
         : []),
+      SEPARATOR,
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
@@ -1539,19 +1536,24 @@
           ]
         : []),
       ...(folder.collection?.kind === "person" ? [{ text: t("people.notThis"), action: () => void notThisPerson(names) }] : []),
+      SEPARATOR,
+      { text: t("export.menu"), enabled: photos, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport(names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video")).map(pathOf)) },
+      { text: t("print.menu"), enabled: photos, accelerator: "CmdOrCtrl+P", action: () => startPrint(printOf(names)) },
       ...(names.length >= COLLAGE_MIN && names.length <= COLLAGE_MAX
         ? [{ text: t("collage.menu"), enabled: collageOf(names).length >= COLLAGE_MIN, action: () => startCollage(collageOf(names)) }]
         : []),
-      { text: t("export.menu"), enabled: photos, accelerator: "CmdOrCtrl+Shift+E", action: () => startExport(names.filter((n) => folder.entries.some((e) => e.name === n && e.kind !== "video")).map(pathOf)) },
-      { text: t("print.menu"), enabled: photos, accelerator: "CmdOrCtrl+P", action: () => startPrint(printOf(names)) },
       SEPARATOR,
       { text: t("files.rename"), enabled: one && folder.writable, action: startRename },
       { text: t("files.move"), enabled: folder.writable, action: () => void chooseAndMove() },
-      SEPARATOR,
       ...(isVirtual() && one ? [{ text: t("menu.showInFolder"), action: () => showInFolder(paths[0]) }] : []),
-      { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
-      { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
-      { text: one ? t("menu.copyPath") : t("menu.copyPaths"), action: () => void onPaths("copy_paths", paths) },
+      {
+        text: t("menu.file"),
+        items: [
+          { text: t("sidebar.reveal"), action: () => void onPaths("reveal_paths", paths) },
+          { text: t("menu.openDefault"), action: () => void onPaths("open_with_default_app", paths) },
+          { text: one ? t("menu.copyPath") : t("menu.copyPaths"), action: () => void onPaths("copy_paths", paths) },
+        ],
+      },
       SEPARATOR,
       {
         text: t("menu.trash"),
@@ -1610,8 +1612,6 @@
         },
         SEPARATOR,
         ...photoEntries(names),
-        SEPARATOR,
-        { text: t("menu.selectAll"), accelerator: "CmdOrCtrl+A", action: onSelectAll },
       ],
       menu.anchor,
     );

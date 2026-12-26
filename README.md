@@ -678,9 +678,10 @@ to remove the caption. ⌘Z takes back the last change.
 ### Right-click
 
 Right-click (or Control-click, or press ⇧F10) for what you can do right
-there. On photos: open, show the info, give stars, add tags, show in Finder, open
-with the app your Mac uses for that type (usually Preview), copy the path,
-move to the Trash. A right-click on a photo outside the selection selects
+there. On photos: open, show the info, give stars, add tags, rotate, export,
+move to the Trash and more. **File** in that menu shows the photo in the Finder,
+opens it with the app your Mac uses for that type (usually Preview) or copies
+its path. A right-click on a photo outside the selection selects
 that photo first, as in the Finder. Beside the photos: select all, larger
 or smaller thumbnails, save the folder. In the single view also the zoom
 steps and the way back, and in the sidebar open, expand, copy the path and

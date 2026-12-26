@@ -72,6 +72,8 @@
     "open": "Open",
     "stars": "Stars",
     "noStars": "No Stars",
+    "rotate": "Rotate",
+    "file": "File",
     "openDefault": "Open with Default App",
     "copyPath": "Copy Path",
     "copyPaths": "Copy Paths",

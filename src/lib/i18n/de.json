@@ -72,6 +72,8 @@
     "open": "Öffnen",
     "stars": "Sterne",
     "noStars": "Keine Sterne",
+    "rotate": "Drehen",
+    "file": "Datei",
     "openDefault": "Mit Standardprogramm öffnen",
     "copyPath": "Pfad kopieren",
     "copyPaths": "Pfade kopieren",
