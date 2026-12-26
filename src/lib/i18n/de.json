@@ -97,6 +97,7 @@
   "grid": {
     "more": "Weitere Aktionen",
     "size": "Größe der Vorschaubilder",
+    "sizeShort": "Zoom",
     "sortShort": {
       "name": "Name",
       "taken": "Datum",

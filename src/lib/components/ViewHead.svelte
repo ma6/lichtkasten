@@ -43,7 +43,7 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-4);
     height: var(--head-height);
     padding: 0 var(--space-6);
     border-bottom: var(--border-width) solid var(--separator);
@@ -66,10 +66,11 @@
   }
 
   h1 {
-    font-size: var(--font-size-lg);
+    font-size: var(--font-size-xl);
   }
 
   p {
+    margin-top: var(--space-1);
     font-size: var(--font-size-sm);
     line-height: var(--line-height-tight);
     color: var(--text-secondary);
@@ -81,6 +82,17 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-4);
+  }
+
+  /* In a narrow window the title needs the room more. */
+  @container view-head (max-width: 620px) {
+    h1 {
+      font-size: var(--font-size-lg);
+    }
+
+    .tools {
+      gap: var(--space-2);
+    }
   }
 </style>

@@ -97,6 +97,7 @@
   "grid": {
     "more": "More Actions",
     "size": "Thumbnail size",
+    "sizeShort": "Zoom",
     "sortShort": {
       "name": "Name",
       "taken": "Date",

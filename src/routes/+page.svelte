@@ -2192,29 +2192,35 @@
             oninput={(event) => setQuery(event.currentTarget.value)}
             onkeydown={onSearchKey}
           />
-          <button
-            class="button sort"
-            type="button"
-            aria-haspopup="menu"
-            aria-label={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
-            title={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
-            onclick={onSortButton}
-          >
-            {t(`grid.sortShort.${folder.sort.key}`)}
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-          </button>
-          <input
-            class="size"
-            type="range"
-            min={CELL_MIN}
-            max={CELL_MAX}
-            step="1"
-            value={settings.thumbSize}
-            aria-label={t("grid.size")}
-            title={t("grid.size")}
-            oninput={onSizeInput}
-            onchange={onSizeChange}
-          />
+          <span class="labelled">
+            <span class="label" aria-hidden="true">{t("grid.sort")}</span>
+            <button
+              class="button sort"
+              type="button"
+              aria-haspopup="menu"
+              aria-label={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+              title={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+              onclick={onSortButton}
+            >
+              {t(`grid.sortShort.${folder.sort.key}`)}
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+            </button>
+          </span>
+          <span class="labelled zoom">
+            <span class="label" aria-hidden="true">{t("grid.sizeShort")}</span>
+            <input
+              class="size"
+              type="range"
+              min={CELL_MIN}
+              max={CELL_MAX}
+              step="1"
+              value={settings.thumbSize}
+              aria-label={t("grid.size")}
+              title={t("grid.size")}
+              oninput={onSizeInput}
+              onchange={onSizeChange}
+            />
+          </span>
           <button
             class="button more"
             type="button"
@@ -2653,6 +2659,17 @@
     flex: none;
   }
 
+  .labelled {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .label {
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
   .sort {
     gap: var(--space-1);
     padding-right: var(--space-2);
@@ -2663,15 +2680,22 @@
     height: 12px;
   }
 
-  /* A narrow window (#99): first the slider goes (⌘+ and ⌘− stay), and
-     the search field gets shorter, so the title keeps its room. */
+  /* A narrow window (#99): the search field gets shorter, then the slider
+     (⌘+ and ⌘− stay) and the label go, so the title keeps its room. */
+  @container view-head (max-width: 860px) {
+    .search {
+      width: 140px;
+    }
+  }
+
   @container view-head (max-width: 620px) {
-    .size {
+    .zoom,
+    .label {
       display: none;
     }
 
     .search {
-      width: 120px;
+      width: 104px;
     }
   }
 

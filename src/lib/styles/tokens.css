@@ -51,7 +51,7 @@
   --sidebar-width: 232px;
   --titlebar-height: 0px;
   /* The line at the top of every screen (#99). */
-  --head-height: 52px;
+  --head-height: 68px;
 
   /* Motion */
   --duration-fast: 120ms;
