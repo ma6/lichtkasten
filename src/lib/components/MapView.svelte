@@ -310,7 +310,6 @@
   <ViewHead title={t("map.title")} subtitle={summary} hint={summary} {onback} {backTo}>
     {#snippet tools()}
       {#if filled}
-        {@render toolset()}
         <div class="segmented" role="radiogroup" aria-label={t("map.layout")}>
           {#each MAP_LAYOUTS as value (value)}
             <label title={t(`map.layouts.${value}`)}>
@@ -334,6 +333,7 @@
             </label>
           {/each}
         </div>
+        {@render toolset()}
       {/if}
     {/snippet}
   </ViewHead>
