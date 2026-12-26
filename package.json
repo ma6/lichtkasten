@@ -1,6 +1,6 @@
 {
   "name": "lichtkasten",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "View, sort and lightly edit the photos in any folder, right where they are.",
   "type": "module",
   "scripts": {
