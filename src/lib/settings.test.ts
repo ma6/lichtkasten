@@ -10,6 +10,8 @@ describe("settings", () => {
     expect(isValid("thumbSize", 321)).toBe(false);
     expect(isValid("thumbSize", 150.5)).toBe(false);
     expect(isValid("thumbSize", "160")).toBe(false);
+    expect(isValid("mapThumbSize", DEFAULT_SETTINGS.mapThumbSize)).toBe(true);
+    expect(isValid("mapThumbSize", 79)).toBe(false);
   });
 
   it("accepts export choices and slideshow intervals it can use", () => {

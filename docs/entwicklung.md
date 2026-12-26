@@ -639,7 +639,10 @@ alle Fotos sind da. Das Raster kommt als Snippet `grid` aus `+page.svelte`:
 in der Anordnung „Raster“ (`mapLayout: "grid"`, #102) neben der Karte, in
 „Streifen“ mit `strip` als eine Zeile mit den neuesten 200. Die Markierung
 (#101) ist ein `Marker` am Ort des Fotos unter dem Zeiger, sonst des
-ausgewählten. „Zurück“ stellt Kartenausschnitt (`lastView` im Modul-Skript
+ausgewählten. Suche, Sortierung, Zoom und „…“ kommen als Snippet `toolset`;
+beim Suchen zeichnet die Karte nur die Treffer (`found()`, auch außerhalb
+des Ausschnitts), und das Raster hat seine eigene Größe (`mapThumbSize`).
+„Zurück“ stellt Kartenausschnitt (`lastView` im Modul-Skript
 von `MapView`), `within`, Auswahl und Scrollstelle wieder her.
 
 Farben bekommt MapLibre als `rgb(…)` über `tokenColour`

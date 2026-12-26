@@ -10,6 +10,8 @@ export type CachedSize = (typeof CACHED_SIZES)[number];
 export const CELL_MIN = 80;
 export const CELL_MAX = 320;
 export const CELL_DEFAULT = 160;
+/** Beside the map (#102). */
+export const CELL_DEFAULT_MAP = 110;
 
 export interface GridLayout {
   /** Photos per row. */

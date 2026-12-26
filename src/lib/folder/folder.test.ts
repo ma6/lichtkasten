@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTaken, baseName, flushIndexUpdates, folder, onIndexUpdated, oneLine, selection, setSelection, setWithin, visible, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
+import { applyTaken, baseName, flushIndexUpdates, folder, found, setQuery, onIndexUpdated, oneLine, selection, setSelection, setWithin, visible, setCaption, undoLast, byStars, commonTags, parentOf, renamed, subfolderPrefix, withTag, folderName, insertEntry, mergeEntries, sortByName, type Entry } from "./folder.svelte";
 
 const entry = (name: string): Entry => ({
   name,
@@ -172,6 +172,13 @@ describe("the part of the map shown (#103)", () => {
     expect(setWithin(new Set(["c.jpg", "b.jpg"]))).toBe(false);
     setWithin(new Set());
     expect(selection()).toEqual({ selected: null, chosen: new Set(), anchor: null });
+    setWithin(new Set(["a.jpg", "b.jpg"]));
+    setQuery("b");
+    expect(visible().map((e) => e.name)).toEqual(["b.jpg"]);
+    setQuery("c");
+    expect(visible()).toHaveLength(0);
+    expect(found().map((e) => e.name)).toEqual(["c.jpg"]);
+    setQuery("");
     setWithin(null);
     expect(visible()).toHaveLength(3);
     folder.collection = null;

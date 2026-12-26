@@ -11,7 +11,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber, formatPercent } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
-  import { loadSettings, setSetting, settings } from "$lib/settings.svelte";
+  import { DEFAULT_SETTINGS, loadSettings, setSetting, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import {
     closeFolder,
@@ -129,7 +129,7 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import type { LogicalPosition } from "@tauri-apps/api/dpi";
   import { addToTray, loadTray, tray, trayMoved } from "$lib/tray.svelte";
-  import { CELL_DEFAULT, CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
+  import { CELL_MAX, CELL_MIN, clampCell } from "$lib/grid/layout";
   import { all, chosenInOrder, only } from "$lib/grid/selection";
   import type { SortKey } from "$lib/folder/sort";
   import { SEPARATOR, anchorOf, popup, type GridMenu, type MenuEntry, type ViewMenu } from "$lib/contextmenu";
@@ -207,7 +207,7 @@
 
   /** ⌘F: to the search field, from the single view too. */
   function onFind() {
-    if (folder.status === "idle" || onMap) return;
+    if (folder.status === "idle") return;
     if (viewing) closeView();
     queueMicrotask(() => {
       searchField?.focus();
@@ -721,9 +721,10 @@
     announce(t("people.removed", { count: paths.size, n: formatNumber(paths.size, i18n.locale) }));
   }
 
-  /** Edge of the thumbnails beside the map and in the strip below it. */
-  const MAP_CELL = 110;
+  /** Edge of the thumbnails in the strip below the map. */
   const STRIP_CELL = 80;
+  /** The size the slider sets: the map has its own, its strip none. */
+  const sizeKey = $derived(!onMap ? "thumbSize" : settings.mapLayout === "grid" ? "mapThumbSize" : null);
   /** Where the grid remembers its place: every collection is in "/". */
   const gridPlace = $derived(folder.collection ? `/ ${folder.collection.kind}` : folder.path);
 
@@ -1568,7 +1569,7 @@
       void popup(
         [
           { text: t("menu.selectAll"), enabled: folder.entries.length > 0, accelerator: "CmdOrCtrl+A", action: onSelectAll },
-          ...(onMap
+          ...(!sizeKey
             ? []
             : [
                 SEPARATOR,
@@ -1889,21 +1890,21 @@
       singleView?.zoomStep(step);
       return;
     }
-    if (folder.status === "idle" || onMap) return;
+    if (folder.status === "idle" || !sizeKey) return;
     const factor = step === "in" ? 1.25 : step === "out" ? 0.8 : 0;
-    const size = factor === 0 ? CELL_DEFAULT : clampCell(Math.round(settings.thumbSize * factor));
-    if (size === settings.thumbSize) return;
-    settings.thumbSize = size;
-    void setSetting("thumbSize", size);
+    const size = factor === 0 ? DEFAULT_SETTINGS[sizeKey] : clampCell(Math.round(settings[sizeKey] * factor));
+    if (size === settings[sizeKey]) return;
+    settings[sizeKey] = size;
+    void setSetting(sizeKey, size);
   }
 
   /** The slider: resizes while dragging, stores the size when let go. */
   function onSizeInput(event: Event) {
-    settings.thumbSize = clampCell(Number((event.currentTarget as HTMLInputElement).value));
+    if (sizeKey) settings[sizeKey] = clampCell(Number((event.currentTarget as HTMLInputElement).value));
   }
 
   function onSizeChange() {
-    void setSetting("thumbSize", settings.thumbSize);
+    if (sizeKey) void setSetting(sizeKey, settings[sizeKey]);
   }
 
   // Window title: the folder's name, for the Window menu and Mission Control.
@@ -2028,7 +2029,7 @@
     place={gridPlace}
     {entries}
     selection={selection()}
-    cell={strip ? STRIP_CELL : onMap ? MAP_CELL : settings.thumbSize}
+    cell={strip || !sizeKey ? STRIP_CELL : settings[sizeKey]}
     padding={onMap ? 4 : undefined}
     {strip}
     {onpoint}
@@ -2054,6 +2055,72 @@
       if (album) void albumAndTell(names.map(pathOf), album);
     }}
   />
+{/snippet}
+
+{#snippet toolset()}
+  <div class={["toolset", { "on-map": onMap }]}>
+    <input
+      class="search"
+      type="search"
+      bind:this={searchField}
+      value={folder.query}
+      placeholder={t("search.placeholder")}
+      aria-label={t("search.label")}
+      title={t("search.label")}
+      spellcheck="false"
+      autocomplete="off"
+      oninput={(event) => setQuery(event.currentTarget.value)}
+      onkeydown={onSearchKey}
+    />
+    <span class="labelled">
+      <span class="label" aria-hidden="true">{t("grid.sort")}</span>
+      <button
+        class="button sort"
+        type="button"
+        aria-haspopup="menu"
+        aria-label={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+        title={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
+        onclick={onSortButton}
+      >
+        {t(`grid.sortShort.${folder.sort.key}`)}
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+      </button>
+    </span>
+    {#if sizeKey}
+      <span class="labelled zoom">
+        <span class="label" aria-hidden="true">{t("grid.sizeShort")}</span>
+        <input
+          class="size"
+          type="range"
+          min={CELL_MIN}
+          max={CELL_MAX}
+          step="1"
+          value={settings[sizeKey]}
+          aria-label={t("grid.size")}
+          title={t("grid.size")}
+          oninput={onSizeInput}
+          onchange={onSizeChange}
+        />
+      </span>
+    {/if}
+    <button
+      class="button more"
+      type="button"
+      aria-haspopup="menu"
+      aria-label={t("grid.more")}
+      title={t("grid.more")}
+      disabled={folder.status === "loading"}
+      onclick={onMoreMenu}
+    >…</button>
+  </div>
+{/snippet}
+
+{#snippet nohits()}
+  <p class="text-secondary">{t("search.none", { query: folder.query.trim() })}</p>
+  <p class="text-secondary" hidden={!(recognising && settings.labels)}>{t("search.recognising")}</p>
+  <div class="actions">
+    <button class="button" type="button" onclick={() => setQuery("")}>{t("search.clear")}</button>
+  </div>
 {/snippet}
 
 {#snippet info()}
@@ -2239,6 +2306,8 @@
       {#key mapVisit}
         <MapView
           photos={grid}
+          {toolset}
+          {nohits}
           {info}
           chosen={folder.chosen.size > 1 ? chosenText() : undefined}
           onmoved={() => photoGrid?.scrollBackTo(0)}
@@ -2256,59 +2325,7 @@
             : summary()}
         {...backProps}
       >
-        {#snippet tools()}
-          <input
-            class="search"
-            type="search"
-            bind:this={searchField}
-            value={folder.query}
-            placeholder={t("search.placeholder")}
-            aria-label={t("search.label")}
-            title={t("search.label")}
-            spellcheck="false"
-            autocomplete="off"
-            oninput={(event) => setQuery(event.currentTarget.value)}
-            onkeydown={onSearchKey}
-          />
-          <span class="labelled">
-            <span class="label" aria-hidden="true">{t("grid.sort")}</span>
-            <button
-              class="button sort"
-              type="button"
-              aria-haspopup="menu"
-              aria-label={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
-              title={`${t("grid.sort")}: ${sortLabel(sortChoice)}`}
-              onclick={onSortButton}
-            >
-              {t(`grid.sortShort.${folder.sort.key}`)}
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
-            </button>
-          </span>
-          <span class="labelled zoom">
-            <span class="label" aria-hidden="true">{t("grid.sizeShort")}</span>
-            <input
-              class="size"
-              type="range"
-              min={CELL_MIN}
-              max={CELL_MAX}
-              step="1"
-              value={settings.thumbSize}
-              aria-label={t("grid.size")}
-              title={t("grid.size")}
-              oninput={onSizeInput}
-              onchange={onSizeChange}
-            />
-          </span>
-          <button
-            class="button more"
-            type="button"
-            aria-haspopup="menu"
-            aria-label={t("grid.more")}
-            title={t("grid.more")}
-            disabled={folder.status === "loading"}
-            onclick={onMoreMenu}
-          >…</button>
-        {/snippet}
+        {#snippet tools()}{@render toolset()}{/snippet}
       </ViewHead>
       {#if !folder.writable}
         <p class="note">{t("folder.readOnly")}</p>
@@ -2333,11 +2350,7 @@
         </div>
       {:else if folder.status === "done" && visible().length === 0}
         <div class="start">
-          <p class="text-secondary">{t("search.none", { query: folder.query.trim() })}</p>
-          <p class="text-secondary" hidden={!(recognising && settings.labels)}>{t("search.recognising")}</p>
-          <div class="actions">
-            <button class="button" type="button" onclick={() => setQuery("")}>{t("search.clear")}</button>
-          </div>
+          {@render nohits()}
         </div>
       {:else}
         <div class="grid-body">
@@ -2737,6 +2750,27 @@
 
     .search {
       width: 104px;
+    }
+  }
+
+  .toolset {
+    display: contents;
+  }
+
+  /* On the map the layout switch needs room, too. */
+  @container view-head (max-width: 860px) {
+    .on-map .search {
+      width: 104px;
+    }
+
+    .on-map .size {
+      width: 80px;
+    }
+  }
+
+  @container view-head (max-width: 620px) {
+    .on-map .search {
+      width: 84px;
     }
   }
 

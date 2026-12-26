@@ -244,12 +244,18 @@ const ordered = $derived.by(() => {
   const sorted = sortEntries(folder.entries, folder.sort);
   return folder.deep ? groupByDir(sorted) : sorted;
 });
-/** Apart from `ordered`, so neither moving the map nor typing in the search field sorts again (#87). */
-const inReach = $derived.by(() => {
+/** Apart from `ordered`, so typing in the search field does not sort again (#87). */
+const matching = $derived(filterEntries(ordered, folder.query, appSettings.labels));
+/** And apart from that, so moving the map does not search again (#103). */
+const shown = $derived.by(() => {
   const { within } = folder;
-  return within === null ? ordered : ordered.filter((e) => within.has(e.name));
+  return within === null ? matching : matching.filter((e) => within.has(e.name));
 });
-const shown = $derived(filterEntries(inReach, folder.query, appSettings.labels));
+
+/** What the search finds, on the map also outside the part of it shown (#103). */
+export function found(): readonly Entry[] {
+  return matching;
+}
 
 /** The photos in grid order, after sorting (#13) and searching (#17). */
 export function visible(): Entry[] {

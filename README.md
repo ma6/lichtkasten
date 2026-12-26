@@ -310,6 +310,9 @@ in the part of it you see, newest first. The switch at the top chooses how:
   beside it (above it in a narrow window). Move the map to choose the area.
 - **Strip**: a large map with the newest 200 photos in a row below it.
 
+Search and order work here, too: while you search, the map shows only the
+photos found. The size of the thumbnails is the map’s own.
+
 Point at a photo, or move to it with the keyboard, and a mark with the name
 of the place shows where it was taken, also inside a circle. Apart from
 that, the photos work as in the timeline: click to select, with ⌘ or ⇧ for

@@ -37,7 +37,7 @@
   import "maplibre-gl/dist/maplibre-gl.css";
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber } from "$lib/format";
-  import { folder, setSelection, setWithin, visible, type Entry } from "$lib/folder/folder.svelte";
+  import { folder, found, setSelection, setWithin, visible, type Entry } from "$lib/folder/folder.svelte";
   import { only } from "$lib/grid/selection";
   import { MAP_LAYOUTS, setSetting, settings } from "$lib/settings.svelte";
   import { PLACE_ZOOM, STYLE_URL, tokenColour } from "$lib/map/style";
@@ -49,6 +49,10 @@
   interface Props {
     /** The grid of the main window: in one row or not, and what to do with the photo under the pointer. */
     photos: Snippet<[entries: Entry[], strip: boolean, onpoint: (name: string | null) => void]>;
+    /** Search, order, size and more, as above every grid. */
+    toolset: Snippet;
+    /** Instead of the photos when the search finds none. */
+    nohits: Snippet;
     /** The details beside the photos, if they are shown. */
     info?: Snippet;
     /** Instead of the count, with several photos selected. */
@@ -60,7 +64,7 @@
     backTo?: string;
   }
 
-  let { photos, info, chosen, onmoved, onback, backTo }: Props = $props();
+  let { photos, toolset, nohits, info, chosen, onmoved, onback, backTo }: Props = $props();
 
   /** At most this many thumbnails in the strip, the newest. */
   const STRIP_MAX = 200;
@@ -78,6 +82,12 @@
     if (!folder.points || folder.status !== "done") return folder.points;
     const names = new Set(folder.entries.map((e) => e.name));
     return folder.points.filter((p) => names.has(nameOf(p)));
+  });
+  /** While searching, the map shows only what was found. */
+  const onMap = $derived.by(() => {
+    if (!points || folder.query.trim() === "") return points;
+    const names = new Set(found().map((e) => e.name));
+    return points.filter((p) => names.has(nameOf(p)));
   });
   const byName = $derived(new Map(points?.map((p) => [nameOf(p), p])));
 
@@ -99,7 +109,7 @@
   /** What the map has drawn; the ids of its features are indices in it. */
   let drawn: MapPoint[] = [];
   $effect(() => {
-    const list = points;
+    const list = onMap;
     if (!list) return;
     untrack(() => {
       const source = map?.getSource("photos") as GeoJSONSource | undefined;
@@ -142,7 +152,7 @@
       styled = true;
       offline = false;
       if (!map) return;
-      drawn = points ?? [];
+      drawn = onMap ?? [];
       map.addSource("photos", { type: "geojson", data: toGeoJSON(drawn), cluster: true, clusterRadius: 48, clusterMaxZoom: 16 });
       map.addLayer({
         id: "clusters",
@@ -279,7 +289,13 @@
     if (!filled) return "";
     if (chosen) return chosen;
     // The count first: a narrow window cuts off the end.
-    const parts = [t("map.inView", { count: inView.length, n: formatNumber(inView.length, i18n.locale) })];
+    const n = (v: number) => formatNumber(v, i18n.locale);
+    const searching = folder.query.trim() !== "";
+    const parts = [
+      searching
+        ? t("search.shown", { n: n(inView.length), total: n(folder.within?.size ?? points?.length ?? 0) })
+        : t("map.inView", { count: inView.length, n: n(inView.length) }),
+    ];
     // Where most photos in view were taken (#85).
     const place = commonPlace(inView.flatMap((n) => byName.get(n) ?? []), i18n.locale);
     if (place) parts.push(place);
@@ -294,16 +310,27 @@
   <ViewHead title={t("map.title")} subtitle={summary} hint={summary} {onback} {backTo}>
     {#snippet tools()}
       {#if filled}
+        {@render toolset()}
         <div class="segmented" role="radiogroup" aria-label={t("map.layout")}>
           {#each MAP_LAYOUTS as value (value)}
-            <label>
+            <label title={t(`map.layouts.${value}`)}>
               <input
                 type="radio"
                 name="map-layout"
+                aria-label={t(`map.layouts.${value}`)}
                 {value}
                 checked={settings.mapLayout === value}
                 onchange={() => void setSetting("mapLayout", value)}
-              />{t(`map.layouts.${value}`)}
+              /><span class="word">{t(`map.layouts.${value}`)}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d={value === "grid" ? "M2 2.5h5v5H2zM9 2.5h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" : "M2 2.5h12v6H2zM2 11h3v3H2zM6.5 11h3v3h-3zM11 11h3v3h-3z"}
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
             </label>
           {/each}
         </div>
@@ -335,7 +362,15 @@
   {/if}
 
   {#if filled}
-    {#if beside}
+    {#if folder.status === "done" && visible().length === 0}
+      <div class="none">
+        {#if found().length === 0 && folder.query.trim() !== ""}
+          {@render nohits()}
+        {:else}
+          <p class="text-secondary">{t("map.noneHere")}</p>
+        {/if}
+      </div>
+    {:else if beside}
       {@render photos(visible(), false, point)}
     {:else}
       {@render photos(inStrip, true, point)}
@@ -377,6 +412,39 @@
     flex-direction: column;
     gap: var(--space-3);
     padding: var(--space-4) var(--space-6);
+  }
+
+  .none {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    min-height: 88px;
+    align-content: start;
+  }
+
+  .none p {
+    margin: 0;
+  }
+
+  .segmented svg {
+    display: none;
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Little room beside the other tools: pictures instead of words. */
+  @container view-head (max-width: 960px) {
+    .word {
+      display: none;
+    }
+
+    .segmented svg {
+      display: block;
+    }
+
+    .segmented label {
+      padding: 0 var(--space-2);
+    }
   }
 
   .message,

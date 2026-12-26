@@ -592,6 +592,7 @@
       "strip": "Strip",
       "grid": "Grid"
     },
+    "noneHere": "There are no photos in this part of the map. Move it or zoom out to see others.",
     "noFolders": "You have no photo folders yet. Add the folder your photos are in; the map then shows every photo in it that knows its place."
   },
   "privacy": {

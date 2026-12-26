@@ -6,7 +6,7 @@
 
 import { isTauri } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { CELL_DEFAULT, CELL_MAX, CELL_MIN } from "$lib/grid/layout";
+import { CELL_DEFAULT, CELL_DEFAULT_MAP, CELL_MAX, CELL_MIN } from "$lib/grid/layout";
 import { PRINT_LAYOUTS, type PrintLayout } from "$lib/print/layout";
 
 /** Light or dark; "system" follows the operating system. */
@@ -45,6 +45,8 @@ export interface Settings {
   checkForUpdates: boolean;
   /** Edge of a grid cell in CSS pixels; set by the slider above the grid. */
   thumbSize: number;
+  /** The same for the grid beside the map (#103), which has less room. */
+  mapThumbSize: number;
   /** The details panel beside the photo in the single view (#8). */
   showInfo: boolean;
   exportChoice: ExportChoice;
@@ -70,12 +72,15 @@ const oneOf =
 
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
+const isCellSize = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= CELL_MIN && value <= CELL_MAX;
+
 const validators: { [K in keyof Settings]: (value: unknown) => value is Settings[K] } = {
   colourScheme: oneOf<ColourScheme>(COLOUR_SCHEMES),
   uiLanguage: oneOf<UiLanguage>(UI_LANGUAGES),
   checkForUpdates: isBoolean,
-  thumbSize: (value: unknown): value is number =>
-    typeof value === "number" && Number.isInteger(value) && value >= CELL_MIN && value <= CELL_MAX,
+  thumbSize: isCellSize,
+  mapThumbSize: isCellSize,
   showInfo: isBoolean,
   exportChoice: (value: unknown): value is ExportChoice => {
     if (typeof value !== "object" || value === null) return false;
@@ -125,6 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiLanguage: "system",
   checkForUpdates: true,
   thumbSize: CELL_DEFAULT,
+  mapThumbSize: CELL_DEFAULT_MAP,
   showInfo: false,
   exportChoice: { longEdge: 2048, format: "jpeg", quality: 85, stripLocation: false, target: null },
   slideInterval: 5,

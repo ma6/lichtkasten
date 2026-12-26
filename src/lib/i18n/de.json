@@ -592,6 +592,7 @@
       "strip": "Streifen",
       "grid": "Raster"
     },
+    "noneHere": "In diesem Ausschnitt sind keine Fotos. Verschieb oder verkleinere die Karte, um andere zu sehen.",
     "noFolders": "Du hast noch keine Fotoordner. Füg den Ordner hinzu, in dem deine Fotos liegen; die Karte zeigt dann alle Fotos darin, die einen Ort kennen."
   },
   "privacy": {
