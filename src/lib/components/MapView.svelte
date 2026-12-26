@@ -410,13 +410,9 @@
      stays put beside them. */
   .beside {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-rows: minmax(0, 1fr);
     gap: var(--space-4);
-  }
-
-  .beside > :global(.photos) {
-    order: -1;
   }
 
   .beside > .map-box {
@@ -436,10 +432,6 @@
 
     .beside:has(.consent) {
       grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .beside > :global(.photos) {
-      order: 0;
     }
   }
 
