@@ -89,7 +89,6 @@
     "showInFolder": "Im Ordner zeigen"
   },
   "tree": {
-    "label": "Ordnerbaum",
     "items": "{n} Bilder und Videos",
     "items_one": "1 Bild oder Video",
     "noAccess": "kein Zugriff"
@@ -677,7 +676,6 @@
     "named_one": "„{name}“ in 1 Foto gespeichert",
     "nameFailed": "{n} Fotos ließen sich nicht ändern, zum Beispiel in schreibgeschützten Ordnern.",
     "nameFailed_one": "Ein Foto ließ sich nicht ändern, zum Beispiel in einem schreibgeschützten Ordner.",
-    "merged": "Zusammengelegt als „{name}“",
     "mergeHint": "Zieh eine Person auf eine andere, um beide zusammenzulegen. Mit ⌘-Klick wählst du mehrere aus und legst sie über das Kontextmenü zusammen.",
     "removed": "{n} Fotos aus der Person genommen",
     "removed_one": "1 Foto aus der Person genommen",

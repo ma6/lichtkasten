@@ -18,7 +18,7 @@ Tickets.
 
 ## #35 „In Lichtkasten öffnen“ im Finder
 
-- **[Info.plist](src-tauri/Info.plist):** `NSServices` mit einem Eintrag:
+- **[Info.plist](../../src-tauri/Info.plist):** `NSServices` mit einem Eintrag:
   - `NSMenuItem`: „In Lichtkasten öffnen“ (de) bzw. „Open in Lichtkasten“, übersetzt über `ServicesMenu.strings` je `.lproj`, eingebunden über `bundle.macOS.files` wie `InfoPlist.strings`.
   - `NSMessage`: `openFolder`
   - `NSSendFileTypes`: nur `public.folder`. Bei Bildern gibt es schon „Öffnen mit“, so erscheint nichts doppelt.
@@ -28,12 +28,12 @@ Tickets.
   - In `setup` wird sie mit `NSApplication::setServicesProvider` angemeldet.
   - Die Pfade gehen in denselben Weg wie `RunEvent::Opened`. Dafür wird das Einreihen aus dem `Opened`-Handler zu `receive_paths(app, paths)`. Beim Kaltstart greift damit die Warteschlange `early_open` aus #5.
 - **Abhängigkeiten:** `objc2-app-kit` steht schon im Lockfile (über tao) und bekommt die Features `NSApplication` und `NSPasteboard`. Es kommt kein neuer Crate dazu.
-- **Doku:** README („Open a folder“: Rechtsklick › Dienste bzw. Schnellaktionen › In Lichtkasten öffnen), [docs/entwicklung.md](docs/entwicklung.md) im Absatz „Von außen öffnen“.
+- **Doku:** README („Open a folder“: Rechtsklick › Dienste bzw. Schnellaktionen › In Lichtkasten öffnen), [docs/entwicklung.md](../entwicklung.md) im Absatz „Von außen öffnen“.
 - **Test:** Den Dienst kann nur die installierte bzw. registrierte App anbieten, und ich kann den Finder nicht bedienen. Ich prüfe mit `plutil`, dass der Eintrag im Bundle steht. Den Rechtsklick und den Kaltstart prüfst du.
 
 ## #37 Mehrere Fotos auswählen
 
-- **Modell in [folder.svelte.ts](src/lib/folder/folder.svelte.ts):**
+- **Modell in [folder.svelte.ts](../../src/lib/folder/folder.svelte.ts):**
   - `folder.selected` bleibt das aktuelle Foto. Daran hängen Tastaturfokus, `aria-activedescendant` und die Einzelansicht.
   - Neu ist `folder.selection`, die Menge aller ausgewählten Namen (sie enthält immer `selected`), dazu `anchor` für ⇧-Bereiche.
 - **Reine Funktionen in `src/lib/grid/selection.ts`, mit Tests:**
@@ -43,7 +43,7 @@ Tickets.
   - **⇧-Pfeiltasten:** den Bereich mitziehen.
   - **⌘A:** alle auswählen.
   - **Klick auf leere Fläche:** die Auswahl aufheben.
-- **Raster ([PhotoGrid.svelte](src/lib/components/PhotoGrid.svelte)):**
+- **Raster ([PhotoGrid.svelte](../../src/lib/components/PhotoGrid.svelte)):**
   - `aria-multiselectable="true"`, und `aria-selected` an jeder Zelle.
   - Alle ausgewählten Fotos bekommen den Akzentrahmen, das aktuelle zusätzlich den Fokusring, wenn das Raster den Tastaturfokus hat.
 - **⌘A:** Das vordefinierte „Alles auswählen“ markiert im WebView nur Text. Es wird deshalb ein eigener Menüeintrag, genauso wie „Widerrufen“ in #36: In einem Textfeld markiert er den Text (`execCommand("selectAll")`), sonst alle Fotos.

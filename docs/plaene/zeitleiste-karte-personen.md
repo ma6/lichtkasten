@@ -10,7 +10,7 @@ Deine Entscheidungen:
 - **Gesichter:** zuerst aus. Beim ersten Öffnen von „Personen“ steht eine Erklärung mit Einschalt-Button; in den Einstellungen lässt es sich wieder abschalten.
 - **Testen:** wie bei prio b am Ende gesammelt, mit einem Bundle und einer Testliste. Die Tickets schließe ich erst nach deinem Test.
 
-Der Plan wird zusätzlich als `docs/plaene/zeitleiste-karte-personen.md` abgelegt und in den vier Tickets verlinkt. Die Vorentscheidungen aus [grundlagen.md](docs/plaene/grundlagen.md) gelten weiter: OpenFreeMap mit MapLibre, `mwg-rs` im Sidecar, Vision nur auf dem Gerät.
+Der Plan wird zusätzlich als `docs/plaene/zeitleiste-karte-personen.md` abgelegt und in den vier Tickets verlinkt. Die Vorentscheidungen aus [grundlagen.md](grundlagen.md) gelten weiter: OpenFreeMap mit MapLibre, `mwg-rs` im Sidecar, Vision nur auf dem Gerät.
 
 **Umfang:** Alle drei Übersichten (Zeitleiste, Karte, Personen) zeigen nur die **gemerkten Ordner**, so wie die Tickets es sagen. Zuletzt geöffnete Ordner sind nicht dabei.
 
@@ -19,12 +19,12 @@ Der Plan wird zusätzlich als `docs/plaene/zeitleiste-karte-personen.md` abgeleg
 ## Gemeinsame Bausteine
 
 **A. Sammlungen statt nur Alben.**
-- `openAlbum` ([folder.svelte.ts](src/lib/folder/folder.svelte.ts)) zeigt heute Fotos aus vielen Ordnern als virtuellen Ordner „/“. Das wird zu `openCollection({ kind, id, name })` verallgemeinert.
+- `openAlbum` ([folder.svelte.ts](../../src/lib/folder/folder.svelte.ts)) zeigt heute Fotos aus vielen Ordnern als virtuellen Ordner „/“. Das wird zu `openCollection({ kind, id, name })` verallgemeinert.
 - Die Arten sind `album`, `timeline`, `place` (eine Gruppe von Fotos auf der Karte) und `person`.
-- In Rust wird aus `album_entries` ([albums.rs](src-tauri/src/albums.rs)) ein allgemeiner Befehl `collection_entries(paths)`, der wie bisher `folder::entry_at` nutzt. Raster, Einzelansicht, Sterne, Tags, Ablage, Export und Diashow funktionieren dadurch ohne weitere Änderung.
+- In Rust wird aus `album_entries` ([albums.rs](../../src-tauri/src/albums.rs)) ein allgemeiner Befehl `collection_entries(paths)`, der wie bisher `folder::entry_at` nutzt. Raster, Einzelansicht, Sterne, Tags, Ablage, Export und Diashow funktionieren dadurch ohne weitere Änderung.
 - Neu im Kontextmenü: **„Im Ordner zeigen“**. Es öffnet den echten Ordner und wählt das Foto dort aus.
 
-**B. Überschriften im Raster frei wählbar.** [PhotoGrid.svelte](src/lib/components/PhotoGrid.svelte) gruppiert heute nach Ordner (`dirOf`). Neu ist eine Eigenschaft `headingOf(entry) → string | null`. Die Ordneransicht behält `dirOf`; die Zeitleiste gruppiert nach Monat, etwa „Juli 2024“. Dabei bleibt `sectionLayout` unverändert.
+**B. Überschriften im Raster frei wählbar.** [PhotoGrid.svelte](../../src/lib/components/PhotoGrid.svelte) gruppiert heute nach Ordner (`dirOf`). Neu ist eine Eigenschaft `headingOf(entry) → string | null`. Die Ordneransicht behält `dirOf`; die Zeitleiste gruppiert nach Monat, etwa „Juli 2024“. Dabei bleibt `sectionLayout` unverändert.
 
 **C. Index Schema 3.**
 - Die Tabelle `photos` bekommt `lat` und `lon`. `backend.info()` liest GPS-Daten schon für die Infoleiste.

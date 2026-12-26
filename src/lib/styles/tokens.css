@@ -21,7 +21,6 @@
   --font-weight-semibold: 600;
   --line-height: 1.45;
   --line-height-tight: 1.2;
-  --line-height-reading: 1.65;
   --measure: 68ch;
   --root-font-size: 14px;
 
@@ -32,7 +31,6 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --space-7: 48px;
 
   /* Shape */
   --radius-sm: 4px;
@@ -56,8 +54,6 @@
   /* Motion */
   --duration-fast: 120ms;
   --duration-base: 200ms;
-  /* A page sliding in, e.g. a subpage in Settings. */
-  --duration-page: 320ms;
   --easing: cubic-bezier(0.2, 0, 0, 1);
   /* The crossfade between two photos of the slideshow. */
   --duration-slide: 800ms;
@@ -78,7 +74,6 @@
   /* Accent as text or line on window and surfaces, at least 4.5:1. */
   --accent-ink: #0a5fc2;
   --selection: #cfe0f7;
-  --status-success: #1b7a35;
   --status-warning: #8a5a00;
   --status-error: #c0262d;
   --status-info: #00708a;
@@ -105,7 +100,6 @@
   --focus-ring: #6aaef5;
   --accent-ink: #6aaef5;
   --selection: #1f4a7a;
-  --status-success: #5fd07a;
   --status-warning: #f2b544;
   --status-error: #ff7a73;
   --status-info: #5ec8e0;
@@ -130,7 +124,6 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
-    --duration-page: 0ms;
     --duration-slide: 0ms;
   }
 }

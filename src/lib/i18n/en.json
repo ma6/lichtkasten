@@ -89,7 +89,6 @@
     "showInFolder": "Show in Folder"
   },
   "tree": {
-    "label": "Folder tree",
     "items": "{n} photos and videos",
     "items_one": "1 photo or video",
     "noAccess": "no access"
@@ -677,7 +676,6 @@
     "named_one": "“{name}” saved in 1 photo",
     "nameFailed": "{n} photos couldn’t be changed, for example in read-only folders.",
     "nameFailed_one": "One photo couldn’t be changed, for example in a read-only folder.",
-    "merged": "Merged as “{name}”",
     "mergeHint": "Drag a person onto another to merge them. ⌘-click to pick several and merge them from the context menu.",
     "removed": "{n} photos taken out of the person",
     "removed_one": "1 photo taken out of the person",

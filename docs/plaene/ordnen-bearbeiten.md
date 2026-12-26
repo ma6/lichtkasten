@@ -15,7 +15,7 @@ Plan für alle 15 prio-b-Tickets: #13–#27.
 - Geschlossen werden die Tickets erst nach deinem Test.
 - Weil du zwischendurch nicht testest, prüfe ich jede Etappe selbst im Dev-Build: per Screenshot und mit CGEvent-Klicks, aber nur, wenn du gerade nicht am Rechner arbeitest.
 
-**Ablage des Plans:** Er wird nach der Freigabe zusätzlich als `docs/plaene/ordnen-bearbeiten.md` abgelegt und in allen 15 Tickets verlinkt. Er baut auf den Entscheidungen in [grundlagen.md](docs/plaene/grundlagen.md) auf: Sidecar-Format, Index im Cache, Core Image, schreibgeschützte Ordner.
+**Ablage des Plans:** Er wird nach der Freigabe zusätzlich als `docs/plaene/ordnen-bearbeiten.md` abgelegt und in allen 15 Tickets verlinkt. Er baut auf den Entscheidungen in [grundlagen.md](grundlagen.md) auf: Sidecar-Format, Index im Cache, Core Image, schreibgeschützte Ordner.
 
 ---
 
@@ -35,11 +35,11 @@ Diese Bausteine entstehen einmal und werden mehrfach genutzt:
 - **Technik:** `rusqlite` mit `bundled`; MIT, SQLite ist gemeinfrei, Lizenzprüfung gehört dazu. Die Datenbank liegt unter `~/Library/Caches/<id>/index.sqlite`.
 - **Tabelle `photos`:** path (PK), folder, name, size, mtime, taken, width, height, rating, tags (JSON), albums (JSON), sidecar_mtime.
 - **Befüllen:**
-  - Ein Hintergrund-Worker liest nur Dateiköpfe, also Aufnahmedatum und Maße, wie es `info()` ([thumbs/macos.rs](src-tauri/src/thumbs/macos.rs)) schon tut.
+  - Ein Hintergrund-Worker liest nur Dateiköpfe, also Aufnahmedatum und Maße, wie es `info()` ([thumbs/macos.rs](../../src-tauri/src/thumbs/macos.rs)) schon tut.
   - Die Reihenfolge ist: zuerst der offene Ordner, dann die gemerkten.
   - Neu gelesen wird nur, was sich geändert hat (mtime und Größe).
 - **Quelle der Wahrheit** bleiben Dateien und Sidecars. Fehlt die Datenbank oder ist sie kaputt, wird sie gelöscht und neu aufgebaut. Ein Test belegt das.
-- **Was im Frontend landet:** `Entry` ([folder.rs](src-tauri/src/folder.rs)) bekommt `taken`, `tags` und `albums`.
+- **Was im Frontend landet:** `Entry` ([folder.rs](../../src-tauri/src/folder.rs)) bekommt `taken`, `tags` und `albums`.
   - `scan_folder` liefert sofort, was der Index schon weiß.
   - Später folgt ein Ereignis `index://updated` mit den Nachträgen für den offenen Ordner, das mit `mergeEntries` eingepflegt wird.
 - **Sortieren und Filtern im Frontend:** Bei 50.000 Einträgen sind das unter 10 ms. Der Index erspart vor allem das Öffnen der Dateien und trägt die Alben über Ordner hinweg.
@@ -63,7 +63,7 @@ Diese Bausteine entstehen einmal und werden mehrfach genutzt:
   - `rename_photo` und `move_photos`, jeweils mit eigener Begleitdatei.
   - Fremde `stem.xmp` ziehen nur mit, wenn kein anderes Foto den Stamm teilt; dafür gibt es schon `own_sidecars` aus `trash.rs`.
   - Ein Name wird nie überschrieben: Ist er belegt, kommt ein Fehler mit Vorschlag.
-- **Rückgängig:** Die gemeinsame Liste in [folder.svelte.ts](src/lib/folder/folder.svelte.ts) bekommt die Schritte `rename` und `move`. Ein Schritt merkt sich alte und neue Pfade; zurück geht es per `rename`, mit Prüfung vorher.
+- **Rückgängig:** Die gemeinsame Liste in [folder.svelte.ts](../../src/lib/folder/folder.svelte.ts) bekommt die Schritte `rename` und `move`. Ein Schritt merkt sich alte und neue Pfade; zurück geht es per `rename`, mit Prüfung vorher.
 
 ### D. Render-Weg mit Core Image
 - **Ein Weg für alles, damit alles gleich aussieht:** `render(path, recipe, max_size) -> CGImage` in `edit/macos.rs` hinter dem `ImageBackend`. Neue Abhängigkeit: `objc2-core-image`.
@@ -90,7 +90,7 @@ Der Fortschritt erscheint als Hinweis unten, mit „Abbrechen“.
 - **Bedienung:** im Menü „Darstellung › Sortieren nach“ und als kleines Aufklappmenü in der Kopfzeile des Rasters.
 - **Speicherort:** Die Sortierung steht pro Ordner in `.lichtkasten` (JSON, versteckt, laut Grundlagen-Plan). In einem schreibgeschützten Ordner gilt sie nur für die Sitzung. Die Voreinstellung lautet „Name“.
 - Ohne Aufnahmedatum zählt die mtime. Auswahl und Fokus bleiben beim Umsortieren erhalten.
-- **Betroffene Dateien:** `src/lib/folder/sort.ts` (rein, getestet), [+page.svelte](src/routes/+page.svelte), [menu.rs](src-tauri/src/menu.rs).
+- **Betroffene Dateien:** `src/lib/folder/sort.ts` (rein, getestet), [+page.svelte](../../src/routes/+page.svelte), [menu.rs](../../src-tauri/src/menu.rs).
 
 **#17 Suchleiste**
 - **Platz:** ein Feld in der Kopfzeile. ⌘F setzt den Fokus hinein, Esc leert es.
@@ -109,7 +109,7 @@ Der Fortschritt erscheint als Hinweis unten, mit „Abbrechen“.
   - Symbolische Links werden nicht verfolgt, versteckte Ordner und Pakete (`.app`, `.photoslibrary`) übersprungen.
   - Die Ergebnisse kommen in Paketen über den Channel, mit Abbrechen.
 - **Raster:** gruppiert nach Ordnern, mit einer Überschriftzeile je Ordner.
-  - `gridLayout` und `visibleRows` in [layout.ts](src/lib/grid/layout.ts) lernen Zeilen unterschiedlicher Art (Überschrift oder Fotos). Die Tests werden erweitert, und das Raster bleibt virtuell.
+  - `gridLayout` und `visibleRows` in [layout.ts](../../src/lib/grid/layout.ts) lernen Zeilen unterschiedlicher Art (Überschrift oder Fotos). Die Tests werden erweitert, und das Raster bleibt virtuell.
   - `Entry` bekommt einen relativen Ordner `dir`. Alle Befehle nehmen dann Pfade statt Namen, das wird einmal umgestellt.
 - **Überwachen:** Der Watcher (#11) beobachtet den Ordner rekursiv, solange der Schalter an ist.
 
