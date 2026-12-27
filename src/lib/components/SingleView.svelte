@@ -22,6 +22,7 @@
   import { anchorOf, isMenuKey, isTextField, type ViewMenu } from "$lib/contextmenu";
   import {
     clampPan,
+    containSize,
     displaySize,
     fitRatio,
     panAfterZoom,
@@ -121,6 +122,8 @@
   let playing = $state(false);
   let currentTime = $state(0);
   let duration = $state(0);
+  /** The video's own size, once its metadata has loaded. */
+  let videoSize = $state<Size | null>(null);
   /** WebKit cannot play this video (codec): offer the default app. */
   let unplayable = $state(false);
   /** The trim bar is open (#81). */
@@ -162,12 +165,17 @@
 
   /** The motion of the photo shown is playing. */
   let moving = $state(false);
+  /** The size of that video, once its metadata has loaded. */
+  let motionSize = $state<Size | null>(null);
   const isLive = $derived(!!entry && (!!entry.live || !!entry.motion));
   // Only on request (#89): the button in the photo's corner or L.
   // Leafing through stays calm.
   $effect(() => {
     void entry?.name;
     moving = false;
+  });
+  $effect(() => {
+    if (!moving || zoomed) motionSize = null;
   });
 
   /** The Live Photo button sits in the top left corner of the photo itself,
@@ -208,6 +216,7 @@
       playing = false;
       currentTime = 0;
       duration = 0;
+      videoSize = null;
       unplayable = false;
       trimming = false;
       announce(`${current.name}, ${position}`);
@@ -256,6 +265,18 @@
 
   function videoUrl(target: Entry): string | undefined {
     return isTauri() ? convertFileSrc(fullPath(target.name), "lk-video") : undefined;
+  }
+
+  function sizeOf(event: Event): Size {
+    const video = event.currentTarget as HTMLVideoElement;
+    return { width: video.videoWidth, height: video.videoHeight };
+  }
+
+  /** The video element as large as its picture, so the corners round the
+   * picture. Until the size is known it fills the stage (CSS). */
+  function videoStyle(size: Size | null): string | undefined {
+    const box = size && containSize(size, view);
+    return box ? `inset:0;margin:auto;width:${box.width}px;height:${box.height}px` : undefined;
   }
 
   function togglePlay() {
@@ -490,7 +511,7 @@
   <div class="body">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class={["stage", { zoomed, dragging }]}
+    class={["stage", { zoomed, dragging, covered: motionSize !== null && !zoomed }]}
     bind:this={stage}
     bind:clientWidth={viewWidth}
     bind:clientHeight={viewHeight}
@@ -511,6 +532,7 @@
             <video
               class="player"
               bind:this={player}
+              style={videoStyle(videoSize)}
               src={videoUrl(entry)}
               poster={urlOf(entry, 640)}
               preload="metadata"
@@ -519,7 +541,10 @@
               onpause={() => (playing = false)}
               onended={() => (playing = false)}
               ontimeupdate={(e) => (currentTime = e.currentTarget.currentTime)}
-              onloadedmetadata={(e) => (duration = e.currentTarget.duration)}
+              onloadedmetadata={(e) => {
+                duration = e.currentTarget.duration;
+                videoSize = sizeOf(e);
+              }}
               onerror={() => (unplayable = true)}
               onclick={togglePlay}
             ></video>
@@ -599,10 +624,12 @@
         {#key entry.name}
           <video
             class="motion"
+            style={videoStyle(motionSize)}
             src={motionUrl(entry)}
             muted
             playsinline
             autoplay
+            onloadedmetadata={(e) => (motionSize = sizeOf(e))}
             onended={() => (moving = false)}
             onerror={() => (moving = false)}
           ></video>
@@ -777,6 +804,18 @@
     top: 50%;
     max-width: none;
     user-select: none;
+  }
+
+  /* Zoomed in, the corners stay square: everything can be looked at. */
+  .stage:not(.zoomed) img,
+  .player,
+  .motion {
+    border-radius: var(--radius-photo);
+  }
+
+  /* A Live Photo's video of another shape would leave the photo in view. */
+  .stage.covered img {
+    visibility: hidden;
   }
 
   .stage img.full {

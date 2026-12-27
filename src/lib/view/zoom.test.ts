@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampPan,
+  containSize,
   displaySize,
   fitRatio,
   panAfterZoom,
@@ -91,6 +92,18 @@ describe("panning", () => {
 
   it("computes the size on screen", () => {
     expect(displaySize(photo, 1, 2)).toEqual({ width: 3000, height: 2000 });
+  });
+});
+
+describe("containSize", () => {
+  it("fits a video into the view, also a small one", () => {
+    expect(containSize({ width: 1920, height: 1080 }, view)).toEqual({ width: 1200, height: 675 });
+    expect(containSize({ width: 300, height: 400 }, view)).toEqual({ width: 600, height: 800 });
+  });
+
+  it("is null while a size is unknown", () => {
+    expect(containSize({ width: 0, height: 0 }, view)).toBeNull();
+    expect(containSize(photo, { width: 0, height: 0 })).toBeNull();
   });
 });
 

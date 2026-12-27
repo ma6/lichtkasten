@@ -60,6 +60,16 @@ export function displaySize(photo: Size, ratio: number, dpr: number): Size {
 }
 
 /**
+ * The size of a video in the view (CSS pixels), as `object-fit: contain`
+ * shows it: also blown up. null while either size is unknown.
+ */
+export function containSize(media: Size, view: Size): Size | null {
+  if (media.width <= 0 || media.height <= 0 || view.width <= 0 || view.height <= 0) return null;
+  const scale = Math.min(view.width / media.width, view.height / media.height);
+  return { width: media.width * scale, height: media.height * scale };
+}
+
+/**
  * Keeps a pan offset (from the centre, CSS pixels) inside the photo: no
  * empty edge appears, and a photo smaller than the view stays centred.
  */

@@ -38,6 +38,8 @@
   --radius-lg: 10px;
   /* Photos in the grid (#57). */
   --radius-thumb: 8px;
+  /* The photo or video in the single view. */
+  --radius-photo: 10px;
   --border-width: 1px;
   --focus-width: 3px;
 

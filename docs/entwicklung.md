@@ -300,7 +300,9 @@ alles andere (HEIC, TIFF, RAW) als JPEG von `ImageBackend::rendition`, aus
 dem ganzen Bild, nie aus der eingebetteten Vorschau, und im Cache wie die
 Vorschaubilder. Diese Aufträge laufen nicht über die Warteschlange.
 `s=full` lädt die Ansicht erst, wenn beim Zoomen mehr Pixel gezeigt werden,
-als die Bildschirmgröße hat. Die Maße fürs Zoomen liefert `photo_size` aus
+als die Bildschirmgröße hat. Eingepasst hat das Foto runde Ecken
+(`--radius-photo`), hineingezoomt nicht; Videos bekommen dafür per
+`containSize` die Größe ihres Bildes statt der Bühne. Die Maße fürs Zoomen liefert `photo_size` aus
 dem Dateikopf, richtig herum gedreht. Zoomstufen, Einpassen und Verschieben
 rechnet `src/lib/view/zoom.ts` (getestet); 100 % heißt ein Bildpixel auf
 einem Bildschirmpixel. Das Menü „Darstellung“ schickt `menu://zoom` mit
