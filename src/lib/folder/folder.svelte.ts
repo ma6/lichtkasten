@@ -1,7 +1,7 @@
 // The folder shown in the main window. Rust reads it (folder.rs) and sends
 // the photos in batches over a Channel; nothing is copied or imported.
 
-import { DAYS_AROUND, onThisDay } from "$lib/timeline";
+import { DAYS_AROUND, onThisDay, type MonthDay } from "$lib/timeline";
 import { mergePoints, nameOf, type MapPoint } from "$lib/map/points";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
@@ -223,6 +223,8 @@ export type Collection = {
   /** `day`: "On This Day" (#83), the photos of today's day in earlier years, or of the days around it (#111). */
   kind: "timeline" | "map" | "person" | "day";
   name: string;
+  /** The day chosen in the calendar of "On This Day" (#112); none for today. */
+  day?: MonthDay;
   paths?: string[];
   /** A person's faces, for "Not This Person" (#28). */
   faces?: { path: string; idx: number | null; x: number; y: number; w: number; h: number }[];
@@ -1148,7 +1150,7 @@ function collectionEntries(collection: Collection): Promise<Entry[]> {
     return invoke<Entry[]>("timeline_entries").then((all) => {
       // Read only now, so the last choice counts when it changes meanwhile.
       const spread = appSettings.dayRange === "around" ? DAYS_AROUND : 0;
-      return onThisDay(all, new Date(), spread).flatMap((y) => y.entries);
+      return onThisDay(all, new Date(), spread, collection.day).flatMap((y) => y.entries);
     });
   return collection.kind === "timeline"
     ? invoke<Entry[]>("timeline_entries")

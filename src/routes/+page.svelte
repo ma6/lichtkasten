@@ -61,6 +61,7 @@
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import ViewHead from "$lib/components/ViewHead.svelte";
+  import DayPicker from "$lib/components/DayPicker.svelte";
   import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
   import EditView from "$lib/components/EditView.svelte";
@@ -115,7 +116,7 @@
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
-  import { DAYS_AROUND, dayYearKey, monthKey, monthLabel } from "$lib/timeline";
+  import { DAYS_AROUND, dayLabel, dayYearKey, monthDayOf, monthKey, monthLabel, type MonthDay } from "$lib/timeline";
   import {
     addToAlbum,
     albums,
@@ -762,22 +763,38 @@
     const timer = setTimeout(() => (today = new Date()), midnight + 1000);
     return () => clearTimeout(timer);
   });
-  // A new day: "On This Day" shows that day's photos.
+  // A new day: "On This Day" shows that day's photos, unless another was chosen.
   let shownDay = new Date().toDateString();
   $effect(() => {
     const day = today.toDateString();
     if (day === shownDay) return;
     shownDay = day;
     untrack(() => {
-      if (folder.collection?.kind === "day" && !viewing) openOverview("day");
+      if (folder.collection?.kind === "day" && !folder.collection.day && !viewing) openOverview("day");
     });
   });
+
+  /** The day shown: today, or the one chosen in the calendar (#112). */
+  const dayShown = $derived(folder.collection?.day ?? monthDayOf(today));
+
+  function chooseDay(day: MonthDay) {
+    today = new Date();
+    const now = monthDayOf(today);
+    const isToday = day.month === now.month && day.day === now.day;
+    void openCollection({ kind: "day", name: t("onThisDay.title"), day: isToday ? undefined : day });
+  }
+
+  /** A text of "On This Day" for today or for the chosen day. */
+  function dayText(key: "note" | "empty"): string {
+    if (!folder.collection?.day) return t(`onThisDay.${key}.${settings.dayRange}`);
+    return t(`onThisDay.${key}On.${settings.dayRange}`, { day: dayLabel(dayShown, i18n.locale) });
+  }
 
   /** Year headings in "On This Day" while it is sorted by date. */
   const byYear = $derived(folder.collection?.kind === "day" && folder.sort.key === "taken");
 
   /** The year whose anniversary a photo is nearest to (#111). */
-  const dayYear = (entry: Entry) => dayYearKey(entry, new Date());
+  const dayYear = (entry: Entry) => dayYearKey(entry, dayShown);
 
   /** Only the day itself, or the days around it too (#111). */
   function setDayRange(range: DayRange) {
@@ -790,6 +807,7 @@
     const year = Number(key);
     if (!year) return t("timeline.noDate");
     const ago = new Date().getFullYear() - year;
+    if (ago === 0) return `${t("onThisDay.thisYear")} · ${key}`;
     return `${t("onThisDay.ago", { count: ago, n: formatNumber(ago, i18n.locale) })} · ${key}`;
   }
 
@@ -1699,7 +1717,7 @@
       case "timeline":
         return t("timeline.note");
       case "day":
-        return t(`onThisDay.note.${settings.dayRange}`);
+        return dayText("note");
       case "person":
         return t("people.note");
       default:
@@ -1708,6 +1726,11 @@
   }
 
   function summary(): string {
+    const text = countsText();
+    return overview === "day" ? `${dayLabel(dayShown, i18n.locale)} · ${text}` : text;
+  }
+
+  function countsText(): string {
     const parts: string[] = [];
     const count = (key: string, n: number) => t(key, { count: n, n: formatNumber(n, i18n.locale) });
     if (folder.images > 0 || folder.videos === 0) parts.push(count("folder.images", folder.images));
@@ -2093,7 +2116,7 @@
 {/snippet}
 
 {#snippet toolset()}
-  <div class={["toolset", { tight: onMap || overview === "day" }]}>
+  <div class={["toolset", { tight: onMap || overview === "day", "on-day": overview === "day" }]}>
     <input
       class="search"
       type="search"
@@ -2326,7 +2349,10 @@
         {...backProps}
       >
         {#snippet tools()}
-          {#if overview === "day"}{@render dayRange()}{/if}
+          {#if overview === "day"}
+            <DayPicker value={dayShown} today={monthDayOf(today)} onpick={chooseDay} />
+            {@render dayRange()}
+          {/if}
           {@render toolset()}
         {/snippet}
       </ViewHead>
@@ -2337,7 +2363,7 @@
       {#if folder.status === "done" && folder.entries.length === 0 && overview === "timeline"}
         <NoPhotoFolders message={hasPhotoFolders() ? t("timeline.empty") : t("timeline.noFolders")} />
       {:else if folder.status === "done" && folder.entries.length === 0 && overview === "day"}
-        <NoPhotoFolders message={hasPhotoFolders() ? t(`onThisDay.empty.${settings.dayRange}`) : t("timeline.noFolders")} />
+        <NoPhotoFolders message={hasPhotoFolders() ? dayText("empty") : t("timeline.noFolders")} />
       {:else if folder.status === "done" && folder.entries.length === 0}
         <div class="start">
           <p class="text-secondary">
@@ -2754,11 +2780,25 @@
     .tight .size {
       width: 80px;
     }
+
+    /* The calendar (#112) stands here as well. */
+    .on-day .label {
+      display: none;
+    }
   }
 
   @container view-head (max-width: 620px) {
     .tight .search {
       width: 84px;
+    }
+
+    .on-day .search {
+      width: 72px;
+    }
+
+    /* The menu sorts, too. */
+    .on-day .labelled {
+      display: none;
     }
   }
 

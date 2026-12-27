@@ -592,6 +592,10 @@ Der Switch „Genau | ± 3 Tage“ (#111, Einstellung `dayRange`, Standard
 `exact`) nimmt die Tage drumherum dazu (`DAYS_AROUND`). Ein Foto zählt dann
 zum nächstgelegenen Jahrestag: Am 30. Dezember 2026 steht ein Foto vom
 1. Januar 2026 unter 2025.
+Der Kalender (#112, `DayPicker.svelte`, natives Popover) wählt einen anderen
+Tag, ohne Jahr. Er steht als `day` in der Sammlung und wird nicht gespeichert;
+ohne ihn gilt heute. Ist der gewählte Tag dieses Jahr schon vorbei, zählt das
+laufende Jahr mit („dieses Jahr · 2026“).
 Um Mitternacht öffnet sie sich für den neuen Tag neu.
 
 **Fotoordner (#47):** `photo_folders.rs` hält die Liste unter `photoFolders`

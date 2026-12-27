@@ -42,9 +42,40 @@ export function markAt<T>(marks: readonly T[], fraction: number): T | undefined 
 /** Photos of one earlier year taken on or around today's day (#83), oldest first. */
 export interface DayYear<T> {
   year: number;
-  /** How many years ago: 1, 2, … */
+  /** How many years ago: 1, 2, …; 0 for a chosen day of this year (#112). */
   ago: number;
   entries: T[];
+}
+
+/** A day of the year without the year, both from 1 (#112). */
+export interface MonthDay {
+  month: number;
+  day: number;
+}
+
+export function monthDayOf(date: Date): MonthDay {
+  return { month: date.getMonth() + 1, day: date.getDate() };
+}
+
+/** 2000 was a leap year, so 29 February is a day like any other. */
+const ANY_YEAR = 2000;
+
+export function daysIn(month: number): number {
+  return new Date(ANY_YEAR, month, 0).getDate();
+}
+
+/** So many days on or back, from 31 December on to 1 January. */
+export function stepDay(from: MonthDay, days: number): MonthDay {
+  return monthDayOf(new Date(ANY_YEAR, from.month - 1, from.day + days));
+}
+
+/** "15. Juli" or "July 15". */
+export function dayLabel({ month, day }: MonthDay, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(new Date(ANY_YEAR, month - 1, day));
+}
+
+export function monthName(month: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(ANY_YEAR, month - 1, 1));
 }
 
 /** Days before and after today's day that come along with "± 3 Days" (#111). */
@@ -57,23 +88,23 @@ function isLeap(year: number): boolean {
 }
 
 /**
- * The anniversary of today's day a capture date is nearest to: its year and
+ * The anniversary of `on` a capture date is nearest to: its year and
  * how many days lie between. Around New Year that can be the year before or
  * after the photo's own. Whole days in UTC, so summer time does not matter.
  */
-function nearestDay(taken: string | null, today: Date): { year: number; days: number } | null {
+function nearestDay(taken: string | null, on: MonthDay): { year: number; days: number } | null {
   const match = taken && /^(\d{4})-(\d{2})-(\d{2})T/.exec(taken);
   if (!match) return null;
   const own = Number(match[1]);
   const at = Date.UTC(own, Number(match[2]) - 1, Number(match[3]));
   return [own - 1, own, own + 1]
-    .map((year) => ({ year, days: Math.abs(at - Date.UTC(year, today.getMonth(), today.getDate())) / DAY_MS }))
+    .map((year) => ({ year, days: Math.abs(at - Date.UTC(year, on.month - 1, on.day)) / DAY_MS }))
     .reduce((best, next) => (next.days < best.days ? next : best));
 }
 
 /** The year a photo of "On This Day" is shown under, `2024`; "" without a capture date. */
-export function dayYearKey(entry: { taken: string | null }, today: Date): string {
-  return String(nearestDay(entry.taken, today)?.year ?? "");
+export function dayYearKey(entry: { taken: string | null }, on: MonthDay): string {
+  return String(nearestDay(entry.taken, on)?.year ?? "");
 }
 
 /**
@@ -83,22 +114,28 @@ export function dayYearKey(entry: { taken: string | null }, today: Date): string
  * when it was taken. On 28 February of a year without 29 February, photos
  * of the 29th come along, so they are not left out for three years.
  * `spread` takes in that many days before and after as well (#111).
+ * `chosen` is another day than today (#112); if it is over this year, this
+ * year's photos come along.
  */
 export function onThisDay<T extends { taken: string | null }>(
   entries: readonly T[],
   today: Date,
   spread = 0,
+  chosen?: MonthDay,
 ): DayYear<T>[] {
   const year = today.getFullYear();
-  const month = today.getMonth() + 1;
-  const day = today.getDate();
+  const now = monthDayOf(today);
+  const on = chosen ?? now;
+  const { month, day } = on;
+  const over = month < now.month || (month === now.month && day < now.day);
+  const last = over ? year : year - 1;
   const pad = (n: number) => String(n).padStart(2, "0");
   const days = new Set([`${pad(month)}-${pad(day)}`]);
-  if (month === 2 && day === 28 && !isLeap(year)) days.add("02-29");
+  if (!chosen && month === 2 && day === 28 && !isLeap(year)) days.add("02-29");
   const byYear = new Map<number, T[]>();
   for (const entry of entries) {
-    const near = nearestDay(entry.taken, today);
-    if (!near || near.year >= year) continue;
+    const near = nearestDay(entry.taken, on);
+    if (!near || near.year > last) continue;
     if (spread > 0 ? near.days > spread : !days.has(entry.taken?.slice(5, 10) ?? "")) continue;
     byYear.set(near.year, [...(byYear.get(near.year) ?? []), entry]);
   }

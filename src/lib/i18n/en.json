@@ -570,6 +570,14 @@
       "exact": "Photos from today’s date in earlier years",
       "around": "Photos from earlier years, up to 3 days before and after today’s date"
     },
+    "noteOn": {
+      "exact": "Photos from {day} in all years",
+      "around": "Photos from all years, up to 3 days before and after {day}"
+    },
+    "choose": "Choose a Day",
+    "today": "Today",
+    "prevMonth": "Previous Month",
+    "nextMonth": "Next Month",
     "range": "Date range",
     "ranges": {
       "exact": "Exact",
@@ -577,9 +585,14 @@
     },
     "ago": "{n} years ago",
     "ago_one": "1 year ago",
+    "thisYear": "This year",
     "empty": {
       "exact": "There are no photos from this day in earlier years. Choose “± 3 Days” to see the days before and after, too.",
       "around": "There are no photos from this day or the 3 days before and after in earlier years."
+    },
+    "emptyOn": {
+      "exact": "There are no photos from {day}. Choose “± 3 Days” to see the days before and after, too.",
+      "around": "There are no photos from {day} or the 3 days before and after."
     }
   },
   "live": {

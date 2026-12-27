@@ -301,6 +301,11 @@ count. The switch at the top right adds the days around it: **Exact** shows
 only today’s date, **± 3 Days** also the three days before and after.
 Lichtkasten remembers your choice.
 
+The calendar button beside it shows any other day of the year, a birthday for
+example: pick a month and a day, and the photos of all years appear. If the
+day is already over this year, this year’s photos are included. **Today** in
+the calendar takes you back.
+
 ### Map
 
 **Map** at the top of the sidebar (or **View → Map**) shows the photos of

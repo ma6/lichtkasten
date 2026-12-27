@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayYearKey, markAt, monthKey, monthLabel, onThisDay, yearMarks, yearOf } from "./timeline";
+import { dayLabel, dayYearKey, daysIn, markAt, monthDayOf, monthKey, monthLabel, onThisDay, stepDay, yearMarks, yearOf } from "./timeline";
 
 describe("timeline", () => {
   it("puts a photo into the month it was taken, else the month it was changed", () => {
@@ -80,16 +80,50 @@ describe("on this day (#83)", () => {
     ];
     const december = new Date(2026, 11, 30);
     expect(onThisDay(list, december, 3)).toEqual([{ year: 2025, ago: 1, entries: [list[1], list[0]] }]);
-    expect(dayYearKey(list[0], december)).toBe("2025");
+    expect(dayYearKey(list[0], monthDayOf(december))).toBe("2025");
     const january = new Date(2027, 0, 1);
     expect(onThisDay(list, january, 3)).toEqual([{ year: 2026, ago: 1, entries: [list[1], list[0]] }]);
-    expect(dayYearKey(list[1], january)).toBe("2026");
-    expect(dayYearKey(photo("none", null), january)).toBe("");
+    expect(dayYearKey(list[1], monthDayOf(january))).toBe("2026");
+    expect(dayYearKey(photo("none", null), monthDayOf(january))).toBe("");
   });
 
   it("leaves out this year's days around today, and finds 29 February (#111)", () => {
     const list = [photo("now", "2027-02-26T12:00:00"), photo("leap", "2024-02-29T12:00:00")];
     expect(onThisDay(list, new Date(2027, 1, 27), 3).map((y) => y.year)).toEqual([2024]);
     expect(onThisDay(list, new Date(2028, 1, 29), 3).map((y) => y.year)).toEqual([2027, 2024]);
+  });
+
+  it("shows a chosen day, with this year's photos once it is over (#112)", () => {
+    const list = [
+      photo("jul 26", "2026-07-15T12:00:00"),
+      photo("jul 24", "2024-07-15T12:00:00"),
+      photo("dec 30, 26", "2026-12-30T12:00:00"),
+      photo("dec 30, 25", "2025-12-30T12:00:00"),
+      photo("jan 1, 26", "2026-01-01T12:00:00"),
+    ];
+    expect(onThisDay(list, today, 0, { month: 7, day: 15 })).toEqual([
+      { year: 2026, ago: 0, entries: [list[0]] },
+      { year: 2024, ago: 2, entries: [list[1]] },
+    ]);
+    // Still to come this year.
+    expect(onThisDay(list, today, 0, { month: 12, day: 30 })).toEqual([{ year: 2025, ago: 1, entries: [list[3]] }]);
+    expect(onThisDay(list, today, 3, { month: 1, day: 1 })).toEqual([
+      { year: 2026, ago: 0, entries: [list[3], list[4]] },
+    ]);
+  });
+
+  it("takes a chosen 28 or 29 February as it is (#112)", () => {
+    const list = [photo("leap", "2024-02-29T12:00:00"), photo("normal", "2023-02-28T12:00:00")];
+    expect(onThisDay(list, today, 0, { month: 2, day: 28 }).map((y) => y.year)).toEqual([2023]);
+    expect(onThisDay(list, today, 0, { month: 2, day: 29 }).map((y) => y.year)).toEqual([2024]);
+  });
+
+  it("steps through the days of the calendar (#112)", () => {
+    expect(daysIn(2)).toBe(29);
+    expect(stepDay({ month: 2, day: 28 }, 1)).toEqual({ month: 2, day: 29 });
+    expect(stepDay({ month: 1, day: 3 }, -7)).toEqual({ month: 12, day: 27 });
+    expect(stepDay({ month: 12, day: 31 }, 1)).toEqual({ month: 1, day: 1 });
+    expect(dayLabel({ month: 7, day: 15 }, "de")).toBe("15. Juli");
+    expect(dayLabel({ month: 2, day: 29 }, "en")).toBe("February 29");
   });
 });
