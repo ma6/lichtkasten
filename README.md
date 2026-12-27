@@ -642,6 +642,15 @@ An edited photo goes out as you see it, as a JPEG with the same name; the
 original is not changed. Drag back into the window, and the folders, albums
 and the tray take the photos as usual.
 
+### Post on Instagram
+
+Right-click a photo and choose **Post on Instagram…**. Lichtkasten opens
+instagram.com in your browser; start a new post there and drag the photo from
+Lichtkasten onto it, with your edits if there are any. Pasting does not work
+there. You sign in and post on the website; Lichtkasten has no access to
+your account and uploads nothing. An unedited RAW file can’t be posted this
+way; export it as a JPEG first.
+
 ### Collage
 
 Select 2 to 9 photos and choose **Collage…** in the right-click menu, or

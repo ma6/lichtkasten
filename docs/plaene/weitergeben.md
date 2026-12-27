@@ -36,6 +36,10 @@ Alle fünf Tickets haben User Story und Akzeptanzkriterien; sie gelten unveränd
 - Eintrag „Auf Instagram posten …“ für ein Foto: legt es mit Bearbeitungen als JPEG in die Zwischenablage, öffnet instagram.com im Standardbrowser und nennt den nächsten Handgriff.
 - **Zuerst prüfst Du mit Deinem Konto**, ob Einfügen oder Hineinziehen klappt. Der Hinweistext richtet sich danach. Klappt beides nicht, halte ich an und melde mich.
 
+**Ergebnis:** Hineinziehen klappt, Einfügen nicht. Der Befehl legt deshalb
+nichts in die Zwischenablage, sondern öffnet die Website und sagt, dass das
+Foto hineingezogen wird. Bearbeitungen kommen über das Herausziehen mit (#72).
+
 ### 5. #117 Freigabelink
 - Neues `src-tauri/src/nextcloud/` (Erkennen, Anmelden, Freigeben).
 - **Erkennen:** Der Ordner liegt unter `~/Library/CloudStorage/Nextcloud-…` oder ein übergeordneter Ordner enthält `.sync_*.db`. Nur dann erscheint „Freigabelink kopieren“, für Fotos und für Ordner in der Seitenleiste (`FolderTree.svelte`).

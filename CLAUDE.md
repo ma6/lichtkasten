@@ -14,7 +14,8 @@ Konto, Hochladen zu Diensten, Anbindung an soziale Netze, RAW-Entwicklung für
 Profis, Zugriff auf die Mediathek von Apple Fotos.
 
 Erlaubt ist das Übergeben: Lichtkasten legt eine Kopie in die Zwischenablage
-(#115) oder reicht sie an das Teilen-Menü von macOS weiter (#116). Senden und
+(#115), reicht sie an das Teilen-Menü von macOS weiter (#116) oder öffnet die
+Website, auf die man das Foto selbst zieht (Instagram, #118). Senden und
 Anmelden ist Sache des anderen Programms, Lichtkasten lädt selbst nichts hoch.
 Einzige Anmeldung ist die freiwillige an der eigenen Nextcloud, nur für
 Freigabelinks auf Dateien, die der Nextcloud-Client schon synchronisiert (#117).

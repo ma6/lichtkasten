@@ -329,6 +329,8 @@
   "handover": {
     "share": "Share",
     "shareMenu": "Share…",
+    "instagram": "Post on Instagram…",
+    "instagramHint": "Start a new post on Instagram and drag “{name}” from this window onto it. It is easiest with both windows side by side.",
     "copied": "Copied {n} photos",
     "copied_one": "Copied 1 photo",
     "error": {

@@ -329,6 +329,8 @@
   "handover": {
     "share": "Teilen",
     "shareMenu": "Teilen …",
+    "instagram": "Auf Instagram posten …",
+    "instagramHint": "Beginne auf Instagram einen neuen Beitrag und zieh „{name}“ aus diesem Fenster dort hinein. Am besten liegen beide Fenster nebeneinander.",
     "copied": "{n} Fotos kopiert",
     "copied_one": "1 Foto kopiert",
     "error": {

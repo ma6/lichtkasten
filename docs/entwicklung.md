@@ -579,6 +579,11 @@ Dateien den `NSSharingServicePicker`, unter dem Knopf (`ShareIcon.svelte`, im
 Kopf von Raster und Einzelansicht) oder am Zeiger. Knopf und Eintrag gibt es
 nur auf macOS (`sharing` in `+page.svelte`).
 
+**Instagram (#118):** Die Website nimmt ein hineingezogenes Foto an, ein
+eingefügtes nicht (geprüft Dezember 2026). `postOnInstagram` öffnet sie
+deshalb nur und nennt den Handgriff; das Foto kommt über das normale
+Herausziehen (`drag.rs`) an.
+
 **Freigabelink aus Nextcloud (#117):** `nextcloud/mod.rs` (Ordner erkennen,
 Zuordnung, Konten, Befehle) und `nextcloud/server.rs` (HTTP). Der Client auf
 dem Mac nimmt nur Verbindungen von Nextcloud signierter Programme an, darum

@@ -63,6 +63,8 @@
   import ViewHead from "$lib/components/ViewHead.svelte";
   import NextcloudDialog from "$lib/components/NextcloudDialog.svelte";
   import { covered, errorKey, linkRequest } from "$lib/nextcloud.svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { INSTAGRAM_URL } from "$lib/links";
   import ShareIcon from "$lib/components/ShareIcon.svelte";
   import DayPicker from "$lib/components/DayPicker.svelte";
   import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
@@ -490,6 +492,24 @@
   function onShareButton(event: MouseEvent) {
     const { x, y, width, height } = (event.currentTarget as HTMLElement).getBoundingClientRect();
     void shareAndTell(moveTargets(), { x, y, width, height });
+  }
+
+  /** Instagram's website takes a photo dragged onto it, but none pasted
+   * (#118). An unedited RAW file goes out as it is, which it cannot read. */
+  function forInstagram(names: string[]): boolean {
+    const entry = names.length === 1 ? folder.entries.find((e) => e.name === names[0]) : undefined;
+    return !!entry && entry.kind !== "video" && (entry.kind !== "raw" || !!entry.edit);
+  }
+
+  /** Opens the website and says how the photo gets there; the notice stays
+   * for the way back from the browser. */
+  async function postOnInstagram(name: string) {
+    try {
+      await openUrl(INSTAGRAM_URL);
+      showNotice(t("handover.instagramHint", { name: baseName(name) }), [], true);
+    } catch {
+      showNotice(t("handover.error.other"));
+    }
   }
 
   // --- Share link from a Nextcloud (#117) ---------------------------------
@@ -1621,6 +1641,7 @@
               text: t("handover.shareMenu"),
               action: () => void shareAndTell(names, { x: at?.x ?? innerWidth / 2, y: at?.y ?? innerHeight / 2, width: 1, height: 1 }),
             },
+            { text: t("handover.instagram"), enabled: forInstagram(names), action: () => void postOnInstagram(names[0]) },
           ]
         : []),
       ...(linkable ? [{ text: t("nextcloud.copyLink"), action: () => (linkRequest.path = paths[0]) }] : []),
