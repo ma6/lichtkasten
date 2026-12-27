@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** Live Photos play with sound (#121); off until switched on, for this run of the app. */
+  const liveSound = $state({ on: false });
+</script>
+
 <script lang="ts">
   // One photo large, in place of the grid (#7). ← and → leaf through the
   // folder in the grid's order; Esc, Space or "Back" return to the grid.
@@ -163,7 +168,7 @@
 
   // --- Live and Motion Photos (#86) ---
 
-  /** The motion of the photo shown is playing. */
+  /** The motion of the photo shown is playing, in a loop (#121). */
   let moving = $state(false);
   /** The size of that video, once its metadata has loaded. */
   let motionSize = $state<Size | null>(null);
@@ -626,32 +631,51 @@
             class="motion"
             style={videoStyle(motionSize)}
             src={motionUrl(entry)}
-            muted
+            muted={!liveSound.on}
+            loop
             playsinline
             autoplay
             onloadedmetadata={(e) => (motionSize = sizeOf(e))}
-            onended={() => (moving = false)}
             onerror={() => (moving = false)}
           ></video>
         {/key}
       {/if}
-      <button
-        class={["live-badge", { moving }]}
-        type="button"
-        style:left="{badgeAt.x}px"
-        style:top="{badgeAt.y}px"
-        title={t("live.play")}
-        aria-pressed={moving}
-        onclick={() => (moving = !moving)}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
-        {t("live.label")}
-        {#if moving}
-          <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /></svg>
-        {:else}
-          <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor" /></svg>
+      <div class="live-tools" style:left="{badgeAt.x}px" style:top="{badgeAt.y}px">
+        <button
+          class={["live-badge", { moving }]}
+          type="button"
+          title={moving ? t("live.stop") : t("live.play")}
+          aria-pressed={moving}
+          onclick={() => (moving = !moving)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor" /><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2" /><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.4 1.4" /></svg>
+          {t("live.label")}
+          {#if moving}
+            <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" /></svg>
+          {:else}
+            <svg class="state" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor" /></svg>
+          {/if}
+        </button>
+        {#if moving && !zoomed}
+          <button
+            class="live-badge sound"
+            type="button"
+            title={liveSound.on ? t("live.soundOff") : t("live.soundOn")}
+            aria-label={t("live.sound")}
+            aria-pressed={liveSound.on}
+            onclick={() => (liveSound.on = !liveSound.on)}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 6v4H5l3.5 3V3L5 6z" fill="currentColor" />
+              {#if liveSound.on}
+                <path d="M10.5 5.8a3 3 0 0 1 0 4.4M12.2 4a5.6 5.6 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              {:else}
+                <path d="m10.8 6.2 3.6 3.6M14.4 6.2l-3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              {/if}
+            </svg>
+          </button>
         {/if}
-      </button>
+      </div>
     {/if}
 
     {#if entry && !isVideo && entry.caption && !zoomed}
@@ -727,8 +751,13 @@
 
   /* Over the photo, light and dark alike: white on a dark glass, as the
      overlays of a video player, so it stands out on any photo. */
-  .live-badge {
+  .live-tools {
     position: absolute;
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .live-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
@@ -759,6 +788,12 @@
   .live-badge svg.state {
     width: 13px;
     height: 13px;
+  }
+
+  .live-badge.sound {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
   }
 
   .live-badge.moving {

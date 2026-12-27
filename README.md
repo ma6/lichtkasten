@@ -506,10 +506,13 @@ of the thumbnail:
   `.MP` mark (`IMG_20261213-095620.MP.jpg`), which some apps look for. Older
   Samsung phones that don’t say so in the file are not recognised.
 
-Rest the pointer on such a thumbnail and its motion plays there, without
-sound. In the single view a photo only moves when you ask: click **Live Photo ▶**
-in the top left corner of the photo, or press L. Then
-the photo returns. Export and dragging out give only the photo, as Apple Photos does.
+Rest the pointer on such a thumbnail, or select it with a click or the arrow
+keys, and its motion plays there once, without sound. If **Reduce Motion** is
+on in macOS, selecting starts nothing. In the single view a photo only moves
+when you ask: click **Live Photo ▶** in the top left corner of the photo, or
+press L. The motion repeats until you click or press L again, or go to
+another photo. It is silent at first; the speaker button beside it turns the
+sound on. Export and dragging out give only the photo, as Apple Photos does.
 
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
 the grid for the photo you selected last: when and

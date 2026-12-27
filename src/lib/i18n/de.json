@@ -597,7 +597,11 @@
   },
   "live": {
     "label": "Live-Foto",
-    "play": "Bewegung abspielen (L)"
+    "play": "Bewegung abspielen (L)",
+    "stop": "Bewegung anhalten (L)",
+    "sound": "Ton",
+    "soundOn": "Ton einschalten",
+    "soundOff": "Ton ausschalten"
   },
   "map": {
     "title": "Karte",

@@ -8,6 +8,12 @@ interface Moving {
   motion?: boolean;
 }
 
+/** Whether choosing a photo in the grid plays its motion (#121). `hovered`:
+ * the pointer resting on it has started it already, so a click does not again. */
+export function playsOnSelect(entry: Moving, how: { reduced: boolean; hovered: boolean }): boolean {
+  return !!(entry.live || entry.motion) && !how.reduced && !how.hovered;
+}
+
 /** The lk-video URL of the motion of the photo at `file`, if it has one. */
 export function motionSrc(file: string, entry: Moving): string | undefined {
   if (entry.live) return convertFileSrc(`${file.slice(0, file.lastIndexOf("/") + 1)}${entry.live}`, "lk-video");

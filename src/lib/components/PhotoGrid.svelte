@@ -41,7 +41,7 @@
   import { anchorOf, isMenuKey, type GridMenu } from "$lib/contextmenu";
   import { markAt, yearMarks } from "$lib/timeline";
   import { drag, pressToDrag } from "$lib/drag.svelte";
-  import { motionSrc } from "$lib/view/motion";
+  import { motionSrc, playsOnSelect } from "$lib/view/motion";
 
   interface Props {
     /** Folder path the entries are in. */
@@ -249,23 +249,63 @@
   }
 
   // Live and Motion Photos (#86): resting the pointer on one plays its
-  // motion in the thumbnail, once, without sound.
+  // motion in the thumbnail, once, without sound. So does choosing it with a
+  // click or the arrow keys (#121), after the same pause: going through
+  // quickly starts nothing.
   const HOVER_MS = 400;
   let moving = $state<string | null>(null);
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let selectTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The photo the pointer is on and has started, until it leaves. */
+  let hovered: string | null = null;
+  /** The motion was chosen, so it goes on when the pointer leaves. */
+  let keepMoving = false;
 
   function hoverLive(entry: Entry) {
     if (!(entry.live || entry.motion) || !isTauri()) return;
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => (moving = entry.name), HOVER_MS);
+    hoverTimer = setTimeout(() => {
+      hovered = entry.name;
+      if (moving === entry.name) return;
+      keepMoving = false;
+      moving = entry.name;
+    }, HOVER_MS);
   }
 
   function leaveLive(entry: Entry) {
     clearTimeout(hoverTimer);
-    if (moving === entry.name) moving = null;
+    if (hovered === entry.name) hovered = null;
+    if (moving === entry.name && !keepMoving) moving = null;
   }
 
-  onDestroy(() => clearTimeout(hoverTimer));
+  /** Selects, and plays the photo selected last if it moves. */
+  function choose(next: Selection, byPointer: boolean) {
+    onselect(next);
+    clearTimeout(selectTimer);
+    const name = next.selected;
+    if (moving !== null && moving !== name) moving = null;
+    if (name === null || !next.chosen.has(name) || !isTauri()) return;
+    const entry = entries.find((e) => e.name === name);
+    if (!entry) return;
+    if (moving === name) {
+      keepMoving = true;
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!playsOnSelect(entry, { reduced, hovered: byPointer && hovered === name })) return;
+    // One pause, not two: the pointer resting on it would start it as well.
+    clearTimeout(hoverTimer);
+    selectTimer = setTimeout(() => {
+      if (byPointer) hovered = name;
+      keepMoving = true;
+      moving = name;
+    }, HOVER_MS);
+  }
+
+  onDestroy(() => {
+    clearTimeout(hoverTimer);
+    clearTimeout(selectTimer);
+  });
 
   function src(entry: Entry): string | undefined {
     if (!isTauri()) return undefined;
@@ -471,7 +511,7 @@
       return;
     }
     const index = names.indexOf(cell.dataset.name);
-    onselect(click(selection, names, index, { toggle: event.metaKey, extend: event.shiftKey }));
+    choose(click(selection, names, index, { toggle: event.metaKey, extend: event.shiftKey }), true);
   }
 
   function nameAt(event: Event): string | null {
@@ -521,7 +561,7 @@
     const next = moveSelection(selectedIndex, event.key, layout, entries.length, pageRows);
     if (next === null) return;
     event.preventDefault();
-    onselect(moveTo(selection, names, next, event.shiftKey));
+    choose(moveTo(selection, names, next, event.shiftKey), false);
   }
 </script>
 

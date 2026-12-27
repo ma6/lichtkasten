@@ -597,7 +597,11 @@
   },
   "live": {
     "label": "Live Photo",
-    "play": "Play the motion (L)"
+    "play": "Play the motion (L)",
+    "stop": "Stop the motion (L)",
+    "sound": "Sound",
+    "soundOn": "Turn sound on",
+    "soundOff": "Turn sound off"
   },
   "map": {
     "title": "Map",
