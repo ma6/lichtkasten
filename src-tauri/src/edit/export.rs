@@ -236,6 +236,12 @@ pub(crate) fn edited_copy_in(path: &Path, dir: &Path) -> Result<Option<PathBuf>,
     Ok(Some(file))
 }
 
+/// The file as a PNG at full size, for apps that take a picture from the
+/// clipboard but no file (#115).
+pub(crate) fn png_of(path: &Path) -> Option<Vec<u8>> {
+    encoded(path, &Recipe::default(), None, "public.png", 1.0, false).ok()
+}
+
 /// Exports one photo into the target folder. Returns the new file's path.
 pub fn export_one(path: &Path, options: &ExportOptions) -> Result<PathBuf, ExportError> {
     let (stem, _) = stem_and_extension(path).ok_or(ExportError::NotFound)?;

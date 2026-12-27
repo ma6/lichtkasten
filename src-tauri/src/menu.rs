@@ -31,6 +31,8 @@ pub const MOVE_ID: &str = "move";
 pub const UNDO_ID: &str = "undo";
 /// Our own Select All: all photos in the grid, text in a text field (#37).
 pub const SELECT_ALL_ID: &str = "select-all";
+/// Our own Copy: the selected photos, or text where text is meant (#115).
+pub const COPY_ID: &str = "copy";
 
 /// Save the folder shown, or stop saving it (#10); the frontend does it.
 pub const SAVE_FOLDER_ID: &str = "save-folder";
@@ -438,6 +440,7 @@ pub fn build<R: Runtime>(
     // Not the predefined item: that goes to the WebView's text editing
     // only. The frontend undoes text in a field and photo moves elsewhere.
     let undo = MenuItem::with_id(app, UNDO_ID, l.undo, true, Some("CmdOrCtrl+Z"))?;
+    let copy = MenuItem::with_id(app, COPY_ID, l.copy, true, Some("CmdOrCtrl+C"))?;
     let select_all = MenuItem::with_id(app, SELECT_ALL_ID, l.select_all, true, Some("CmdOrCtrl+A"))?;
 
     let edit = Submenu::with_items(
@@ -450,7 +453,7 @@ pub fn build<R: Runtime>(
             &MenuItem::with_id(app, REDO_ID, l.redo, true, Some("CmdOrCtrl+Shift+Z"))?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, Some(l.cut))?,
-            &PredefinedMenuItem::copy(app, Some(l.copy))?,
+            &copy,
             &PredefinedMenuItem::paste(app, Some(l.paste))?,
             &select_all,
             &PredefinedMenuItem::separator(app)?,

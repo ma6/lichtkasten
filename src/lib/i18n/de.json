@@ -326,6 +326,15 @@
     "toAlbum": "Ins Album „{album}“",
     "toTray": "In die Ablage"
   },
+  "handover": {
+    "copied": "{n} Fotos kopiert",
+    "copied_one": "1 Foto kopiert",
+    "error": {
+      "notFound": "Mindestens ein Foto ist nicht mehr da. Vielleicht wurde es im Finder verschoben oder gelöscht.",
+      "unreadable": "Lichtkasten konnte die bearbeitete Fassung nicht berechnen.",
+      "other": "Das hat nicht geklappt. Versuch es noch einmal."
+    }
+  },
   "tray": {
     "title": "Ablage",
     "clear": "Ablage leeren",

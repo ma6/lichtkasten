@@ -454,6 +454,28 @@
     else if (photosReady && !viewing) setSelection(all(selection(), visible().map((e) => e.name)));
   }
 
+  /** ⌘C: marked text or text in a field, else the photos (#115). */
+  function onCopy() {
+    if (editingText() || window.getSelection()?.toString()) void invoke("copy_text");
+    else if (photosReady && !editing && !document.querySelector("dialog[open]")) void copyAndTell(moveTargets());
+  }
+
+  /** Puts copies of the photos on the clipboard, edited ones as they look. */
+  async function copyAndTell(names: string[]) {
+    if (names.length === 0 || !isTauri()) return;
+    try {
+      await invoke("copy_files", { paths: names.map(pathOf) });
+      showNotice(t("handover.copied", { count: names.length, n: formatNumber(names.length, i18n.locale) }));
+    } catch (error) {
+      handoverFailed(error);
+    }
+  }
+
+  function handoverFailed(error: unknown) {
+    const known = ["notFound", "unreadable"].includes(error as string);
+    showNotice(t(`handover.error.${known ? error : "other"}`));
+  }
+
   // With several photos selected, say how many, once the clicking settles.
   let chosenTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
@@ -1544,6 +1566,8 @@
           ]
         : []),
       SEPARATOR,
+      { text: t("menu.copy"), accelerator: "CmdOrCtrl+C", action: () => void copyAndTell(names) },
+      SEPARATOR,
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
       ...(folder.album ? [{ text: t("albums.removeFrom"), action: () => void removeFromAlbumAndTell(names) }] : []),
@@ -1984,6 +2008,7 @@
       listen("menu://trash", onPhotos(() => void moveToTrash())),
       listen("menu://undo", onUndo),
       listen("menu://select-all", onSelectAll),
+      listen("menu://copy", onCopy),
       listen<string>("menu://zoom", onPhotos((event) => onZoom(event.payload))),
       listen("menu://info", toggleInfo),
       listen<string>("menu://sort", onPhotos((event) => onSortMenu(event.payload))),

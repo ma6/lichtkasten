@@ -563,6 +563,16 @@ reduzieren“); in `SingleView` als Schleife, stumm bis zum Ton-Knopf
 (`liveSound`, gilt bis zum Beenden), nur auf Anforderung (#89): Klick auf
 `live-badge` (sitzt in der Ecke des Fotos, `badgeAt` aus `shown`) oder L. Die URL baut `src/lib/view/motion.ts`.
 
+**Kopieren (#115):** `handover.rs`. `files_for` gibt nie das Original
+heraus, wenn es anders geht: bearbeitete Fotos als JPEG (`edited_copy_in`),
+alles andere als APFS-Klon (`clonefile`) unter `…/Caches/…/handover/`,
+geleert beim Start. Grund: ⌥⌘V im Finder verschiebt. Auf anderen Platten und
+bei Platzhaltern aus der Cloud (`SF_DATALESS`) geht der Pfad des Originals
+hinaus. In der Zwischenablage liegen Datei-URLs, bei einem einzelnen Foto
+dazu ein PNG, das erst gerechnet wird, wenn ein Programm es verlangt. ⌘C ist
+ein eigener Menüeintrag: Im Hauptfenster entscheidet `onCopy`, ob Text oder
+Fotos gemeint sind, für Text löst Rust `copy:` aus.
+
 **Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
 den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.
 `PrintPages.svelte` hängt die Seiten ans Ende von `<body>`; `@media print`

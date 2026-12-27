@@ -326,6 +326,15 @@
     "toAlbum": "Add to album “{album}”",
     "toTray": "Add to tray"
   },
+  "handover": {
+    "copied": "Copied {n} photos",
+    "copied_one": "Copied 1 photo",
+    "error": {
+      "notFound": "At least one photo is no longer there. It may have been moved or deleted in the Finder.",
+      "unreadable": "Lichtkasten could not render the edited version.",
+      "other": "That didn’t work. Please try again."
+    }
+  },
   "tray": {
     "title": "Tray",
     "clear": "Clear Tray",

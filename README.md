@@ -598,6 +598,16 @@ orientation in Lichtkasten, not in the print dialog: the pages are laid
 out for it. Edits are printed as you see them; the page is always white, also
 in dark mode.
 
+### Copy photos
+
+Press ⌘C, or choose **Copy** in the right-click menu, and paste the photo
+into a mail, a message, a note or a folder in the Finder; several selected
+photos go together. What you paste is a copy: an edited photo as you see it,
+as a JPEG, any other as it is. In a text field ⌘C copies the text. Pasting
+with ⌥⌘V in the Finder moves instead of copying. On your Mac’s own disk that
+moves only the copy; for photos on another disk or a network drive it would
+move the original, so use ⌘V there.
+
 ### Drag photos to other apps
 
 Drag photos out of the window, from the grid, the tray or the single view,
@@ -763,7 +773,8 @@ them together with the photos in the Finder.
   not checked again each time. What was sorted in for good is remembered in
   the target folder itself, in `.lichtkasten-einsortiert` (fingerprints of
   the files, nothing else). Edited photos you drag out of the window are
-  rendered there too, and deleted the next time Lichtkasten starts.
+  rendered there too, and photos you copy get a duplicate there that takes
+  no extra space; both are deleted the next time Lichtkasten starts.
 - The lists of saved and recent folders, the photos in the tray, new,
   still empty albums, the people you hid under **People** and the
   **Sort In** settings (the folders and choices, no photos) are kept in

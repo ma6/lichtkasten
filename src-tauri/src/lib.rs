@@ -9,6 +9,7 @@ mod faces;
 mod labels;
 mod folder;
 mod files;
+mod handover;
 mod folderfile;
 mod index;
 mod intake;
@@ -442,6 +443,7 @@ pub fn run() {
             // Before the window: its first thumbnails ask for this.
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
             drag::clear_cache(app.handle());
+            handover::clear_cache(app.handle());
             #[cfg(target_os = "macos")]
             services::register(app.handle());
             app.manage(watch::Watch::start(app.handle().clone()));
@@ -560,6 +562,15 @@ pub fn run() {
                 if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
                     let _ = window.emit_to(window.label(), event, ());
                 }
+            } else if id == menu::COPY_ID {
+                // The main window knows whether photos or text are meant (#115);
+                // everywhere else it is text.
+                match app.get_webview_window("main").filter(|w| w.is_focused().unwrap_or(false)) {
+                    Some(window) => {
+                        let _ = window.emit_to("main", "menu://copy", ());
+                    }
+                    None => handover::copy_text_now(),
+                }
             } else if event.id() == menu::SETTINGS_ID {
                 // The frontend owns the translated window title; ask it to
                 // open the window so the title matches the UI language.
@@ -662,6 +673,8 @@ pub fn run() {
             paths::reveal_paths,
             paths::open_with_default_app,
             paths::copy_paths,
+            handover::copy_files,
+            handover::copy_text,
             intake::intake_settings,
             intake::set_intake_settings,
             intake::intake_preview,
