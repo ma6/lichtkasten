@@ -1,7 +1,7 @@
 // The folder shown in the main window. Rust reads it (folder.rs) and sends
 // the photos in batches over a Channel; nothing is copied or imported.
 
-import { onThisDay } from "$lib/timeline";
+import { DAYS_AROUND, onThisDay } from "$lib/timeline";
 import { mergePoints, nameOf, type MapPoint } from "$lib/map/points";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { EMPTY, afterRemoval, chosenInOrder, type Selection } from "$lib/grid/selection";
@@ -220,7 +220,7 @@ export const folder = new FolderState();
  * the photos of a person. `paths` for a person.
  */
 export type Collection = {
-  /** `day`: "On This Day" (#83), the photos of today's day in earlier years. */
+  /** `day`: "On This Day" (#83), the photos of today's day in earlier years, or of the days around it (#111). */
   kind: "timeline" | "map" | "person" | "day";
   name: string;
   paths?: string[];
@@ -1145,7 +1145,11 @@ function collectionEntries(collection: Collection): Promise<Entry[]> {
   if (!isTauri()) return Promise.resolve([]);
   if (collection.kind === "map") return mapEntries(generation);
   if (collection.kind === "day")
-    return invoke<Entry[]>("timeline_entries").then((all) => onThisDay(all, new Date()).flatMap((y) => y.entries));
+    return invoke<Entry[]>("timeline_entries").then((all) => {
+      // Read only now, so the last choice counts when it changes meanwhile.
+      const spread = appSettings.dayRange === "around" ? DAYS_AROUND : 0;
+      return onThisDay(all, new Date(), spread).flatMap((y) => y.entries);
+    });
   return collection.kind === "timeline"
     ? invoke<Entry[]>("timeline_entries")
     : invoke<Entry[]>("collection_entries", { paths: collection.paths ?? [] });
@@ -1190,7 +1194,8 @@ export async function openCollection(collection: Collection): Promise<void> {
   folder.status = "done";
 }
 
-async function refreshCollection(): Promise<void> {
+/** Reads the collection shown again; the selection stays where it can. */
+export async function refreshCollection(): Promise<void> {
   const collection = folder.collection;
   if (!collection) return;
   const mine = generation;

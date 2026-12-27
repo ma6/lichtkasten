@@ -566,10 +566,21 @@
   },
   "onThisDay": {
     "title": "On This Day",
-    "note": "Photos from today’s date in earlier years",
+    "note": {
+      "exact": "Photos from today’s date in earlier years",
+      "around": "Photos from earlier years, up to 3 days before and after today’s date"
+    },
+    "range": "Date range",
+    "ranges": {
+      "exact": "Exact",
+      "around": "± 3 Days"
+    },
     "ago": "{n} years ago",
     "ago_one": "1 year ago",
-    "empty": "There are no photos from this day in earlier years."
+    "empty": {
+      "exact": "There are no photos from this day in earlier years. Choose “± 3 Days” to see the days before and after, too.",
+      "around": "There are no photos from this day or the 3 days before and after in earlier years."
+    }
   },
   "live": {
     "label": "Live Photo",

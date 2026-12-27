@@ -297,7 +297,9 @@ a photo and choose **Show in Folder** to open the folder it is in.
 what you photographed on today’s date in earlier years in your photo
 folders, under a heading for each year (“3 years ago · 2023”). At midnight
 it moves on to the new day. Only photos with a capture date from the camera
-count.
+count. The switch at the top right adds the days around it: **Exact** shows
+only today’s date, **± 3 Days** also the three days before and after.
+Lichtkasten remembers your choice.
 
 ### Map
 

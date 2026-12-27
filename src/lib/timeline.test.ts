@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markAt, monthKey, monthLabel, onThisDay, yearMarks, yearOf } from "./timeline";
+import { dayYearKey, markAt, monthKey, monthLabel, onThisDay, yearMarks, yearOf } from "./timeline";
 
 describe("timeline", () => {
   it("puts a photo into the month it was taken, else the month it was changed", () => {
@@ -61,5 +61,35 @@ describe("on this day (#83)", () => {
     expect(onThisDay(list, new Date(2027, 1, 28)).map((y) => y.year)).toEqual([2024, 2023]);
     expect(onThisDay(list, new Date(2028, 1, 28)).map((y) => y.year)).toEqual([2023]);
     expect(onThisDay(list, new Date(2028, 1, 29)).map((y) => y.year)).toEqual([2024]);
+  });
+
+  it("takes in three days before and after, not four, across months (#111)", () => {
+    const list = ["2025-02-25", "2025-02-26", "2025-03-01", "2025-03-04", "2025-03-05"].map((d) =>
+      photo(d, `${d}T23:30:00`),
+    );
+    const found = onThisDay(list, new Date(2026, 2, 1, 0, 5), 3);
+    expect(found).toEqual([{ year: 2025, ago: 1, entries: [list[1], list[2], list[3]] }]);
+    expect(onThisDay(list, new Date(2026, 2, 1))).toEqual([{ year: 2025, ago: 1, entries: [list[2]] }]);
+  });
+
+  it("counts days around New Year to the nearest anniversary (#111)", () => {
+    const list = [
+      photo("jan 26", "2026-01-01T12:00:00"),
+      photo("dec 25", "2025-12-30T12:00:00"),
+      photo("dec 26", "2026-12-30T12:00:00"),
+    ];
+    const december = new Date(2026, 11, 30);
+    expect(onThisDay(list, december, 3)).toEqual([{ year: 2025, ago: 1, entries: [list[1], list[0]] }]);
+    expect(dayYearKey(list[0], december)).toBe("2025");
+    const january = new Date(2027, 0, 1);
+    expect(onThisDay(list, january, 3)).toEqual([{ year: 2026, ago: 1, entries: [list[1], list[0]] }]);
+    expect(dayYearKey(list[1], january)).toBe("2026");
+    expect(dayYearKey(photo("none", null), january)).toBe("");
+  });
+
+  it("leaves out this year's days around today, and finds 29 February (#111)", () => {
+    const list = [photo("now", "2027-02-26T12:00:00"), photo("leap", "2024-02-29T12:00:00")];
+    expect(onThisDay(list, new Date(2027, 1, 27), 3).map((y) => y.year)).toEqual([2024]);
+    expect(onThisDay(list, new Date(2028, 1, 29), 3).map((y) => y.year)).toEqual([2027, 2024]);
   });
 });

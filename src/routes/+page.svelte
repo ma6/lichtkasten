@@ -11,7 +11,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber, formatPercent } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
-  import { DEFAULT_SETTINGS, loadSettings, setSetting, settings } from "$lib/settings.svelte";
+  import { DAY_RANGES, DEFAULT_SETTINGS, loadSettings, setSetting, settings } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import {
     closeFolder,
@@ -43,6 +43,7 @@
     renamed,
     loadRecipe,
     rotatePhotos,
+    refreshCollection,
     saveEdit,
     type FileError,
     type MoveResult,
@@ -72,7 +73,7 @@
   import CleanupView from "$lib/components/CleanupView.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
   import { Channel } from "@tauri-apps/api/core";
-  import type { ExportChoice } from "$lib/settings.svelte";
+  import type { DayRange, ExportChoice } from "$lib/settings.svelte";
   import { sameRecipe, complete, type Recipe } from "$lib/edit/recipe";
   import PhotoInfo, { type Captioning, type Tagging } from "$lib/components/PhotoInfo.svelte";
   import Tray from "$lib/components/Tray.svelte";
@@ -114,7 +115,7 @@
   import type { NameChange } from "$lib/people";
   import { COLLAGE_MAX, COLLAGE_MIN } from "$lib/edit/collage";
   import { convertFileSrc } from "@tauri-apps/api/core";
-  import { monthKey, monthLabel, yearKey } from "$lib/timeline";
+  import { DAYS_AROUND, dayYearKey, monthKey, monthLabel } from "$lib/timeline";
   import {
     addToAlbum,
     albums,
@@ -774,6 +775,15 @@
 
   /** Year headings in "On This Day" while it is sorted by date. */
   const byYear = $derived(folder.collection?.kind === "day" && folder.sort.key === "taken");
+
+  /** The year whose anniversary a photo is nearest to (#111). */
+  const dayYear = (entry: Entry) => dayYearKey(entry, new Date());
+
+  /** Only the day itself, or the days around it too (#111). */
+  function setDayRange(range: DayRange) {
+    void setSetting("dayRange", range);
+    void refreshCollection();
+  }
 
   /** "vor 3 Jahren · 2023" above a year of "On This Day". */
   function yearHeading(key: string): string {
@@ -1689,7 +1699,7 @@
       case "timeline":
         return t("timeline.note");
       case "day":
-        return t("onThisDay.note");
+        return t(`onThisDay.note.${settings.dayRange}`);
       case "person":
         return t("people.note");
       default:
@@ -2049,7 +2059,7 @@
     onmenu={onGridMenu}
     headings={folder.deep}
     rootLabel={folder.name}
-    groupOf={byMonth ? monthKey : byYear ? yearKey : undefined}
+    groupOf={byMonth ? monthKey : byYear ? dayYear : undefined}
     groupLabel={byYear ? yearHeading : monthHeading}
     scrubber={byMonth}
     {renaming}
@@ -2064,8 +2074,26 @@
   />
 {/snippet}
 
+{#snippet dayRange()}
+  <div class="segmented" role="radiogroup" aria-label={t("onThisDay.range")}>
+    {#each DAY_RANGES as value (value)}
+      <label title={t(`onThisDay.ranges.${value}`)}>
+        <input
+          type="radio"
+          name="day-range"
+          aria-label={t(`onThisDay.ranges.${value}`)}
+          {value}
+          checked={settings.dayRange === value}
+          onchange={() => setDayRange(value)}
+        /><span class="word">{t(`onThisDay.ranges.${value}`)}</span>
+        <span class="short" aria-hidden="true">{value === "exact" ? "0" : `± ${DAYS_AROUND}`}</span>
+      </label>
+    {/each}
+  </div>
+{/snippet}
+
 {#snippet toolset()}
-  <div class={["toolset", { "on-map": onMap }]}>
+  <div class={["toolset", { tight: onMap || overview === "day" }]}>
     <input
       class="search"
       type="search"
@@ -2297,7 +2325,10 @@
             : summary()}
         {...backProps}
       >
-        {#snippet tools()}{@render toolset()}{/snippet}
+        {#snippet tools()}
+          {#if overview === "day"}{@render dayRange()}{/if}
+          {@render toolset()}
+        {/snippet}
       </ViewHead>
       {#if !folder.writable}
         <p class="note">{t("folder.readOnly")}</p>
@@ -2306,7 +2337,7 @@
       {#if folder.status === "done" && folder.entries.length === 0 && overview === "timeline"}
         <NoPhotoFolders message={hasPhotoFolders() ? t("timeline.empty") : t("timeline.noFolders")} />
       {:else if folder.status === "done" && folder.entries.length === 0 && overview === "day"}
-        <NoPhotoFolders message={hasPhotoFolders() ? t("onThisDay.empty") : t("timeline.noFolders")} />
+        <NoPhotoFolders message={hasPhotoFolders() ? t(`onThisDay.empty.${settings.dayRange}`) : t("timeline.noFolders")} />
       {:else if folder.status === "done" && folder.entries.length === 0}
         <div class="start">
           <p class="text-secondary">
@@ -2691,23 +2722,42 @@
     }
   }
 
+  .segmented .short {
+    display: none;
+  }
+
+  /* As on the map: little room beside the other tools. */
+  @container view-head (max-width: 960px) {
+    .segmented .word {
+      display: none;
+    }
+
+    .segmented .short {
+      display: inline;
+    }
+
+    .segmented label {
+      padding: 0 var(--space-2);
+    }
+  }
+
   .toolset {
     display: contents;
   }
 
-  /* On the map the layout switch needs room, too. */
+  /* The switch on the map and in "On This Day" (#111) needs room, too. */
   @container view-head (max-width: 860px) {
-    .on-map .search {
+    .tight .search {
       width: 104px;
     }
 
-    .on-map .size {
+    .tight .size {
       width: 80px;
     }
   }
 
   @container view-head (max-width: 620px) {
-    .on-map .search {
+    .tight .search {
       width: 84px;
     }
   }

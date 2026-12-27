@@ -29,4 +29,10 @@ describe("settings", () => {
     expect(isValid("mapLayout", "strip")).toBe(true);
     expect(isValid("mapLayout", "list")).toBe(false);
   });
+
+  it("starts On This Day with the exact day (#111)", () => {
+    expect(DEFAULT_SETTINGS.dayRange).toBe("exact");
+    expect(isValid("dayRange", "around")).toBe(true);
+    expect(isValid("dayRange", 3)).toBe(false);
+  });
 });

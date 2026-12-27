@@ -587,7 +587,11 @@ Einträgen der Zeitleiste die Fotos mit Aufnahmedatum vom heutigen Tag
 früherer Jahre (am 28. Februar eines Gemeinjahrs auch den 29.).
 Es ist eine eigene Übersicht (`Overview` „day“ in `OverviewList`, Menü
 Darstellung): die Sammlung `day` holt `timeline_entries` und filtert mit
-`onThisDay`, das Raster gruppiert nach `yearKey` („vor 3 Jahren · 2023“).
+`onThisDay`, das Raster gruppiert nach `dayYearKey` („vor 3 Jahren · 2023“).
+Der Switch „Genau | ± 3 Tage“ (#111, Einstellung `dayRange`, Standard
+`exact`) nimmt die Tage drumherum dazu (`DAYS_AROUND`). Ein Foto zählt dann
+zum nächstgelegenen Jahrestag: Am 30. Dezember 2026 steht ein Foto vom
+1. Januar 2026 unter 2025.
 Um Mitternacht öffnet sie sich für den neuen Tag neu.
 
 **Fotoordner (#47):** `photo_folders.rs` hält die Liste unter `photoFolders`

@@ -38,6 +38,10 @@ export const SLIDE_INTERVALS: readonly number[] = [3, 5, 10];
 export type MapLayout = "strip" | "grid";
 export const MAP_LAYOUTS: readonly MapLayout[] = ["strip", "grid"];
 
+/** "On This Day" (#111): only the day itself, or the days around it too. */
+export type DayRange = "exact" | "around";
+export const DAY_RANGES: readonly DayRange[] = ["exact", "around"];
+
 export interface Settings {
   colourScheme: ColourScheme;
   uiLanguage: UiLanguage;
@@ -59,6 +63,7 @@ export interface Settings {
   /** The map may load tiles from OpenFreeMap (#29); asked the first time. */
   mapAllowed: boolean;
   mapLayout: MapLayout;
+  dayRange: DayRange;
   /** Faces are looked for in the saved folders (#28); off until switched on. */
   faces: boolean;
   /** Photos are found by what is in them (#84), with Vision on the Mac; on. */
@@ -102,6 +107,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   slideCaptions: isBoolean,
   mapAllowed: isBoolean,
   mapLayout: oneOf<MapLayout>(MAP_LAYOUTS),
+  dayRange: oneOf<DayRange>(DAY_RANGES),
   faces: isBoolean,
   labels: isBoolean,
 };
@@ -139,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slideCaptions: true,
   mapAllowed: false,
   mapLayout: "grid",
+  dayRange: "exact",
   faces: false,
   labels: true,
 };

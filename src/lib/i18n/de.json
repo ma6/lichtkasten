@@ -566,10 +566,21 @@
   },
   "onThisDay": {
     "title": "An diesem Tag",
-    "note": "Fotos vom heutigen Tag aus früheren Jahren",
+    "note": {
+      "exact": "Fotos vom heutigen Tag aus früheren Jahren",
+      "around": "Fotos aus früheren Jahren, bis zu 3 Tage vor und nach dem heutigen Tag"
+    },
+    "range": "Zeitraum",
+    "ranges": {
+      "exact": "Genau",
+      "around": "± 3 Tage"
+    },
     "ago": "vor {n} Jahren",
     "ago_one": "vor einem Jahr",
-    "empty": "Aus früheren Jahren gibt es keine Fotos von heute."
+    "empty": {
+      "exact": "Aus früheren Jahren gibt es keine Fotos von heute. Mit „± 3 Tage“ siehst du auch die Tage davor und danach.",
+      "around": "Aus früheren Jahren gibt es keine Fotos von heute und den 3 Tagen davor und danach."
+    }
   },
   "live": {
     "label": "Live-Foto",

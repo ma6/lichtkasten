@@ -9,11 +9,6 @@ export function monthKey(entry: { taken: string | null; modified: number | null 
   return dateOf(entry).slice(0, 7);
 }
 
-/** The year a photo belongs to, `2024`, for the headings of "On This Day" (#83). */
-export function yearKey(entry: { taken: string | null; modified: number | null }): string {
-  return dateOf(entry).slice(0, 4);
-}
-
 /** "Juli 2024" or "July 2024"; "" stays the heading of photos without any date. */
 export function monthLabel(key: string, locale: string, unknown: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(key);
@@ -44,7 +39,7 @@ export function markAt<T>(marks: readonly T[], fraction: number): T | undefined 
   return marks[i];
 }
 
-/** Photos of one earlier year taken on today's day (#83), newest first. */
+/** Photos of one earlier year taken on or around today's day (#83), oldest first. */
 export interface DayYear<T> {
   year: number;
   /** How many years ago: 1, 2, … */
@@ -52,8 +47,33 @@ export interface DayYear<T> {
   entries: T[];
 }
 
+/** Days before and after today's day that come along with "± 3 Days" (#111). */
+export const DAYS_AROUND = 3;
+
+const DAY_MS = 86_400_000;
+
 function isLeap(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * The anniversary of today's day a capture date is nearest to: its year and
+ * how many days lie between. Around New Year that can be the year before or
+ * after the photo's own. Whole days in UTC, so summer time does not matter.
+ */
+function nearestDay(taken: string | null, today: Date): { year: number; days: number } | null {
+  const match = taken && /^(\d{4})-(\d{2})-(\d{2})T/.exec(taken);
+  if (!match) return null;
+  const own = Number(match[1]);
+  const at = Date.UTC(own, Number(match[2]) - 1, Number(match[3]));
+  return [own - 1, own, own + 1]
+    .map((year) => ({ year, days: Math.abs(at - Date.UTC(year, today.getMonth(), today.getDate())) / DAY_MS }))
+    .reduce((best, next) => (next.days < best.days ? next : best));
+}
+
+/** The year a photo of "On This Day" is shown under, `2024`; "" without a capture date. */
+export function dayYearKey(entry: { taken: string | null }, today: Date): string {
+  return String(nearestDay(entry.taken, today)?.year ?? "");
 }
 
 /**
@@ -62,8 +82,13 @@ function isLeap(year: number): boolean {
  * Only photos with a capture date count; a changed file says nothing about
  * when it was taken. On 28 February of a year without 29 February, photos
  * of the 29th come along, so they are not left out for three years.
+ * `spread` takes in that many days before and after as well (#111).
  */
-export function onThisDay<T extends { taken: string | null }>(entries: readonly T[], today: Date): DayYear<T>[] {
+export function onThisDay<T extends { taken: string | null }>(
+  entries: readonly T[],
+  today: Date,
+  spread = 0,
+): DayYear<T>[] {
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
   const day = today.getDate();
@@ -72,11 +97,10 @@ export function onThisDay<T extends { taken: string | null }>(entries: readonly 
   if (month === 2 && day === 28 && !isLeap(year)) days.add("02-29");
   const byYear = new Map<number, T[]>();
   for (const entry of entries) {
-    const match = entry.taken && /^(\d{4})-(\d{2}-\d{2})T/.exec(entry.taken);
-    if (!match) continue;
-    const y = Number(match[1]);
-    if (y >= year || !days.has(match[2])) continue;
-    byYear.set(y, [...(byYear.get(y) ?? []), entry]);
+    const near = nearestDay(entry.taken, today);
+    if (!near || near.year >= year) continue;
+    if (spread > 0 ? near.days > spread : !days.has(entry.taken?.slice(5, 10) ?? "")) continue;
+    byYear.set(near.year, [...(byYear.get(near.year) ?? []), entry]);
   }
   return [...byYear.entries()]
     .sort(([a], [b]) => b - a)
