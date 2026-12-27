@@ -675,6 +675,7 @@ pub fn run() {
             paths::copy_paths,
             handover::copy_files,
             handover::copy_text,
+            handover::share_files,
             intake::intake_settings,
             intake::set_intake_settings,
             intake::intake_preview,

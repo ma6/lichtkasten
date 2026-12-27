@@ -573,6 +573,11 @@ dazu ein PNG, das erst gerechnet wird, wenn ein Programm es verlangt. ⌘C ist
 ein eigener Menüeintrag: Im Hauptfenster entscheidet `onCopy`, ob Text oder
 Fotos gemeint sind, für Text löst Rust `copy:` aus.
 
+**Teilen (#116):** `share_files` in `handover.rs` öffnet mit denselben
+Dateien den `NSSharingServicePicker`, unter dem Knopf (`ShareIcon.svelte`, im
+Kopf von Raster und Einzelansicht) oder am Zeiger. Knopf und Eintrag gibt es
+nur auf macOS (`sharing` in `+page.svelte`).
+
 **Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
 den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.
 `PrintPages.svelte` hängt die Seiten ans Ende von `<body>`; `@media print`

@@ -61,6 +61,7 @@
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import ViewHead from "$lib/components/ViewHead.svelte";
+  import ShareIcon from "$lib/components/ShareIcon.svelte";
   import DayPicker from "$lib/components/DayPicker.svelte";
   import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
   import SingleView from "$lib/components/SingleView.svelte";
@@ -469,6 +470,24 @@
     } catch (error) {
       handoverFailed(error);
     }
+  }
+
+  /** Only macOS has a share menu for us so far (#33). */
+  const sharing = detectPlatform() === "macos";
+
+  /** "Share…" (#116): the share menu of macOS, below a button or at the pointer. */
+  async function shareAndTell(names: string[], at: { x: number; y: number; width: number; height: number }) {
+    if (names.length === 0 || !isTauri()) return;
+    try {
+      await invoke("share_files", { paths: names.map(pathOf), anchor: at });
+    } catch (error) {
+      handoverFailed(error);
+    }
+  }
+
+  function onShareButton(event: MouseEvent) {
+    const { x, y, width, height } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    void shareAndTell(moveTargets(), { x, y, width, height });
   }
 
   function handoverFailed(error: unknown) {
@@ -1538,7 +1557,7 @@
   }
 
   /** What every photo menu has: stars, Finder, default app, path, Trash. */
-  function photoEntries(names: string[]): MenuEntry[] {
+  function photoEntries(names: string[], at?: LogicalPosition): MenuEntry[] {
     const paths = names.map(pathOf);
     const one = names.length === 1;
     const photos = names.some((n) => folder.entries.some((e) => e.name === n && e.kind !== "video"));
@@ -1567,6 +1586,14 @@
         : []),
       SEPARATOR,
       { text: t("menu.copy"), accelerator: "CmdOrCtrl+C", action: () => void copyAndTell(names) },
+      ...(sharing
+        ? [
+            {
+              text: t("handover.shareMenu"),
+              action: () => void shareAndTell(names, { x: at?.x ?? innerWidth / 2, y: at?.y ?? innerHeight / 2, width: 1, height: 1 }),
+            },
+          ]
+        : []),
       SEPARATOR,
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
@@ -1659,7 +1686,7 @@
           action: toggleInfo,
         },
         SEPARATOR,
-        ...photoEntries(names),
+        ...photoEntries(names, menu.anchor),
       ],
       menu.anchor,
     );
@@ -1728,7 +1755,7 @@
           action: () => view?.zoomStep("fit"),
         },
         SEPARATOR,
-        ...photoEntries([name]),
+        ...photoEntries([name], menu.anchor),
       ],
       menu.anchor,
     );
@@ -2186,6 +2213,19 @@
         />
       </span>
     {/if}
+    {#if sharing}
+      <button
+        class="button share"
+        type="button"
+        aria-haspopup="menu"
+        aria-label={t("handover.share")}
+        title={t("handover.share")}
+        disabled={folder.status !== "done" || folder.selected === null}
+        onclick={onShareButton}
+      >
+        <ShareIcon />
+      </button>
+    {/if}
     <button
       class="button more"
       type="button"
@@ -2345,6 +2385,7 @@
         ontray={() => void trayAndTell()}
         ondrag={() => (folder.selected ? dragPaths([pathOf(folder.selected)], folder.writable) : null)}
         onedit={() => void startEdit()}
+        onshare={sharing ? onShareButton : undefined}
         onshowplace={showPlace}
         onshowperson={openPerson}
         ontrim={trimAndTell}
@@ -2828,6 +2869,18 @@
   }
 
   /* The "…" button (#94): square, as high as the controls beside it. */
+  .share {
+    flex: none;
+    padding-inline: var(--space-2);
+  }
+
+  /* The right-click menu shares, too. */
+  @container view-head (max-width: 620px) {
+    .share {
+      display: none;
+    }
+  }
+
   .more {
     flex: none;
     min-width: var(--control-height);

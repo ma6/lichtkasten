@@ -1,4 +1,5 @@
-//! Handing photos to other apps: the clipboard (#115).
+//! Handing photos to other apps: the clipboard (#115) and the share menu
+//! of macOS (#116).
 //!
 //! What goes out is a copy, as when dragging out (#72): an edited photo as
 //! its edited version, a JPEG rendered into the cache (`handover/`), any
@@ -112,6 +113,29 @@ pub async fn copy_files(app: AppHandle, paths: Vec<String>) -> Result<(), Handov
     on_main(&app, move || macos::write_clipboard(&files)).await
 }
 
+/// Where the share menu opens: a button or the pointer, in CSS pixels of
+/// the window, from its top left corner.
+#[derive(Clone, Copy, serde::Deserialize)]
+pub struct Anchor {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+/// "Share…" (#116): the share menu of macOS for the photos. Lichtkasten
+/// only hands over the files; the app chosen there sends them.
+#[tauri::command]
+pub async fn share_files(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    paths: Vec<String>,
+    anchor: Anchor,
+) -> Result<(), HandoverError> {
+    let files = prepared(&app, paths).await?;
+    on_main(&app, move || macos::share(&window, &files, anchor)).await
+}
+
 /// ⌘C while text is meant: what the system's own "Copy" does.
 #[tauri::command]
 pub fn copy_text(app: AppHandle) {
@@ -125,16 +149,19 @@ pub fn copy_text_now() {
 
 #[cfg(target_os = "macos")]
 mod macos {
+    use std::cell::RefCell;
     use std::path::{Path, PathBuf};
 
     use objc2::rc::Retained;
-    use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
     use objc2::{define_class, msg_send, sel, AllocAnyThread, DefinedClass, MainThreadMarker};
     use objc2_app_kit::{
         NSApplication, NSPasteboard, NSPasteboardItem, NSPasteboardItemDataProvider, NSPasteboardType,
-        NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardWriting,
+        NSPasteboardTypeFileURL, NSPasteboardTypePNG, NSPasteboardWriting, NSSharingServicePicker, NSWindow,
     };
-    use objc2_foundation::{NSArray, NSData, NSString, NSURL};
+    use objc2_foundation::{NSArray, NSData, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL};
+
+    use super::Anchor;
 
     define_class!(
         // SAFETY: NSObject has no subclassing requirements.
@@ -196,6 +223,35 @@ mod macos {
         pasteboard.writeObjects(&NSArray::from_retained_slice(&items))
     }
 
+    thread_local! {
+        /// The share menu shown last, kept alive while it is open.
+        static PICKER: RefCell<Option<Retained<NSSharingServicePicker>>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn share(window: &tauri::WebviewWindow, files: &[PathBuf], anchor: Anchor) -> bool {
+        let Ok(pointer) = window.ns_window() else { return false };
+        // SAFETY: Tauri hands out the window's NSWindow; we are on the main
+        // thread and use it only during this call.
+        let ns_window: &NSWindow = unsafe { &*pointer.cast() };
+        let Some(view) = ns_window.contentView() else { return false };
+        let urls: Vec<Retained<AnyObject>> = files
+            .iter()
+            .filter_map(|file| Some(NSURL::fileURLWithPath(&NSString::from_str(file.to_str()?)).into()))
+            .collect();
+        // SAFETY: file URLs are items every sharing service knows.
+        let picker = unsafe {
+            NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &NSArray::from_retained_slice(&urls))
+        };
+        // CSS counts from the top, AppKit from the bottom unless flipped.
+        let flipped = view.isFlipped();
+        let y = if flipped { anchor.y } else { view.bounds().size.height - anchor.y - anchor.height };
+        let rect = NSRect::new(NSPoint::new(anchor.x, y), NSSize::new(anchor.width.max(1.0), anchor.height.max(1.0)));
+        let below = if flipped { NSRectEdge::MaxY } else { NSRectEdge::MinY };
+        picker.showRelativeToRect_ofView_preferredEdge(rect, &view, below);
+        PICKER.with(|p| *p.borrow_mut() = Some(picker));
+        true
+    }
+
     pub(super) fn copy_text() {
         let Some(mtm) = MainThreadMarker::new() else { return };
         // SAFETY: `copy:` is a standard action; nil goes to the first responder.
@@ -205,6 +261,10 @@ mod macos {
 
 #[cfg(not(target_os = "macos"))]
 mod macos {
+    pub(super) fn share(_window: &tauri::WebviewWindow, _files: &[std::path::PathBuf], _anchor: super::Anchor) -> bool {
+        false
+    }
+
     pub(super) fn write_clipboard(_files: &[std::path::PathBuf]) -> bool {
         false
     }

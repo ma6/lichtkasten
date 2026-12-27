@@ -10,8 +10,13 @@ und als Diashow zeigen. Vorbild ist das alte Picasa im Ansatz, nicht im
 Aussehen: kein Nachbau von Namen, Logo oder Oberfläche.
 
 Nicht Teil der App: eigene Bibliothek, Cloud, Sync,
-Konto, Hochladen zu Diensten, Teilen in sozialen Netzen, RAW-Entwicklung für
+Konto, Hochladen zu Diensten, Anbindung an soziale Netze, RAW-Entwicklung für
 Profis, Zugriff auf die Mediathek von Apple Fotos.
+
+Erlaubt ist das Übergeben: Lichtkasten legt eine Kopie in die Zwischenablage
+(#115) oder reicht sie an das Teilen-Menü von macOS weiter (#116). Senden und
+Anmelden ist Sache des anderen Programms, Lichtkasten lädt selbst nichts hoch.
+Plan: [docs/plaene/weitergeben.md](docs/plaene/weitergeben.md).
 
 **Zielgruppe: Menschen, die Fotos als Hobby machen und sammeln, bewusst kein
 Profi-Werkzeug.** Maßstab für Umfang und Tiefe ist Apple Fotos, nicht

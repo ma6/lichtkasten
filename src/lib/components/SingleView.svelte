@@ -11,6 +11,7 @@
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
   // plain control bar; Space plays and pauses them.
   import ViewHead from "./ViewHead.svelte";
+  import ShareIcon from "./ShareIcon.svelte";
   import { pressToDrag, type DragSource } from "$lib/drag.svelte";
   import type { Person } from "$lib/components/PeopleView.svelte";
   import { untrack } from "svelte";
@@ -58,6 +59,8 @@
     backTo?: string;
     /** No photo is left to show. */
     onempty: () => void;
+    /** The share menu below the button (#116); no button without it. */
+    onshare?: (event: MouseEvent) => void;
     /** Stars for the photo shown (#12). */
     onrate: (stars: number) => void;
     /** Right-click or ⇧F10 on the photo (#38); the page builds the menu. */
@@ -102,6 +105,7 @@
     ontray = () => {},
     ondrag,
     onedit = () => {},
+    onshare,
     onshowplace,
     onshowperson,
     ontrim,
@@ -503,6 +507,11 @@
         {t("edit.editShort")}
       </button>
     {/if}
+    {#if entry && onshare}
+      <button class="button share" type="button" aria-haspopup="menu" aria-label={t("handover.share")} title={t("handover.share")} onclick={onshare}>
+        <ShareIcon />
+      </button>
+    {/if}
     <div class="zoom" role="group" aria-label={t("view.zoom")}>
       <button class="button" type="button" disabled={isVideo || zoom === "fit"} title={t("view.zoomOut")} aria-label={t("view.zoomOut")} onclick={() => zoomStep("out")}>−</button>
       <button class="button percent" type="button" disabled={isVideo} title={zoomed ? t("view.zoomToFit") : t("view.actualSize")} onclick={() => zoomStep(zoomed ? "fit" : "actual")}>
@@ -718,6 +727,11 @@
     .zoom {
       display: none;
     }
+  }
+
+  .share {
+    flex: none;
+    padding-inline: var(--space-2);
   }
 
   .percent {

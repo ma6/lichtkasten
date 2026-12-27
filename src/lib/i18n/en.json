@@ -327,6 +327,8 @@
     "toTray": "Add to tray"
   },
   "handover": {
+    "share": "Share",
+    "shareMenu": "Share…",
     "copied": "Copied {n} photos",
     "copied_one": "Copied 1 photo",
     "error": {

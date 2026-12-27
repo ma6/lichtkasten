@@ -17,8 +17,9 @@ original. If you like, it sorts new photos from a memory card into a folder
 you choose, by date (see [Sort in photos](#sort-in-photos)). Ratings, tags and edits are kept in small files
 next to your photos, so they come along when you move or copy the folder.
 
-Lichtkasten deliberately has no cloud, sync, account or sharing, does not
-upload anything, is not a RAW developer for professionals and does not open
+Lichtkasten deliberately has no cloud, sync or account and does not upload
+anything; it hands photos to other apps through the clipboard and the share
+menu of macOS. It is not a RAW developer for professionals and does not open
 the Apple Photos library.
 
 ## Status
@@ -607,6 +608,14 @@ as a JPEG, any other as it is. In a text field ⌘C copies the text. Pasting
 with ⌥⌘V in the Finder moves instead of copying. On your Mac’s own disk that
 moves only the copy; for photos on another disk or a network drive it would
 move the original, so use ⌘V there.
+
+### Share photos
+
+Click the share button above the grid or the photo, or choose **Share…** in
+the right-click menu, to open the share menu of macOS: AirDrop, Messages,
+Mail and whatever else is set up there, for one photo or several. As with
+copying, a copy is handed over, edited photos as you see them. Lichtkasten
+itself sends nothing; the app you choose does.
 
 ### Drag photos to other apps
 

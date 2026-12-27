@@ -129,6 +129,7 @@ auftauchen.
 | Mit Standardprogramm öffnen | Open with Default App | Kontextmenü; das Programm, das macOS für den Dateityp nimmt |
 | Pfad kopieren, Pfade kopieren | Copy Path, Copy Paths | Kontextmenü; ein Pfad pro Zeile |
 | Kopieren (Fotos) | Copy | Kontextmenü und Menü „Bearbeiten“, ⌘C; Fotos in die Zwischenablage |
+| Teilen, Teilen … | Share, Share… | Knopf und Kontextmenü; öffnet das Teilen-Menü von macOS |
 | Drehen, Datei (Kontextmenü) | Rotate, File | Untermenüs im Kontextmenü eines Fotos: „Nach rechts drehen“, „Nach links drehen“ bzw. „Im Finder zeigen“, „Mit Standardprogramm öffnen“, „Pfad kopieren“ |
 | Zurück zur Übersicht | Back to Overview | Kontextmenü der Einzelansicht; der Button heißt kurz „Zurück“ |
 | Unterordner aufklappen, zuklappen | Expand Subfolders, Collapse Subfolders | Kontextmenü der Seitenleiste |
