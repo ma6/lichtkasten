@@ -15,6 +15,7 @@
   import { drag as photoDrag } from "$lib/drag.svelte";
   import { startOver } from "$lib/nav/nav.svelte";
   import { cleanupRequest } from "$lib/cleanup.svelte";
+  import { covered, linkRequest } from "$lib/nextcloud.svelte";
   import { addPhotoFolder, inPhotoFolders } from "$lib/photo-folders.svelte";
   import {
     collapse,
@@ -158,6 +159,7 @@
     const index = rootPaths.indexOf(node.path);
     const run = (command: string) => () =>
       void invoke(command, { paths: [node.path] }).catch((e) => console.error(command, e));
+    const linkable = node.available && (await covered(node.path));
     const items: MenuEntry[] = [
       { text: t("menu.open"), enabled: node.available, action: () => select(node.path) },
       node.expanded
@@ -185,6 +187,7 @@
       },
       { text: t("sidebar.reveal"), enabled: node.available, action: run("reveal_paths") },
       { text: t("menu.copyPath"), action: run("copy_paths") },
+      ...(linkable ? [{ text: t("nextcloud.copyLink"), action: () => (linkRequest.path = node.path) }] : []),
     ];
     if (kind === "saved" && isRoot) {
       items.push(

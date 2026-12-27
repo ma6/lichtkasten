@@ -337,6 +337,34 @@
       "other": "Das hat nicht geklappt. Versuch es noch einmal."
     }
   },
+  "nextcloud": {
+    "copyLink": "Freigabelink kopieren",
+    "asking": "Freigabelink wird geholt …",
+    "copied": "Freigabelink kopiert. Jeder mit dem Link kann das Foto oder Video ansehen.",
+    "copiedFolder": "Freigabelink kopiert. Jeder mit dem Link kann den ganzen Ordner ansehen.",
+    "original": "Er zeigt das Original ohne deine Bearbeitungen.",
+    "title": "Bei deiner Nextcloud anmelden",
+    "intro": "Den Freigabelink macht deine Nextcloud. Dafür meldest du dich einmal im Browser an; dein Passwort bekommt Lichtkasten dabei nicht zu sehen. Der Zugang liegt im Schlüsselbund. Lichtkasten lädt nichts hoch.",
+    "server": "Adresse deiner Nextcloud",
+    "waiting": "Warte auf die Anmeldung im Browser …",
+    "connect": "Im Browser anmelden",
+    "cancel": "Abbrechen",
+    "accounts": "Freigabelinks",
+    "accountsHint": "Lichtkasten ist bei diesen Nextclouds angemeldet, nur für Freigabelinks. Abmelden löscht den Zugang; schon verschickte Links bleiben gültig.",
+    "disconnect": "Abmelden",
+    "kept": "Abgemeldet. Die Nextcloud war nicht erreichbar: Lösch „Lichtkasten“ dort noch in deinen Sicherheitseinstellungen.",
+    "error": {
+      "notFound": "Das ist nicht mehr da oder liegt nicht mehr in einem Nextcloud-Ordner.",
+      "badAddress": "Diese Adresse passt nicht. Sie sieht zum Beispiel so aus: cloud.example.com. Nur sichere Verbindungen (https) sind möglich.",
+      "noNextcloud": "Unter dieser Adresse antwortet keine Nextcloud. Prüf die Adresse.",
+      "unreachable": "Deine Nextcloud ist gerade nicht erreichbar. Prüf die Verbindung und versuch es noch einmal.",
+      "signedOut": "Die Anmeldung gilt nicht mehr. Melde dich noch einmal an.",
+      "notSynced": "Auf deiner Nextcloud liegt noch nicht derselbe Stand. Warte, bis alles synchronisiert ist, und versuch es noch einmal.",
+      "notAllowed": "Deine Nextcloud erlaubt hier keine Freigabelinks.",
+      "passwordRequired": "Deine Nextcloud verlangt für jeden Freigabelink ein Passwort. Leg den Link dort im Browser an.",
+      "other": "Das hat nicht geklappt. Versuch es noch einmal."
+    }
+  },
   "tray": {
     "title": "Ablage",
     "clear": "Ablage leeren",

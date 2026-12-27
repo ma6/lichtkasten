@@ -16,6 +16,8 @@ Profis, Zugriff auf die Mediathek von Apple Fotos.
 Erlaubt ist das Übergeben: Lichtkasten legt eine Kopie in die Zwischenablage
 (#115) oder reicht sie an das Teilen-Menü von macOS weiter (#116). Senden und
 Anmelden ist Sache des anderen Programms, Lichtkasten lädt selbst nichts hoch.
+Einzige Anmeldung ist die freiwillige an der eigenen Nextcloud, nur für
+Freigabelinks auf Dateien, die der Nextcloud-Client schon synchronisiert (#117).
 Plan: [docs/plaene/weitergeben.md](docs/plaene/weitergeben.md).
 
 **Zielgruppe: Menschen, die Fotos als Hobby machen und sammeln, bewusst kein

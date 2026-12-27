@@ -15,6 +15,7 @@ mod index;
 mod intake;
 mod menu;
 mod motion;
+mod nextcloud;
 mod paths;
 mod recent;
 mod photo_folders;
@@ -676,6 +677,13 @@ pub fn run() {
             handover::copy_files,
             handover::copy_text,
             handover::share_files,
+            nextcloud::nextcloud_covers,
+            nextcloud::nextcloud_guess,
+            nextcloud::nextcloud_connect,
+            nextcloud::nextcloud_cancel,
+            nextcloud::nextcloud_link,
+            nextcloud::nextcloud_accounts,
+            nextcloud::nextcloud_disconnect,
             intake::intake_settings,
             intake::set_intake_settings,
             intake::intake_preview,

@@ -66,7 +66,7 @@ pub fn copy_paths(paths: Vec<String>) -> Result<(), PathsError> {
 }
 
 #[cfg(target_os = "macos")]
-fn write_clipboard(text: &str) -> Result<(), PathsError> {
+pub(crate) fn write_clipboard(text: &str) -> Result<(), PathsError> {
     use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString};
     use objc2_foundation::NSString;
 
@@ -82,7 +82,7 @@ fn write_clipboard(text: &str) -> Result<(), PathsError> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn write_clipboard(_text: &str) -> Result<(), PathsError> {
+pub(crate) fn write_clipboard(_text: &str) -> Result<(), PathsError> {
     Err(other("not yet on this platform"))
 }
 

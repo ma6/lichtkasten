@@ -34,6 +34,12 @@ memchr = "2"
 rusqlite = { version = "0.44", features = ["bundled"] }
 uuid = { version = "1", features = ["v4"] }
 tract-onnx = "0.21"
+# Share links from a Nextcloud server (src/nextcloud/, #117). The same HTTP
+# and TLS as the updater, which brings them anyway.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+percent-encoding = "2"
+tokio = { version = "1", features = ["time"] }
 
 [dev-dependencies]
 tempfile = "3"
@@ -51,6 +57,8 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = "0.8.1"
+# The Nextcloud app password in the keychain (src/nextcloud/, #117).
+security-framework = "3"
 # Thumbnails with ImageIO and AVFoundation (src/thumbs/macos.rs).
 objc2 = "0.6"
 block2 = "0.6"

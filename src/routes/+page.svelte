@@ -61,6 +61,8 @@
   import UpdateNotice from "$lib/components/UpdateNotice.svelte";
   import FolderTree from "$lib/components/FolderTree.svelte";
   import ViewHead from "$lib/components/ViewHead.svelte";
+  import NextcloudDialog from "$lib/components/NextcloudDialog.svelte";
+  import { covered, errorKey, linkRequest } from "$lib/nextcloud.svelte";
   import ShareIcon from "$lib/components/ShareIcon.svelte";
   import DayPicker from "$lib/components/DayPicker.svelte";
   import PhotoGrid, { returnGridTo } from "$lib/components/PhotoGrid.svelte";
@@ -488,6 +490,33 @@
   function onShareButton(event: MouseEvent) {
     const { x, y, width, height } = (event.currentTarget as HTMLElement).getBoundingClientRect();
     void shareAndTell(moveTargets(), { x, y, width, height });
+  }
+
+  // --- Share link from a Nextcloud (#117) ---------------------------------
+
+  /** Signing in for the link of this photo or folder, while the dialog is open. */
+  let connecting = $state<{ path: string; guess: string } | null>(null);
+
+  $effect(() => {
+    const path = linkRequest.path;
+    if (path === null) return;
+    linkRequest.path = null;
+    untrack(() => void linkAndTell(path));
+  });
+
+  async function linkAndTell(path: string) {
+    showNotice(t("nextcloud.asking"), [], true);
+    try {
+      const isFolder = await invoke<boolean>("nextcloud_link", { path });
+      const edited = !isFolder && folder.entries.some((e) => pathOf(e.name) === path && e.edit);
+      const text = t(isFolder ? "nextcloud.copiedFolder" : "nextcloud.copied");
+      showNotice(edited ? `${text} ${t("nextcloud.original")}` : text);
+    } catch (error) {
+      if (error === "signedOut") {
+        notice = null;
+        connecting = { path, guess: await invoke<string>("nextcloud_guess", { path }) };
+      } else showNotice(t(errorKey(error)));
+    }
   }
 
   function handoverFailed(error: unknown) {
@@ -1557,7 +1586,7 @@
   }
 
   /** What every photo menu has: stars, Finder, default app, path, Trash. */
-  function photoEntries(names: string[], at?: LogicalPosition): MenuEntry[] {
+  function photoEntries(names: string[], at?: LogicalPosition, linkable = false): MenuEntry[] {
     const paths = names.map(pathOf);
     const one = names.length === 1;
     const photos = names.some((n) => folder.entries.some((e) => e.name === n && e.kind !== "video"));
@@ -1594,6 +1623,7 @@
             },
           ]
         : []),
+      ...(linkable ? [{ text: t("nextcloud.copyLink"), action: () => (linkRequest.path = paths[0]) }] : []),
       SEPARATOR,
       { text: t("tray.add"), action: () => void trayAndTell(names) },
       albumMenu(() => paths, photos),
@@ -1639,7 +1669,7 @@
     ];
   }
 
-  function onGridMenu(menu: GridMenu) {
+  async function onGridMenu(menu: GridMenu) {
     if (folder.status === "idle") return;
     if (menu.on === "empty") {
       const saved = isSaved(folder.path);
@@ -1676,6 +1706,7 @@
     const names = chosenInOrder(selection(), folder.entries.map((e) => e.name));
     if (names.length === 0) return;
     const current = folder.selected;
+    const linkable = names.length === 1 && (await covered(pathOf(names[0])));
     void popup(
       [
         { text: t("menu.open"), enabled: names.length === 1, action: () => current && openView(current) },
@@ -1686,7 +1717,7 @@
           action: toggleInfo,
         },
         SEPARATOR,
-        ...photoEntries(names, menu.anchor),
+        ...photoEntries(names, menu.anchor, linkable),
       ],
       menu.anchor,
     );
@@ -1727,10 +1758,11 @@
     );
   }
 
-  function onViewMenu(menu: ViewMenu) {
+  async function onViewMenu(menu: ViewMenu) {
     const name = folder.selected;
     if (!name) return;
     const view = singleView;
+    const linkable = await covered(pathOf(name));
     void popup(
       [
         { text: t("menu.back"), action: () => void goBack() },
@@ -1755,7 +1787,7 @@
           action: () => view?.zoomStep("fit"),
         },
         SEPARATOR,
-        ...photoEntries([name], menu.anchor),
+        ...photoEntries([name], menu.anchor, linkable),
       ],
       menu.anchor,
     );
@@ -1853,7 +1885,7 @@
   const backProps = $derived(back ? { onback: () => void goBack(), backTo: back.name } : {});
   /** Not over an open edit, which has Cancel and Done, nor behind a dialog. */
   const backBlocked = $derived(
-    !!(editing || slideshow || exporting || printing || printJob || collaging || intaking || namingPeople),
+    !!(editing || slideshow || exporting || printing || printJob || collaging || intaking || namingPeople || connecting),
   );
 
   // "Move to Trash" in the menu only when there is something to move. The
@@ -2521,6 +2553,18 @@
     {/if}
     {#if namingPeople}
       <NamePeopleDialog paths={namingPeople} onsave={savePeopleNames} onclose={() => (namingPeople = null)} />
+    {/if}
+    {#if connecting}
+      <NextcloudDialog
+        path={connecting.path}
+        guess={connecting.guess}
+        onconnected={() => {
+          const path = connecting?.path;
+          connecting = null;
+          if (path) void linkAndTell(path);
+        }}
+        oncancel={() => (connecting = null)}
+      />
     {/if}
     {#if intaking}
       <IntakeDialog

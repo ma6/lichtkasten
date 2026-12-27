@@ -110,7 +110,7 @@ async fn on_main(app: &AppHandle, work: impl FnOnce() -> bool + Send + 'static) 
 #[tauri::command]
 pub async fn copy_files(app: AppHandle, paths: Vec<String>) -> Result<(), HandoverError> {
     let files = prepared(&app, paths).await?;
-    on_main(&app, move || macos::write_clipboard(&files)).await
+    on_main(&app, move || macos::to_clipboard(&files)).await
 }
 
 /// Where the share menu opens: a button or the pointer, in CSS pixels of
@@ -134,6 +134,11 @@ pub async fn share_files(
 ) -> Result<(), HandoverError> {
     let files = prepared(&app, paths).await?;
     on_main(&app, move || macos::share(&window, &files, anchor)).await
+}
+
+/// A share link (#117) as text on the clipboard.
+pub async fn copy_link(app: &AppHandle, link: String) -> Result<(), HandoverError> {
+    on_main(app, move || crate::paths::write_clipboard(&link).is_ok()).await
 }
 
 /// ⌘C while text is meant: what the system's own "Copy" does.
@@ -193,7 +198,11 @@ mod macos {
 
     /// The files as URLs, which the Finder, Mail and Messages take; a
     /// single photo also as a picture, for apps that take no files.
-    pub(super) fn write_clipboard(files: &[PathBuf]) -> bool {
+    pub(super) fn to_clipboard(files: &[PathBuf]) -> bool {
+        write_to(&NSPasteboard::generalPasteboard(), files)
+    }
+
+    fn write_to(pasteboard: &NSPasteboard, files: &[PathBuf]) -> bool {
         let picture = |file: &Path| {
             let kind = file.file_name().and_then(|n| n.to_str()).and_then(crate::folder::kind_of);
             kind.is_some_and(|k| !k.is_video())
@@ -218,7 +227,6 @@ mod macos {
             }
             items.push(ProtocolObject::from_retained(item));
         }
-        let pasteboard = NSPasteboard::generalPasteboard();
         pasteboard.clearContents();
         pasteboard.writeObjects(&NSArray::from_retained_slice(&items))
     }
@@ -257,6 +265,33 @@ mod macos {
         // SAFETY: `copy:` is a standard action; nil goes to the first responder.
         unsafe { NSApplication::sharedApplication(mtm).sendAction_to_from(sel!(copy:), None, None) };
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// On a pasteboard of its own, so the user's stays as it is.
+        #[test]
+        fn puts_files_and_one_picture_on_the_clipboard() {
+            let dir = tempfile::tempdir().unwrap();
+            // 1 × 1 pixel, as a GIF: ImageIO reads it.
+            let photo = dir.path().join("a b.gif");
+            std::fs::write(&photo, b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;").unwrap();
+            let other = dir.path().join("b.jpg");
+            std::fs::write(&other, b"x").unwrap();
+            let board = NSPasteboard::pasteboardWithUniqueName();
+            // SAFETY: the types are constants AppKit defines.
+            let (url, png) = unsafe { (NSPasteboardTypeFileURL, NSPasteboardTypePNG) };
+
+            assert!(write_to(&board, std::slice::from_ref(&photo)));
+            assert!(board.stringForType(url).unwrap().to_string().ends_with("/a%20b.gif"));
+            assert!(board.dataForType(png).unwrap().to_vec().starts_with(b"\x89PNG"));
+
+            assert!(write_to(&board, &[photo, other]));
+            assert_eq!(board.pasteboardItems().unwrap().len(), 2);
+            assert!(board.dataForType(png).is_none(), "no picture for several");
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -265,7 +300,7 @@ mod macos {
         false
     }
 
-    pub(super) fn write_clipboard(_files: &[std::path::PathBuf]) -> bool {
+    pub(super) fn to_clipboard(_files: &[std::path::PathBuf]) -> bool {
         false
     }
 

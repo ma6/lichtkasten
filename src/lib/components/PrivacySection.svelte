@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Settings › Privacy: what may leave the Mac (the map, #29) and what is
+  // Settings › Privacy: what may leave the Mac (the map, #29; share
+  // links from a Nextcloud, #117) and what is
   // worked out on it (faces, #28; what is in the photos, #84).
   import { onDestroy } from "svelte";
   import { i18n, t } from "$lib/i18n/index.svelte";
@@ -16,6 +17,26 @@
     void listen<{ done: number; total: number }>("labels://progress", (e) => (progress = e.payload)).then((u) => (unlisten = u));
   }
   onDestroy(() => unlisten?.());
+
+  /** The synced folders someone is signed in for (#117). */
+  let accounts = $state<{ root: string; server: string; login: string }[]>([]);
+  let leaving = $state<string | null>(null);
+  let kept = $state(false);
+
+  async function loadAccounts() {
+    if (isTauri()) accounts = await invoke("nextcloud_accounts");
+  }
+  void loadAccounts();
+
+  async function disconnect(root: string) {
+    leaving = root;
+    try {
+      kept = !(await invoke<boolean>("nextcloud_disconnect", { root }));
+    } finally {
+      leaving = null;
+      await loadAccounts();
+    }
+  }
 
   /** Off takes every label out of the cache; on looks at the photos again. */
   async function setLabels(on: boolean) {
@@ -87,7 +108,31 @@
       />
     </li>
   </ul>
+
+  {#if accounts.length > 0 || kept}
+    <div class="rows-group">
+      <h3 class="rows__title">{t("nextcloud.accounts")}</h3>
+      <ul class="rows">
+        {#each accounts as account (account.root)}
+          <li class="row">
+            <div class="row__text">
+              <span class="row__label">{account.login}, {new URL(account.server).host}</span>
+              <p class="row__hint">{account.root}</p>
+            </div>
+            <div class="row__actions">
+              <button class="button" type="button" disabled={leaving !== null} onclick={() => void disconnect(account.root)}>
+                {t("nextcloud.disconnect")}
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+      <p class="rows__note" role="status">{kept ? t("nextcloud.kept") : t("nextcloud.accountsHint")}</p>
+    </div>
+  {/if}
 </section>
+
+<svelte:window onfocus={() => void loadAccounts()} />
 
 <style>
   .progress {

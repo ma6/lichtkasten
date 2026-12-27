@@ -578,6 +578,22 @@ Dateien den `NSSharingServicePicker`, unter dem Knopf (`ShareIcon.svelte`, im
 Kopf von Raster und Einzelansicht) oder am Zeiger. Knopf und Eintrag gibt es
 nur auf macOS (`sharing` in `+page.svelte`).
 
+**Freigabelink aus Nextcloud (#117):** `nextcloud/mod.rs` (Ordner erkennen,
+Zuordnung, Konten, Befehle) und `nextcloud/server.rs` (HTTP). Der Client auf
+dem Mac nimmt nur Verbindungen von Nextcloud signierter Programme an, darum
+fragt Lichtkasten den Server. `root_of` erkennt den Ordner an
+`~/Library/CloudStorage/Nextcloud…` oder an `.sync_*.db`. Angemeldet wird je
+Ordner mit Login Flow v2; App-Passwort im Schlüsselbund (Dienst
+`<identifier>.nextcloud`), der Rest in `state.json` unter
+`nextcloudAccounts`. Ein synchronisierter Ordner kann auf dem Server überall
+liegen: `find_prefix` sucht einmal die Stelle, deren Inhalt passt, und nimmt
+nur einen eindeutigen Treffer. `checked` vergleicht vor jedem Link Art und
+Größe, damit nie eine andere Datei freigegeben wird. Nur `https`, keine
+Umleitung auf einen anderen Rechner. `link` nimmt einen vorhandenen Link nur,
+wenn er kein Passwort hat und nichts als Ansehen erlaubt. Oberfläche:
+`linkRequest` (`nextcloud.svelte.ts`), `NextcloudDialog.svelte`, Abmelden in
+`PrivacySection.svelte`. Die Tests sprechen mit einem kleinen Server im Test.
+
 **Drucken (#82):** `PrintDialog.svelte` (Aufteilung, Ränder, Vorschau aus
 den Vorschaubildern), die Seitenaufteilung rein in `src/lib/print/layout.ts`.
 `PrintPages.svelte` hängt die Seiten ans Ende von `<body>`; `@media print`

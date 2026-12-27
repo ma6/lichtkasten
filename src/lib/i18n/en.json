@@ -337,6 +337,34 @@
       "other": "That didn’t work. Please try again."
     }
   },
+  "nextcloud": {
+    "copyLink": "Copy Share Link",
+    "asking": "Getting the share link…",
+    "copied": "Share link copied. Anyone with the link can view the photo or video.",
+    "copiedFolder": "Share link copied. Anyone with the link can view the whole folder.",
+    "original": "It shows the original without your edits.",
+    "title": "Sign in to your Nextcloud",
+    "intro": "Your Nextcloud makes the share link. For that you sign in once in the browser; Lichtkasten never sees your password. The access is kept in the keychain. Lichtkasten uploads nothing.",
+    "server": "Address of your Nextcloud",
+    "waiting": "Waiting for you to sign in in the browser…",
+    "connect": "Sign In with Browser",
+    "cancel": "Cancel",
+    "accounts": "Share links",
+    "accountsHint": "Lichtkasten is signed in to these Nextclouds, only for share links. Signing out deletes the access; links you already sent stay valid.",
+    "disconnect": "Sign Out",
+    "kept": "Signed out. The Nextcloud could not be reached: also delete “Lichtkasten” there in your security settings.",
+    "error": {
+      "notFound": "This is no longer there or no longer in a Nextcloud folder.",
+      "badAddress": "This address does not work. It looks like this, for example: cloud.example.com. Only secure connections (https) are possible.",
+      "noNextcloud": "No Nextcloud answers at this address. Please check it.",
+      "unreachable": "Your Nextcloud can’t be reached right now. Check the connection and try again.",
+      "signedOut": "You are no longer signed in. Please sign in again.",
+      "notSynced": "Your Nextcloud does not have the same version yet. Wait until everything is synced, then try again.",
+      "notAllowed": "Your Nextcloud does not allow share links here.",
+      "passwordRequired": "Your Nextcloud wants a password for every share link. Create the link there in the browser.",
+      "other": "That didn’t work. Please try again."
+    }
+  },
   "tray": {
     "title": "Tray",
     "clear": "Clear Tray",

@@ -19,7 +19,8 @@ next to your photos, so they come along when you move or copy the folder.
 
 Lichtkasten deliberately has no cloud, sync or account and does not upload
 anything; it hands photos to other apps through the clipboard and the share
-menu of macOS. It is not a RAW developer for professionals and does not open
+menu of macOS. The one exception is your own Nextcloud, if you want share
+links from it. It is not a RAW developer for professionals and does not open
 the Apple Photos library.
 
 ## Status
@@ -617,6 +618,20 @@ Mail and whatever else is set up there, for one photo or several. As with
 copying, a copy is handed over, edited photos as you see them. Lichtkasten
 itself sends nothing; the app you choose does.
 
+### Share links from your Nextcloud
+
+If a folder is kept in sync by the Nextcloud app, right-click a photo in it,
+or a folder in the sidebar, and choose **Copy Share Link**. The link goes to
+the clipboard; anyone who has it can view the photo or the whole folder, but
+change nothing. A link that is there already and only shows the photo is used
+again.
+
+The first time, you sign in to your Nextcloud in the browser; Lichtkasten
+asks the server for the link, because the Nextcloud app does not let other
+apps do so. The link always shows the original, not your edits. It is only
+made if the server has the photo in the same size, so wait until everything
+is synced. If your Nextcloud wants a password for every link, create it there.
+
 ### Drag photos to other apps
 
 Drag photos out of the window, from the grid, the tray or the single view,
@@ -747,6 +762,13 @@ them together with the photos in the Finder.
 
 - Your data stays on your Mac. Lichtkasten has no server, no account and no
   telemetry.
+- Share links are the only thing you can sign in for, and only to your own
+  Nextcloud. Lichtkasten then sends it the path of the photo or folder and
+  names from the synced folder to find it there; no photos. Your password
+  stays in the browser. The access made for Lichtkasten is in the keychain,
+  the address and your user name in `state.json` (below). **Settings →
+  Privacy → Sign Out** deletes both and tells the server; links you already
+  sent stay valid until you delete them in Nextcloud.
 - At launch, it asks GitHub whether there is a new version
   (`latest.json` of the newest release). Nothing about you is sent. Turn it
   off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
