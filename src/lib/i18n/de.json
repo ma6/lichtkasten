@@ -636,8 +636,8 @@
   },
   "live": {
     "label": "Live-Foto",
-    "play": "Bewegung abspielen (L)",
-    "stop": "Bewegung anhalten (L)",
+    "play": "Bewegung abspielen (Leertaste)",
+    "stop": "Bewegung anhalten (Leertaste)",
     "sound": "Ton",
     "soundOn": "Ton einschalten",
     "soundOff": "Ton ausschalten"

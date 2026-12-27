@@ -5,7 +5,8 @@
 
 <script lang="ts">
   // One photo large, in place of the grid (#7). ← and → leaf through the
-  // folder in the grid's order; Esc, Space or "Back" return to the grid.
+  // folder in the grid's order; Esc, Space or "Back" return to the grid;
+  // on a Live Photo Space plays and stops its motion instead (#121).
   // Photos come over lk-image (thumbs/mod.rs): JPEG, PNG, GIF and WebP as
   // they are, the other formats at screen size and, once zoomed in past
   // that, at full size. Videos play over lk-video (video.rs, #15) with a
@@ -359,6 +360,8 @@
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // Space on the focused sound button is about the sound.
+    if (event.key === " " && (event.target as Element).closest?.(".live-tools")) return;
     if (event.key === "Escape" && trimming) {
       event.preventDefault();
       trimming = false;
@@ -387,7 +390,7 @@
       Home: () => go(-index),
       End: () => go(entries.length - 1 - index),
       Escape: onclose,
-      " ": isVideo ? togglePlay : onclose,
+      " ": isVideo ? togglePlay : isLive && !failed ? () => (moving = !moving) : onclose,
     };
     const action = keys[event.key];
     if (!action) return;

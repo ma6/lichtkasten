@@ -561,7 +561,8 @@ ein `video.motion` in der Zelle, nach derselben Pause auch bei Auswahl per
 Klick oder Pfeiltaste (`choose`, `playsOnSelect`, #121; nicht bei „Bewegung
 reduzieren“); in `SingleView` als Schleife, stumm bis zum Ton-Knopf
 (`liveSound`, gilt bis zum Beenden), nur auf Anforderung (#89): Klick auf
-`live-badge` (sitzt in der Ecke des Fotos, `badgeAt` aus `shown`) oder L. Die URL baut `src/lib/view/motion.ts`.
+`live-badge` (sitzt in der Ecke des Fotos, `badgeAt` aus `shown`), Leertaste oder L (die Leertaste schließt hier also
+nicht, wie bei Videos). Die URL baut `src/lib/view/motion.ts`.
 
 **Kopieren (#115):** `handover.rs`. `files_for` gibt nie das Original
 heraus, wenn es anders geht: bearbeitete Fotos als JPEG (`edited_copy_in`),

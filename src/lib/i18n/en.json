@@ -636,8 +636,8 @@
   },
   "live": {
     "label": "Live Photo",
-    "play": "Play the motion (L)",
-    "stop": "Stop the motion (L)",
+    "play": "Play the motion (Space)",
+    "stop": "Stop the motion (Space)",
     "sound": "Sound",
     "soundOn": "Turn sound on",
     "soundOff": "Turn sound off"

@@ -468,6 +468,7 @@ Double-click a photo, or press Return or Space, to see it large in the
 window. The left and right arrow keys (or the arrows at the sides) show the
 previous and next photo in the folder; Esc, Space or **Back** return to
 where you opened it from: the grid, with that photo selected, or the map.
+On videos and Live Photos Space plays and stops instead.
 
 To look closer, use **View → Zoom In** (⌘+) and **Zoom Out** (⌘−), pinch on
 the trackpad, or double-click the photo to switch between the whole photo
@@ -512,8 +513,8 @@ Rest the pointer on such a thumbnail, or select it with a click or the arrow
 keys, and its motion plays there once, without sound. If **Reduce Motion** is
 on in macOS, selecting starts nothing. In the single view a photo only moves
 when you ask: click **Live Photo ▶** in the top left corner of the photo, or
-press L. The motion repeats until you click or press L again, or go to
-another photo. It is silent at first; the speaker button beside it turns the
+press Space or L. The motion repeats until you do so again, or go to
+another photo; Esc returns to the grid. It is silent at first; the speaker button beside it turns the
 sound on. Export and dragging out give only the photo, as Apple Photos does.
 
 **View → Show Info** (⌘I) shows the details of the photo beside it, in
