@@ -289,6 +289,7 @@ fn work(app: &AppHandle, job: &Job, skipped: &Skipped) {
                 copied: done.summary.copied,
                 trashed: done.summary.trashed,
                 kept: done.summary.kept.iter().map(|k| k.path.clone()).collect(),
+                target: done.summary.targets.first().cloned(),
             };
             crate::background::finished(app, outcome);
             let _ = app.emit_to("main", DONE_EVENT, done);

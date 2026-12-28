@@ -91,7 +91,11 @@ eine Bibliothek wandert.
   - ⌘Q beendet wirklich. Nur das Schließen des letzten Fensters lässt
     Lichtkasten weiterlaufen.
   - Ausschalten ohne Fenster beendet die App nach dem laufenden Durchgang.
-  - Ein Problem (Ziel fehlt) zählt nur, wenn etwas zum Einsortieren da ist.
+  - Mitteilungen nur ohne Hauptfenster, sonst genügt der Hinweis darin. Ein
+    Klick öffnet den Zielordner, bei Problemen die Einstellungen. Ohne
+    Erlaubnis bleibt das Menü am Symbol.
+  - Ein Problem (Ziel fehlt) zählt nur, wenn etwas zum Einsortieren da ist,
+    und wird einmal gemeldet, bis es behoben ist.
   - Gesichts- und Inhaltserkennung und das Lesen der Fotoordner ruhen, bis
     wieder ein Fenster offen ist.
 

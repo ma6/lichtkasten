@@ -465,6 +465,7 @@ pub fn run() {
             handover::clear_cache(app.handle());
             #[cfg(target_os = "macos")]
             services::register(app.handle());
+            background::start(app.handle());
             app.manage(watch::Watch::start(app.handle().clone()));
             app.manage(index::start(app.handle())?);
             if let Ok(dir) = app.path().resource_dir() {

@@ -19,7 +19,7 @@ const QUIT_ID: &str = "background:quit";
 /// The first line, changed in place: a new menu would close an open one.
 static STATUS: Mutex<Option<MenuItem<Wry>>> = Mutex::new(None);
 
-fn lang(app: &AppHandle) -> Lang {
+pub fn lang(app: &AppHandle) -> Lang {
     *app.state::<crate::AppState>().menu_lang.lock().expect("menu language lock")
 }
 
@@ -92,13 +92,7 @@ pub fn event(app: &AppHandle, id: &str) -> bool {
             let settings = crate::intake::Settings { background: false, ..crate::intake::load(app) };
             crate::intake::store(app, &settings);
         }
-        SETTINGS_ID => {
-            let title = match lang(app) {
-                Lang::De => "Einstellungen",
-                Lang::En => "Settings",
-            };
-            let _ = crate::show_settings(app, Some(title), Some("intake"));
-        }
+        SETTINGS_ID => super::show_settings(app),
         QUIT_ID => app.exit(0),
         _ => return false,
     }

@@ -151,7 +151,7 @@ src-tauri/               Rust-Kern
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/intake/            Einsortieren: Ziel und Namen (plan.rs, rein), Aufnahmedatum (date.rs), Kopieren und Prüfen (run.rs), Einstellungen, Worker, Befehle (mod.rs), überwachte Ordner (watch.rs)
-  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
+  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), Mitteilungen (notify.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
@@ -192,8 +192,9 @@ Dock-Symbol. `RunEvent::Reopen` (Spotlight, Dock, Finder, `open`) holt das
 Hauptfenster. Ohne Hauptfenster ist `background::resting()` wahr: Gesichter,
 Inhalte und das Lesen geänderter Ordner ruhen, `main_opened` holt es nach.
 Den stillen Start erkennt `login::launched_at_login` am Startereignis von
-macOS (`oapp` mit `lgit`), lesbar nur während `setup`. Anmeldeobjekte kennt
-macOS nur für ein App-Bundle, der Dev-Build trägt sich nicht ein.
+macOS (`oapp` mit `lgit`), lesbar nur während `setup`. Anmeldeobjekte und
+Mitteilungen kennt macOS nur für ein App-Bundle (`login::bundled`); zum Testen
+`npm run tauri build -- --debug --bundles app` mit eigener Kennung bauen.
 Threads, die im Leerlauf weiterlaufen, müssen blockierend warten, nicht in
 kurzen Abständen nachsehen. `awake::Working` hält macOS davon ab, einen
 Durchgang ohne Fenster zu drosseln. Das Symbol (`icons/menubar.png`) erzeugt

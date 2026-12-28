@@ -17,6 +17,8 @@ pub struct Outcome {
     pub trashed: usize,
     /// Paths that could not be sorted in.
     pub kept: Vec<String>,
+    /// A folder that got new files.
+    pub target: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,7 +40,49 @@ pub struct News {
     source: String,
     copied: usize,
     trashed: usize,
+    target: Option<String>,
     trouble: Option<Trouble>,
+}
+
+/// A notification: its texts, and what a click opens.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Message {
+    pub source: String,
+    pub title: String,
+    pub body: String,
+    /// The folder to open; None for the settings.
+    pub folder: Option<String>,
+}
+
+impl News {
+    pub fn message(&self, lang: Lang) -> Message {
+        let name = name(&self.source);
+        let mut lines = Vec::new();
+        if self.copied > 0 {
+            lines.push(format!("{}.", sorted_text(lang, name, self.copied)));
+        }
+        if self.trashed > 0 {
+            lines.push(match lang {
+                Lang::De => "Die Originale liegen im Papierkorb.".into(),
+                Lang::En => "The originals are in the Trash.".into(),
+            });
+        }
+        if let Some(trouble) = &self.trouble {
+            lines.push(format!("{}.", trouble_text(lang, name, trouble)));
+        }
+        let title = match (lang, self.copied > 0) {
+            (Lang::De, true) => "Neue Fotos einsortiert",
+            (Lang::De, false) => "Einsortieren nicht möglich",
+            (Lang::En, true) => "New photos sorted in",
+            (Lang::En, false) => "Couldn't sort in",
+        };
+        Message {
+            source: self.source.clone(),
+            title: title.into(),
+            body: lines.join(" "),
+            folder: self.target.clone().filter(|_| self.copied > 0),
+        }
+    }
 }
 
 fn name(source: &str) -> &str {
@@ -48,7 +92,7 @@ fn name(source: &str) -> &str {
 impl Journal {
     /// Notes what a run did. A problem is news once, until it is solved.
     pub fn note(&mut self, outcome: Outcome) -> Option<News> {
-        let Outcome { source, problem, waiting, copied, trashed, kept } = outcome;
+        let Outcome { source, problem, waiting, copied, trashed, kept, target } = outcome;
         let trouble = match problem {
             Some(problem) if waiting => Some(Trouble::Problem(problem)),
             Some(_) => None,
@@ -67,7 +111,7 @@ impl Journal {
             self.last = Some((source.clone(), copied));
         }
         let trouble = trouble.filter(|_| !known);
-        (copied > 0 || trouble.is_some()).then_some(News { source, copied, trashed, trouble })
+        (copied > 0 || trouble.is_some()).then_some(News { source, copied, trashed, target, trouble })
     }
 
     /// Forgets the problems of folders that are not watched any more.
@@ -165,6 +209,20 @@ mod tests {
         assert!(journal.note(copied(3)).is_some());
         assert_eq!(journal.status(Lang::De), "Zuletzt: 3 Dateien aus „Karte“ einsortiert");
         assert!(journal.note(problem(Problem::TargetReadOnly, true)).is_some(), "back again");
+    }
+
+    #[test]
+    fn writes_the_notification() {
+        let mut journal = Journal::default();
+        let outcome = Outcome { trashed: 2, target: Some("/Fotos/2026/12".into()), ..copied(2) };
+        let message = journal.note(outcome).unwrap().message(Lang::De);
+        assert_eq!(message.title, "Neue Fotos einsortiert");
+        assert_eq!(message.body, "2 Dateien aus „Karte“ einsortiert. Die Originale liegen im Papierkorb.");
+        assert_eq!(message.folder.as_deref(), Some("/Fotos/2026/12"));
+        let message = journal.note(problem(Problem::TargetMissing, true)).unwrap().message(Lang::En);
+        assert_eq!(message.title, "Couldn't sort in");
+        assert_eq!(message.body, "“Karte” not sorted in: target folder can't be reached.");
+        assert_eq!(message.folder, None, "a click opens the settings");
     }
 
     #[test]

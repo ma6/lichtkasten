@@ -60,6 +60,7 @@ window-vibrancy = "0.8.1"
 # The menu bar icon while sorting in without a window (src/background/, #119).
 tauri = { version = "2", features = ["tray-icon"] }
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "bitflags", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 # The Nextcloud app password in the keychain (src/nextcloud/, #117).
 security-framework = "3"
 # Thumbnails with ImageIO and AVFoundation (src/thumbs/macos.rs).

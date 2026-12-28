@@ -10,6 +10,8 @@ mod journal;
 mod login;
 #[cfg(target_os = "macos")]
 mod menubar;
+#[cfg(target_os = "macos")]
+mod notify;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,6 +50,9 @@ pub fn changed(app: &AppHandle, was: &Settings, now: &Settings) {
     #[cfg(target_os = "macos")]
     if wanted(was) != wanted(now) {
         login::set(wanted(now));
+        if wanted(now) {
+            notify::ask();
+        }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (was, now);
@@ -167,9 +172,34 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-/// A run ended: the menu bar icon says so.
+/// Call in setup, before the first window.
+pub fn start(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    notify::start(app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// The settings at "Sort In".
+#[cfg(target_os = "macos")]
+fn show_settings(app: &AppHandle) {
+    let title = match menubar::lang(app) {
+        crate::menu::Lang::De => "Einstellungen",
+        crate::menu::Lang::En => "Settings",
+    };
+    let _ = crate::show_settings(app, Some(title), Some("intake"));
+}
+
+/// A run ended: the menu bar icon says so, and without a main window a
+/// notification (with one, its own notice does).
 pub fn finished(app: &AppHandle, outcome: Outcome) {
-    let _news = app.state::<Background>().journal.lock().expect("journal lock").note(outcome);
+    let news = app.state::<Background>().journal.lock().expect("journal lock").note(outcome);
+    #[cfg(target_os = "macos")]
+    if let Some(news) = news.filter(|_| resting()) {
+        notify::show(&news.message(menubar::lang(app)));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = news;
     refresh_status(app);
 }
 

@@ -239,8 +239,11 @@ Switch on **Sort in with the window closed** below it to have this go on
 after you close the window (off unless you choose it). Lichtkasten then
 leaves the Dock and shows an icon in the menu bar at the top of the screen;
 it also starts with your Mac, without a window.
-Its menu says what was sorted in last or what is in the way, opens
-Lichtkasten or its settings, and switches this off again. Starting
+Notifications tell you about new photos (a click opens their folder) and
+about problems, such as a target disk that is not connected; macOS asks once
+whether to allow them. The icon's menu says what was sorted in last or what
+is in the way, opens Lichtkasten or its settings, and switches this off
+again. Starting
 Lichtkasten once more, from Spotlight, the Dock or the Finder, opens the
 window as usual. **Quit Lichtkasten** (⌘Q) really quits; new photos then
 wait until you open it again or restart your Mac. macOS lists Lichtkasten
