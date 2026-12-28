@@ -1,6 +1,6 @@
 [package]
 name = "lichtkasten"
-version = "0.6.0"
+version = "0.7.0"
 description = "View, sort and lightly edit the photos in any folder, right where they are."
 authors = ["Martin Gude"]
 license = "MIT"
@@ -58,7 +58,7 @@ strip = true
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = "0.8.1"
 # The menu bar icon while sorting in without a window (src/background/, #119).
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "bitflags", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 # The Nextcloud app password in the keychain (src/nextcloud/, #117).
