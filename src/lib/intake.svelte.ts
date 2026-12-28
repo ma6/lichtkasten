@@ -113,6 +113,16 @@ export async function saveIntake(change: Partial<IntakeSettings>): Promise<void>
   if (isTauri()) await invoke("set_intake_settings", { settings: intake.settings });
 }
 
+/** Whether Lichtkasten starts with the Mac (#119); null where that cannot be said. */
+export async function startsWithMac(): Promise<boolean | null> {
+  return isTauri() ? invoke<boolean | null>("background_login") : null;
+}
+
+/** Switches that on again, or shows the place in System Settings. */
+export async function repairStartWithMac(): Promise<void> {
+  if (isTauri()) await invoke("background_login_repair");
+}
+
 /** The system dialog for a folder; null if cancelled. */
 export async function chooseFolder(title: string, start?: string | null): Promise<string | null> {
   if (!isTauri()) return null;

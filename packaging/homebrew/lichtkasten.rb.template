@@ -31,6 +31,9 @@ cask "lichtkasten" do
         writable_paths: ["{{appdir}}/Lichtkasten.app"]
   end
 
+  # It may be running without a window (menu bar icon only).
+  uninstall quit: "com.martin-gude.lichtkasten"
+
   zap trash: [
     "~/Library/Application Support/com.martin-gude.lichtkasten",
     "~/Library/Caches/com.martin-gude.lichtkasten",

@@ -475,7 +475,12 @@ pub fn run() {
             app.manage(intake::start(app.handle()));
             app.manage(intake::watch::IntakeWatch::default());
             intake::watch::refresh(app.handle());
-            create_main_window(app.handle())?;
+            // Started by macOS at login (#119): no window until asked for.
+            if background::starts_quietly(app.handle()) {
+                background::windows_gone(app.handle());
+            } else {
+                create_main_window(app.handle())?;
+            }
             set_menu(app.handle())?;
             background::apply(app.handle());
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
@@ -712,7 +717,9 @@ pub fn run() {
             intake::intake_check,
             intake::intake_trash_originals,
             intake::intake_again,
-            intake::intake_forget
+            intake::intake_forget,
+            background::background_login,
+            background::background_login_repair
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

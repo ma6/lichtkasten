@@ -888,7 +888,9 @@
     },
     "background": {
       "label": "Im Hintergrund einsortieren",
-      "hint": "Auch wenn das Fenster geschlossen ist. Lichtkasten zeigt dann oben in der Menüleiste ein Symbol.",
+      "hint": "Auch wenn das Fenster geschlossen ist. Lichtkasten startet dann mit dem Mac und zeigt oben in der Menüleiste ein Symbol.",
+      "loginOff": "Lichtkasten startet gerade nicht mit dem Mac: In den Systemeinstellungen ist es unter „Anmeldeobjekte“ ausgeschaltet oder entfernt.",
+      "loginOn": "Einschalten …",
       "trash": "Auch dabei kommen die Originale danach in den Papierkorb."
     },
     "chooseWatched": "Ordner zum automatischen Einsortieren wählen",

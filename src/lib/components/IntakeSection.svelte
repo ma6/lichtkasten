@@ -19,7 +19,9 @@
     INTAKE_NAMINGS,
     INTAKE_SETTINGS_EVENT,
     loadIntake,
+    repairStartWithMac,
     saveIntake,
+    startsWithMac,
     type IntakeFolders,
     type IntakeProblem,
     type IntakeNaming,
@@ -28,11 +30,33 @@
 
   const s = $derived(intake.settings);
   const mac = detectPlatform() === "macos";
+  const canBackground = $derived(s.watching && s.watched.length > 0);
+  const inBackground = $derived(s.background && canBackground);
+
+  /** Switched on, but System Settings keeps it from starting with the Mac (#119). */
+  let loginOff = $state(false);
+
+  async function checkLogin() {
+    loginOff = inBackground && (await startsWithMac()) === false;
+  }
+
+  async function saveBackground(change: Partial<IntakeSettings>) {
+    await saveIntake(change);
+    await checkLogin();
+  }
+
+  async function repairLogin() {
+    await repairStartWithMac();
+    await checkLogin();
+  }
   let ownVideos = $state(false);
   const example = $derived(exampleTarget(s.folders, s.naming, new Date(2026, 11, 13, 9, 56, 20)));
 
   onMount(() => {
-    void loadIntake().then(() => (ownVideos = intake.settings.videoTarget !== null));
+    void loadIntake().then(() => {
+      ownVideos = intake.settings.videoTarget !== null;
+      void checkLogin();
+    });
     if (!isTauri()) return;
     const stop = listen<IntakeSettings>(INTAKE_SETTINGS_EVENT, (event) => {
       intake.settings = event.payload;
@@ -83,6 +107,9 @@
     else void chooseVideoTarget();
   }
 </script>
+
+<!-- Back from System Settings. -->
+<svelte:window onfocus={() => void checkLogin()} />
 
 <section class="pane" aria-labelledby="intake-title">
   <h2 id="intake-title">{t("intake.title")}</h2>
@@ -228,7 +255,7 @@
           role="switch"
           checked={s.watching}
           aria-describedby="intake-watching-hint"
-          onchange={(e) => void saveIntake({ watching: e.currentTarget.checked })}
+          onchange={(e) => void saveBackground({ watching: e.currentTarget.checked })}
         />
       </li>
       {#if mac}
@@ -239,16 +266,26 @@
               {t("intake.background.hint")}
               {#if s.trashOriginals}{t("intake.background.trash")}{/if}
             </p>
+            {#if loginOff}
+              <p class="row__hint" role="status">{t("intake.background.loginOff")}</p>
+            {/if}
           </div>
+          {#if loginOff}
+            <div class="row__actions">
+              <button class="button" type="button" onclick={() => void repairLogin()}>
+                {t("intake.background.loginOn")}
+              </button>
+            </div>
+          {/if}
           <input
             id="intake-background"
             type="checkbox"
             class="switch"
             role="switch"
             checked={s.background}
-            disabled={!s.watching || s.watched.length === 0}
+            disabled={!canBackground}
             aria-describedby="intake-background-hint"
-            onchange={(e) => void saveIntake({ background: e.currentTarget.checked })}
+            onchange={(e) => void saveBackground({ background: e.currentTarget.checked })}
           />
         </li>
       {/if}

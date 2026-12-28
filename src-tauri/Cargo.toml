@@ -59,6 +59,7 @@ strip = true
 window-vibrancy = "0.8.1"
 # The menu bar icon while sorting in without a window (src/background/, #119).
 tauri = { version = "2", features = ["tray-icon"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 # The Nextcloud app password in the keychain (src/nextcloud/, #117).
 security-framework = "3"
 # Thumbnails with ImageIO and AVFoundation (src/thumbs/macos.rs).
@@ -67,7 +68,7 @@ block2 = "0.6"
 objc2-core-foundation = { version = "0.3", features = ["CFArray", "CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGColorSpace", "CGContext", "CGBitmapContext"] }
 objc2-image-io = { version = "0.3", default-features = false, features = ["std", "CGImageSource", "CGImageDestination", "CGImageProperties", "objc2-core-graphics"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSFileManager", "NSURL", "NSString", "NSDictionary", "NSValue", "NSKeyValueCoding", "NSProcessInfo", "NSData", "NSGeometry"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSError", "NSFileManager", "NSURL", "NSString", "NSDictionary", "NSValue", "NSKeyValueCoding", "NSProcessInfo", "NSData", "NSGeometry", "NSBundle", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSSharingService", "NSPasteboard", "NSPasteboardItem", "NSPrintInfo", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphicsContext", "NSImage", "NSView", "NSWindow"] }
 objc2-core-image = { version = "0.3", default-features = false, features = ["std", "CIContext", "CIFilter", "CIImage", "CIVector", "objc2-core-foundation", "objc2-core-graphics"] }
 objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime", "CMTimeRange"] }

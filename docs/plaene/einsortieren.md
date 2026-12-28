@@ -82,7 +82,12 @@ eine Bibliothek wandert.
     geschlossen, nicht versteckt: Der größte Teil des Speichers gehört der
     Webansicht und wird so frei. Ohne Fenster kein Dock-Symbol, dafür ein
     Symbol in der Menüleiste (das auch mit Fenster da ist).
-  - Jeder Start von Hand zeigt das Hauptfenster.
+  - Start mit dem Mac als Anmeldeobjekt (`SMAppService.mainApp`), sichtbar
+    in den Systemeinstellungen. Eingetragen wird es nur beim Einschalten;
+    wer es dort abschaltet oder entfernt, bekommt es nicht von selbst zurück,
+    sondern einen Hinweis mit Knopf beim Switch.
+  - Jeder Start von Hand zeigt das Hauptfenster. Still ist nur der Start
+    durch macOS beim Anmelden; im Zweifel öffnet sich das Fenster.
   - ⌘Q beendet wirklich. Nur das Schließen des letzten Fensters lässt
     Lichtkasten weiterlaufen.
   - Ausschalten ohne Fenster beendet die App nach dem laufenden Durchgang.

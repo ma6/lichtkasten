@@ -7,6 +7,8 @@
 
 mod journal;
 #[cfg(target_os = "macos")]
+mod login;
+#[cfg(target_os = "macos")]
 mod menubar;
 
 use std::sync::Mutex;
@@ -41,9 +43,50 @@ pub fn active(app: &AppHandle) -> bool {
     cfg!(target_os = "macos") && wanted(&crate::intake::load(app))
 }
 
+/// The settings changed from `was`: what follows from turning it on or off.
+pub fn changed(app: &AppHandle, was: &Settings, now: &Settings) {
+    #[cfg(target_os = "macos")]
+    if wanted(was) != wanted(now) {
+        login::set(wanted(now));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (was, now);
+    apply(app);
+}
+
+/// Whether to start without a window: started by macOS at login. Every
+/// other start is one by hand. Ask during setup only.
+pub fn starts_quietly(app: &AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    return login::launched_at_login() && active(app);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        false
+    }
+}
+
+/// Whether Lichtkasten starts with the Mac, for the settings; None where
+/// that cannot be said.
+#[tauri::command]
+pub async fn background_login() -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    return crate::blocking(login::enabled).await;
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
+/// Switches starting with the Mac on again after it was switched off in
+/// System Settings, or shows the place there.
+#[tauri::command]
+pub async fn background_login_repair() {
+    #[cfg(target_os = "macos")]
+    crate::blocking(login::repair).await;
+}
+
 /// Brings the menu bar icon in line with the settings, and ends the app if
 /// it was switched off and no window is open. Call once the first window
-/// is there, and when the settings change.
+/// is there (or the quiet start decided), and when the settings change.
 pub fn apply(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {

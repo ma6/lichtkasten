@@ -888,7 +888,9 @@
     },
     "background": {
       "label": "Sort in with the window closed",
-      "hint": "Lichtkasten keeps running and shows an icon in the menu bar.",
+      "hint": "Lichtkasten keeps running, starts with your Mac and shows an icon in the menu bar.",
+      "loginOff": "Lichtkasten doesn't start with your Mac at the moment: it is switched off or removed under “Login Items” in System Settings.",
+      "loginOn": "Turn On…",
       "trash": "Here too, originals go to the Trash afterwards."
     },
     "chooseWatched": "Choose Folder to Sort In Automatically",

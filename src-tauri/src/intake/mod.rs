@@ -53,13 +53,14 @@ pub struct Settings {
 
 /// Saves the settings and lets everything that follows them know.
 pub fn store(app: &AppHandle, settings: &Settings) {
+    let was = load(app);
     if let Ok(store) = app.store(STORE) {
         store.set(KEY, serde_json::json!(settings));
         let _ = store.save();
     }
     let _ = app.emit(SETTINGS_EVENT, settings);
     watch::refresh(app);
-    crate::background::apply(app);
+    crate::background::changed(app, &was, settings);
 }
 
 pub fn load(app: &AppHandle) -> Settings {
