@@ -880,11 +880,16 @@
     "auto": {
       "title": "Automatisch",
       "label": "Neue Fotos automatisch einsortieren",
-      "hint": "Solange Lichtkasten geöffnet ist, kommen neue Fotos und Videos aus diesen Ordnern von selbst in den Zielordner. Eine Speicherkarte, die du einsteckst, gehört dazu, wenn ihr Ordner in der Liste steht.",
+      "hint": "Solange Lichtkasten läuft, kommen neue Fotos und Videos aus diesen Ordnern von selbst in den Zielordner. Eine Speicherkarte, die du einsteckst, gehört dazu, wenn ihr Ordner in der Liste steht.",
       "none": "Noch keine Ordner. Füg etwa deine Speicherkarte oder deine Downloads hinzu.",
       "add": "Ordner hinzufügen …",
       "remove": "Entfernen",
       "removeNamed": "{name} nicht mehr automatisch einsortieren"
+    },
+    "background": {
+      "label": "Im Hintergrund einsortieren",
+      "hint": "Auch wenn das Fenster geschlossen ist. Lichtkasten zeigt dann oben in der Menüleiste ein Symbol.",
+      "trash": "Auch dabei kommen die Originale danach in den Papierkorb."
     },
     "chooseWatched": "Ordner zum automatischen Einsortieren wählen",
     "autoDone": "{n} Dateien aus „{name}“ einsortiert.",

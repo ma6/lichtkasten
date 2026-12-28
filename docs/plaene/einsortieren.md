@@ -1,4 +1,4 @@
-# #59 Ordner einsortieren, #60 Ordner überwachen
+# #59 Ordner einsortieren, #60 Ordner überwachen, #119 im Hintergrund
 
 ## Ziel
 
@@ -18,6 +18,7 @@ eine Bibliothek wandert.
 1. **#59** Ordner einsortieren: Regeln, Ablage, Befehl von Hand, Einstellungen
 2. **#60** Ordner überwachen und automatisch einsortieren (baut auf #59 auf)
 3. **#69** „Ordner einsortieren nach …“: Ziel für einen Lauf frei wählen
+4. **#119** Im Hintergrund einsortieren, auch bei geschlossenem Fenster
 
 ## Entscheidungen
 
@@ -72,9 +73,22 @@ eine Bibliothek wandert.
   Was noch im Ziel liegt, kommt über den Duplikat-Vergleich hinzu.
 - **Keine Schleife:** Ein Ziel innerhalb einer Quelle (oder umgekehrt) wird
   abgelehnt.
-- **Überwachung (#60)** läuft, solange Lichtkasten läuft. Eine Datei wird
+- **Überwachung (#60)** läuft, solange Lichtkasten läuft, mit #119 auch ohne Fenster. Eine Datei wird
   erst übernommen, wenn Größe und Änderungsdatum einige Sekunden gleich
   bleiben. Beim Start und beim Einschalten wird einmal alles abgearbeitet.
+- **Im Hintergrund (#119, nur macOS):** eigener Switch, Standard aus. Er
+  wirkt nur mit eingeschalteter Überwachung und mindestens einem Ordner.
+  - Dieselbe App läuft weiter, kein zweites Programm. Das Fenster wird
+    geschlossen, nicht versteckt: Der größte Teil des Speichers gehört der
+    Webansicht und wird so frei. Ohne Fenster kein Dock-Symbol, dafür ein
+    Symbol in der Menüleiste (das auch mit Fenster da ist).
+  - Jeder Start von Hand zeigt das Hauptfenster.
+  - ⌘Q beendet wirklich. Nur das Schließen des letzten Fensters lässt
+    Lichtkasten weiterlaufen.
+  - Ausschalten ohne Fenster beendet die App nach dem laufenden Durchgang.
+  - Ein Problem (Ziel fehlt) zählt nur, wenn etwas zum Einsortieren da ist.
+  - Gesichts- und Inhaltserkennung und das Lesen der Fotoordner ruhen, bis
+    wieder ein Fenster offen ist.
 
 ## Offene Fragen
 

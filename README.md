@@ -230,10 +230,20 @@ them in. It is also in the grid’s context menu and behind the **…** button.
 
 To have this happen on its own, switch on **Sort in new photos
 automatically** under **Settings → Sort In** and add the folders to watch,
-for example your memory card or Downloads. While Lichtkasten is open, new
+for example your memory card or Downloads. While Lichtkasten is running, new
 photos and videos there are sorted in a few seconds after they arrive, once
 they are completely written; a memory card is sorted in when you plug it
 in. A notice says how many files went where and stays until you close it.
+
+Switch on **Sort in with the window closed** below it to have this go on
+after you close the window (off unless you choose it). Lichtkasten then
+leaves the Dock and shows an icon in the menu bar at the top of the screen.
+Its menu says what was sorted in last or what is in the way, opens
+Lichtkasten or its settings, and switches this off again. Starting
+Lichtkasten once more, from Spotlight, the Dock or the Finder, opens the
+window as usual. **Quit Lichtkasten** (⌘Q) really quits; new photos then
+wait until you open it again. Without a window nothing else runs: people
+and contents are recognised the next time you open it.
 
 ### Collect photos in the tray
 

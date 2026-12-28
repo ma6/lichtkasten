@@ -57,6 +57,8 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 window-vibrancy = "0.8.1"
+# The menu bar icon while sorting in without a window (src/background/, #119).
+tauri = { version = "2", features = ["tray-icon"] }
 # The Nextcloud app password in the keychain (src/nextcloud/, #117).
 security-framework = "3"
 # Thumbnails with ImageIO and AVFoundation (src/thumbs/macos.rs).

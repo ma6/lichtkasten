@@ -201,13 +201,13 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Faces>> {
         loop {
             {
                 let mut kicked = worker.kicked.lock().unwrap();
-                while !(*kicked && worker.enabled.load(Ordering::Relaxed)) {
+                while !(*kicked && worker.enabled.load(Ordering::Relaxed) && !crate::background::resting()) {
                     kicked = worker.wake.wait(kicked).unwrap();
                 }
                 *kicked = false;
             }
             look(&handle, &worker);
-            if worker.names_due.swap(false, Ordering::Relaxed) && worker.enabled.load(Ordering::Relaxed) {
+            if !crate::background::resting() && worker.names_due.swap(false, Ordering::Relaxed) && worker.enabled.load(Ordering::Relaxed) {
                 write_recognised(&handle);
             }
         }
@@ -240,7 +240,8 @@ fn look(app: &AppHandle, faces: &Faces) {
     let mut last = std::time::Instant::now();
     let mut found_any = false;
     for (done, (path, size, mtime)) in pending.into_iter().enumerate() {
-        if !faces.enabled.load(Ordering::Relaxed) {
+        // Switched off, or the window closed: the rest once one opens (#119).
+        if !faces.enabled.load(Ordering::Relaxed) || crate::background::resting() {
             break;
         }
         *faces.progress.lock().unwrap() = Progress { done, total };

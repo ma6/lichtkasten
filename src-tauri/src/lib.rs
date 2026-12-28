@@ -1,6 +1,7 @@
 mod ai;
 mod albums;
 mod awake;
+mod background;
 mod cleanup;
 mod collections;
 mod drag;
@@ -92,6 +93,7 @@ fn show_settings(app: &AppHandle, title: Option<&str>, section: Option<&str>) ->
         window.set_focus()?;
         return Ok(());
     }
+    background::window_opens(app);
     let url = match section {
         Some(section) => format!("settings?section={section}"),
         None => "settings".into(),
@@ -107,7 +109,8 @@ fn show_settings(app: &AppHandle, title: Option<&str>, section: Option<&str>) ->
     // and VoiceOver.
     #[cfg(target_os = "macos")]
     let window = window.hidden_title(true);
-    window.build()?;
+    // Opened from the menu bar icon, another app is in front (#119).
+    window.build()?.set_focus()?;
     Ok(())
 }
 
@@ -123,6 +126,7 @@ fn show_about(app: &AppHandle, title: Option<&str>) -> tauri::Result<()> {
         window.set_focus()?;
         return Ok(());
     }
+    background::window_opens(app);
     let fallback = format!("About {}", menu::APP_NAME);
     let window = WebviewWindowBuilder::new(app, ABOUT_WINDOW, WebviewUrl::App("about".into()))
         .title(title.unwrap_or(&fallback))
@@ -145,6 +149,7 @@ fn show_about(app: &AppHandle, title: Option<&str>) -> tauri::Result<()> {
 #[tauri::command]
 fn set_menu_language(app: AppHandle, lang: String) -> Result<(), String> {
     *app.state::<AppState>().menu_lang.lock().expect("menu language lock") = menu::Lang::parse(&lang);
+    background::language_changed(&app);
     set_menu(&app).map_err(|e| e.to_string())
 }
 
@@ -270,9 +275,7 @@ pub(crate) fn open_folder(app: &AppHandle, path: PathBuf, select: Option<String>
             let _ = window.emit_to("main", FOLDER_PENDING_EVENT, ());
         }
         // The new window asks for the pending folder when it has loaded.
-        None => {
-            let _ = create_main_window(app);
-        }
+        None => background::show_main(app),
     }
 }
 
@@ -379,6 +382,17 @@ fn sys_locale_lang() -> String {
     sys_locale::get_locale().unwrap_or_else(|| "en".into())
 }
 
+/// The language chosen in the settings, else the system's. The frontend
+/// says it again once it has loaded; without a window (#119) nobody would.
+fn chosen_lang(app: &AppHandle) -> menu::Lang {
+    use tauri_plugin_store::StoreExt;
+    let chosen = app.store("settings.json").ok().and_then(|s| s.get("uiLanguage"));
+    match chosen.as_ref().and_then(|v| v.as_str()) {
+        Some(code) if code != "system" => menu::Lang::parse(code),
+        _ => menu::Lang::parse(&sys_locale_lang()),
+    }
+}
+
 /// Runs file, process or keychain work on the blocking pool, so the main
 /// thread keeps drawing the window. A command without `async` runs on the
 /// main thread; see docs/entwicklung.md, "Befehle und Hauptthread". A panic
@@ -401,6 +415,7 @@ pub(crate) fn create_main_window(app: &AppHandle) -> tauri::Result<tauri::Webvie
         .find(|w| w.label == "main")
         .expect("tauri.conf.json declares the main window")
         .clone();
+    background::window_opens(app);
     let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
     #[cfg(target_os = "macos")]
     {
@@ -408,6 +423,7 @@ pub(crate) fn create_main_window(app: &AppHandle) -> tauri::Result<tauri::Webvie
         apply_vibrancy(&window, NSVisualEffectMaterial::Sidebar, None, None)
             .expect("vibrancy is supported on every macOS version Tauri runs on");
     }
+    background::main_opened(app);
     Ok(window)
 }
 
@@ -423,14 +439,15 @@ pub fn run() {
         // Managed before setup: Opened may arrive first when Finder or the
         // lichtkasten command launches the app.
         .manage(AppState {
-            // The menu, like the UI, follows the system language; the main
-            // window rebuilds it when the user picks another one.
+            // Setup reads the chosen one; the main window rebuilds the menu
+            // when the user picks another.
             menu_lang: Mutex::new(menu::Lang::parse(&sys_locale_lang())),
             pending_open: Mutex::new(None),
             early_open: Mutex::new(Some(Vec::new())),
             menu_state: Mutex::new(menu::MenuState::default()),
         })
         .manage(trash::TrashState::default())
+        .manage(background::Background::default())
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
             thumbs::handle(ctx.app_handle(), request, responder)
         })
@@ -441,6 +458,7 @@ pub fn run() {
             video::handle(request, responder)
         })
         .setup(|app| {
+            *app.state::<AppState>().menu_lang.lock().expect("menu language lock") = chosen_lang(app.handle());
             // Before the window: its first thumbnails ask for this.
             app.manage(thumbs::Thumbs::start(thumbs::cache_dir(app.handle())?));
             drag::clear_cache(app.handle());
@@ -449,7 +467,6 @@ pub fn run() {
             services::register(app.handle());
             app.manage(watch::Watch::start(app.handle().clone()));
             app.manage(index::start(app.handle())?);
-            index::read_known(app.handle());
             if let Ok(dir) = app.path().resource_dir() {
                 places::set_path(dir.join("places.bin"));
             }
@@ -460,6 +477,7 @@ pub fn run() {
             intake::watch::refresh(app.handle());
             create_main_window(app.handle())?;
             set_menu(app.handle())?;
+            background::apply(app.handle());
             if cfg!(debug_assertions) && std::env::args().any(|a| a == "--view") {
                 VIEW_ON_START.store(true, std::sync::atomic::Ordering::Relaxed);
             }
@@ -477,6 +495,9 @@ pub fn run() {
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
+            if background::menu_event(app, id) {
+                return;
+            }
             if id == menu::OPEN_FOLDER_ID {
                 show_folder_dialog(app);
             } else if let Some(index) = id.strip_prefix(menu::RECENT_PREFIX) {
@@ -575,11 +596,11 @@ pub fn run() {
             } else if event.id() == menu::SETTINGS_ID {
                 // The frontend owns the translated window title; ask it to
                 // open the window so the title matches the UI language.
-                if app.emit_to("main", "menu://open-settings", ()).is_err() {
+                if app.get_webview_window("main").is_none() || app.emit_to("main", "menu://open-settings", ()).is_err() {
                     let _ = show_settings(app, None, None);
                 }
             } else if event.id() == menu::ABOUT_ID {
-                if app.emit_to("main", "menu://open-about", ()).is_err() {
+                if app.get_webview_window("main").is_none() || app.emit_to("main", "menu://open-about", ()).is_err() {
                     let _ = show_about(app, None);
                 }
             } else if event.id() == menu::CLOSE_WINDOW_ID {
@@ -695,14 +716,31 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app, event| {
+        .run(|app, event| match event {
             // Finder ("Open With", double-click), the dock icon, `open` and
             // the lichtkasten command (see Info.plist, document types).
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = event {
+            tauri::RunEvent::Opened { urls } => {
                 receive_paths(app, urls.iter().filter_map(|u| u.to_file_path().ok()).collect());
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
+            // Started again while it runs: Spotlight, Dock, Finder (#119).
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
+                let main = app.get_webview_window("main");
+                let away = main.is_none_or(|w| w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true));
+                if away || !has_visible_windows {
+                    background::show_main(app);
+                }
+            }
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => {
+                background::main_closed(app);
+            }
+            // The last window closed (#119). Quit and the restart after an
+            // update come with a code, or not at all, and are never held up.
+            tauri::RunEvent::ExitRequested { code: None, api, .. } if background::active(app) => {
+                api.prevent_exit();
+                background::windows_gone(app);
+            }
+            _ => {}
         });
 }

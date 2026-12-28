@@ -100,7 +100,7 @@ pub fn start(app: &AppHandle) -> tauri::Result<Arc<Labels>> {
         loop {
             {
                 let mut kicked = worker.kicked.lock().unwrap();
-                while !(*kicked && worker.enabled.load(Ordering::Relaxed)) {
+                while !(*kicked && worker.enabled.load(Ordering::Relaxed) && !crate::background::resting()) {
                     kicked = worker.wake.wait(kicked).unwrap();
                 }
                 *kicked = false;
@@ -139,7 +139,8 @@ fn look(app: &AppHandle, labels: &Labels) -> bool {
     let mut seen: BTreeMap<PathBuf, Vec<(String, Vec<String>)>> = BTreeMap::new();
     let mut restarted = false;
     for (done, (path, size, mtime)) in pending.into_iter().enumerate() {
-        if !labels.enabled.load(Ordering::Relaxed) {
+        // Switched off, or the window closed: the rest once one opens (#119).
+        if !labels.enabled.load(Ordering::Relaxed) || crate::background::resting() {
             break;
         }
         if labels.restart.load(Ordering::Relaxed) {

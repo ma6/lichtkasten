@@ -1,5 +1,5 @@
 //! Watched folders (#60): new photos and videos there are sorted in on
-//! their own while Lichtkasten is open. FSEvents through `notify`; a folder
+//! their own while Lichtkasten runs, with or without a window (#119). FSEvents through `notify`; a folder
 //! is sorted in once no event came for a few seconds, and the run itself
 //! leaves alone what is still being written (see `stable` in mod.rs).
 //! /Volumes is watched as well, so a memory card is sorted in when it is
@@ -49,6 +49,12 @@ impl Quiet {
         }
         due
     }
+
+    /// How long until the next folder is due; None while none waits, so
+    /// the thread sleeps until something happens.
+    fn wait(&self, now: Instant) -> Option<Duration> {
+        self.last.values().map(|t| QUIET.saturating_sub(now.duration_since(*t))).min()
+    }
 }
 
 enum Signal {
@@ -95,7 +101,11 @@ pub fn refresh(app: &AppHandle) {
 fn listen(app: &AppHandle, roots: &[(PathBuf, PathBuf)], rx: &mpsc::Receiver<Signal>) {
     let mut quiet = Quiet::default();
     loop {
-        match rx.recv_timeout(Duration::from_millis(500)) {
+        let signal = match quiet.wait(Instant::now()) {
+            Some(wait) => rx.recv_timeout(wait),
+            None => rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+        };
+        match signal {
             Ok(Signal::Paths(paths)) => {
                 for path in paths {
                     if path.parent() == Some(Path::new(VOLUMES)) {
@@ -137,10 +147,12 @@ mod tests {
         let start = Instant::now();
         quiet.touch(PathBuf::from("/card"), start);
         assert!(quiet.due(start + Duration::from_secs(1)).is_empty());
+        assert_eq!(quiet.wait(start + Duration::from_secs(1)), Some(Duration::from_secs(2)));
         quiet.touch(PathBuf::from("/card"), start + Duration::from_secs(2));
         assert!(quiet.due(start + Duration::from_secs(4)).is_empty(), "the second file restarts the wait");
         assert_eq!(quiet.due(start + Duration::from_secs(5)), vec![PathBuf::from("/card")]);
         assert!(quiet.due(start + Duration::from_secs(9)).is_empty(), "once only");
+        assert_eq!(quiet.wait(start + Duration::from_secs(9)), None, "nothing to wait for");
     }
 
     #[test]

@@ -880,11 +880,16 @@
     "auto": {
       "title": "Automatic",
       "label": "Sort in new photos automatically",
-      "hint": "While Lichtkasten is open, new photos and videos in these folders go to the target folder on their own. A memory card you plug in counts if its folder is in the list.",
+      "hint": "While Lichtkasten is running, new photos and videos in these folders go to the target folder on their own. A memory card you plug in counts if its folder is in the list.",
       "none": "No folders yet. Add, for example, your memory card or your Downloads.",
       "add": "Add Folder…",
       "remove": "Remove",
       "removeNamed": "Stop sorting in {name} automatically"
+    },
+    "background": {
+      "label": "Sort in with the window closed",
+      "hint": "Lichtkasten keeps running and shows an icon in the menu bar.",
+      "trash": "Here too, originals go to the Trash afterwards."
     },
     "chooseWatched": "Choose Folder to Sort In Automatically",
     "autoDone": "{n} files from “{name}” sorted in.",

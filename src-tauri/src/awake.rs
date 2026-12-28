@@ -1,5 +1,6 @@
 //! Keeps the display awake during a slideshow (#26): macOS neither dims
-//! the screen nor starts the screen saver while an activity says so.
+//! the screen nor starts the screen saver while an activity says so. Also
+//! keeps macOS from slowing down sorting in without a window (#119).
 
 /// Starts (true) or ends (false) the slideshow's activity. Calling it
 /// twice the same way changes nothing.
@@ -11,6 +12,31 @@ pub fn keep_awake(on: bool) {
     let _ = on;
 }
 
+/// Work macOS should not slow down although no window is open; ends when
+/// dropped.
+pub struct Working {
+    #[cfg(target_os = "macos")]
+    activity: Option<mac::Activity>,
+}
+
+impl Working {
+    pub fn begin() -> Working {
+        Working {
+            #[cfg(target_os = "macos")]
+            activity: Some(mac::work()),
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for Working {
+    fn drop(&mut self) {
+        if let Some(activity) = self.activity.take() {
+            activity.end();
+        }
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use std::sync::Mutex;
@@ -19,11 +45,23 @@ mod mac {
     use objc2::runtime::{NSObjectProtocol, ProtocolObject};
     use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
 
-    struct Activity(Retained<ProtocolObject<dyn NSObjectProtocol>>);
+    pub struct Activity(Retained<ProtocolObject<dyn NSObjectProtocol>>);
 
     // SAFETY: the token is only handed back to NSProcessInfo, which may be
     // called from any thread.
     unsafe impl Send for Activity {}
+
+    impl Activity {
+        pub fn end(self) {
+            // SAFETY: the token beginActivity returned.
+            unsafe { NSProcessInfo::processInfo().endActivity(&self.0) };
+        }
+    }
+
+    pub fn work() -> Activity {
+        let reason = NSString::from_str("Einsortieren");
+        Activity(NSProcessInfo::processInfo().beginActivityWithOptions_reason(NSActivityOptions::UserInitiated, &reason))
+    }
 
     static ACTIVITY: Mutex<Option<Activity>> = Mutex::new(None);
 
@@ -37,10 +75,7 @@ mod mac {
                 *current = Some(Activity(token));
             }
             (true, Some(running)) => *current = Some(running),
-            (false, Some(Activity(token))) => {
-                // SAFETY: the token beginActivity returned.
-                unsafe { info.endActivity(&token) };
-            }
+            (false, Some(activity)) => activity.end(),
             (false, None) => {}
         }
     }

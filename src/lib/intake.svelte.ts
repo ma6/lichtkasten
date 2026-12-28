@@ -24,6 +24,8 @@ export interface IntakeSettings {
   trashOriginals: boolean;
   watched: string[];
   watching: boolean;
+  /** Go on with the window closed (#119, macOS). */
+  background: boolean;
 }
 
 export const DEFAULT_INTAKE: IntakeSettings = {
@@ -34,6 +36,7 @@ export const DEFAULT_INTAKE: IntakeSettings = {
   trashOriginals: false,
   watched: [],
   watching: false,
+  background: false,
 };
 
 export type IntakeProblem = "noTarget" | "targetMissing" | "targetReadOnly" | "targetInSource" | "sourceMissing";

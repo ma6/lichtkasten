@@ -8,6 +8,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { t } from "$lib/i18n/index.svelte";
+  import { detectPlatform } from "$lib/platform";
   import {
     chooseFolder,
     exampleTarget,
@@ -26,6 +27,7 @@
   } from "$lib/intake.svelte";
 
   const s = $derived(intake.settings);
+  const mac = detectPlatform() === "macos";
   let ownVideos = $state(false);
   const example = $derived(exampleTarget(s.folders, s.naming, new Date(2026, 11, 13, 9, 56, 20)));
 
@@ -229,6 +231,27 @@
           onchange={(e) => void saveIntake({ watching: e.currentTarget.checked })}
         />
       </li>
+      {#if mac}
+        <li class="row">
+          <div class="row__text">
+            <label class="row__label" for="intake-background">{t("intake.background.label")}</label>
+            <p class="row__hint" id="intake-background-hint">
+              {t("intake.background.hint")}
+              {#if s.trashOriginals}{t("intake.background.trash")}{/if}
+            </p>
+          </div>
+          <input
+            id="intake-background"
+            type="checkbox"
+            class="switch"
+            role="switch"
+            checked={s.background}
+            disabled={!s.watching || s.watched.length === 0}
+            aria-describedby="intake-background-hint"
+            onchange={(e) => void saveIntake({ background: e.currentTarget.checked })}
+          />
+        </li>
+      {/if}
       {#each s.watched as path (path)}
         <li class="row">
           <div class="row__text">

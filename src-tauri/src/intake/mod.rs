@@ -47,6 +47,19 @@ pub struct Settings {
     /// Folders sorted in on their own (#60).
     pub watched: Vec<String>,
     pub watching: bool,
+    /// Go on with the window closed (#119).
+    pub background: bool,
+}
+
+/// Saves the settings and lets everything that follows them know.
+pub fn store(app: &AppHandle, settings: &Settings) {
+    if let Ok(store) = app.store(STORE) {
+        store.set(KEY, serde_json::json!(settings));
+        let _ = store.save();
+    }
+    let _ = app.emit(SETTINGS_EVENT, settings);
+    watch::refresh(app);
+    crate::background::apply(app);
 }
 
 pub fn load(app: &AppHandle) -> Settings {
@@ -169,6 +182,12 @@ struct Job {
     reply: Option<mpsc::Sender<Done>>,
 }
 
+enum Task {
+    Run(Job),
+    /// Something to do once the runs before it are through.
+    Then(Box<dyn FnOnce(&AppHandle) + Send>),
+}
+
 /// What tells two jobs apart in the queue: source, automatic, target.
 type JobKey = (PathBuf, bool, Option<PathBuf>);
 
@@ -181,7 +200,7 @@ impl Job {
 /// The worker's queue. A folder waiting already is not queued twice (an
 /// automatic and a run by hand are told apart: the dialog waits for its own).
 pub struct Intake {
-    tx: Mutex<mpsc::Sender<Job>>,
+    tx: Mutex<mpsc::Sender<Task>>,
     queued: Arc<Mutex<HashSet<JobKey>>>,
     skipped: Skipped,
 }
@@ -206,7 +225,7 @@ pub struct Done {
 
 /// Starts the worker; call once in setup.
 pub fn start(app: &AppHandle) -> Intake {
-    let (tx, rx) = mpsc::channel::<Job>();
+    let (tx, rx) = mpsc::channel::<Task>();
     let queued = Arc::new(Mutex::new(HashSet::new()));
     let skipped: Skipped = Arc::default();
     let handle = app.clone();
@@ -215,13 +234,30 @@ pub fn start(app: &AppHandle) -> Intake {
     std::thread::Builder::new()
         .name("intake".into())
         .spawn(move || {
-            for job in rx {
-                waiting.lock().expect("intake lock").remove(&job.key());
-                work(&handle, &job, &skipped_by_worker);
+            for task in rx {
+                match task {
+                    Task::Run(job) => {
+                        waiting.lock().expect("intake lock").remove(&job.key());
+                        let _working = crate::awake::Working::begin();
+                        // This thread may live for weeks (#119): what macOS
+                        // hands out during a run is released after it.
+                        #[cfg(target_os = "macos")]
+                        crate::thumbs::macos::pooled(|| work(&handle, &job, &skipped_by_worker));
+                        #[cfg(not(target_os = "macos"))]
+                        work(&handle, &job, &skipped_by_worker);
+                    }
+                    Task::Then(then) => then(&handle),
+                }
             }
         })
         .expect("intake thread");
     Intake { tx: Mutex::new(tx), queued, skipped }
+}
+
+/// Calls `then` on the worker once the runs queued so far are through.
+pub fn when_idle(app: &AppHandle, then: impl FnOnce(&AppHandle) + Send + 'static) {
+    let Some(intake) = app.try_state::<Intake>() else { return };
+    let _ = intake.tx.lock().expect("intake lock").send(Task::Then(Box::new(then)));
 }
 
 /// Puts a folder in the queue.
@@ -233,30 +269,42 @@ fn enqueue_job(app: &AppHandle, job: Job) {
     let Some(intake) = app.try_state::<Intake>() else { return };
     // "Sort In Anyway" waits for its own result: never merged with another.
     if job.force.is_some() || intake.queued.lock().expect("intake lock").insert(job.key()) {
-        let _ = intake.tx.lock().expect("intake lock").send(job);
+        let _ = intake.tx.lock().expect("intake lock").send(Task::Run(job));
     }
 }
 
 fn work(app: &AppHandle, job: &Job, skipped: &Skipped) {
     let source_text = job.source.to_string_lossy().into_owned();
-    let finish = |done: Done| match &job.reply {
+    // `waiting`: with a problem, whether anything is there to sort in.
+    let finish = |done: Done, waiting: bool| match &job.reply {
         Some(reply) => {
             let _ = reply.send(done);
         }
         None => {
+            let outcome = crate::background::Outcome {
+                source: done.source.clone(),
+                problem: done.problem,
+                waiting,
+                copied: done.summary.copied,
+                trashed: done.summary.trashed,
+                kept: done.summary.kept.iter().map(|k| k.path.clone()).collect(),
+            };
+            crate::background::finished(app, outcome);
             let _ = app.emit_to("main", DONE_EVENT, done);
-        }
-    };
-    let mut rules = match rules(&load(app), &job.source, job.to.as_deref()) {
-        Ok(rules) => rules,
-        Err(problem) => {
-            return finish(Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() });
         }
     };
     let outside = AppOutside {
         index: app.try_state::<Arc<crate::index::Index>>().map(|s| Arc::clone(&s)),
         memory: memory::Memory::default(),
         skipped: Arc::clone(skipped),
+    };
+    let mut rules = match rules(&load(app), &job.source, job.to.as_deref()) {
+        Ok(rules) => rules,
+        Err(problem) => {
+            let waiting = anything_new(&job.source, &outside);
+            let done = Done { source: source_text, auto: job.auto, problem: Some(problem), summary: Summary::default() };
+            return finish(done, waiting);
+        }
     };
     let mut groups = run::groups(&job.source);
     if let Some(force) = &job.force {
@@ -283,7 +331,14 @@ fn work(app: &AppHandle, job: &Job, skipped: &Skipped) {
             index.read_later(PathBuf::from(dir));
         }
     }
-    finish(Done { source: source_text, auto: job.auto, problem: None, summary });
+    finish(Done { source: source_text, auto: job.auto, problem: None, summary }, false);
+}
+
+/// Whether `source` holds photos or videos that were not sorted in before.
+fn anything_new(source: &Path, outside: &dyn run::Outside) -> bool {
+    run::groups(source).iter().flat_map(|g| &g.files).any(|(path, _)| {
+        run::stamp(path).is_some_and(|stamp| !outside.done(path, stamp) && !outside.skipped(path, stamp))
+    })
 }
 
 /// Keeps the groups whose files stay unchanged for a moment; true if any
@@ -312,12 +367,7 @@ pub fn intake_settings(app: AppHandle) -> Settings {
 
 #[tauri::command]
 pub fn set_intake_settings(app: AppHandle, settings: Settings) {
-    if let Ok(store) = app.store(STORE) {
-        store.set(KEY, serde_json::json!(settings));
-        let _ = store.save();
-    }
-    let _ = app.emit(SETTINGS_EVENT, &settings);
-    watch::refresh(&app);
+    store(&app, &settings);
 }
 
 /// What "Move Originals to Trash" did.
@@ -511,5 +561,6 @@ mod tests {
         assert_eq!(settings.folders, Folders::Ym);
         assert_eq!(settings.naming, Naming::Date);
         assert!(!settings.trash_originals);
+        assert!(!settings.background);
     }
 }

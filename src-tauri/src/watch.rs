@@ -51,6 +51,10 @@ impl Watch {
         std::thread::Builder::new()
             .name("watch".into())
             .spawn(move || bundle(rx, |dirs| {
+                // Without a window (#119) all is read when one opens.
+                if crate::background::resting() {
+                    return;
+                }
                 // The index catches up with saved folders that are not open.
                 if let Some(index) = app.try_state::<std::sync::Arc<crate::index::Index>>() {
                     for dir in &dirs {
@@ -68,7 +72,13 @@ impl Watch {
 fn bundle(rx: mpsc::Receiver<Vec<PathBuf>>, mut send: impl FnMut(Vec<String>)) {
     let mut bundler = Bundler::default();
     loop {
-        match rx.recv_timeout(Duration::from_millis(50)) {
+        // Nothing collected: sleep until something happens.
+        let event = if bundler.last.is_some() {
+            rx.recv_timeout(Duration::from_millis(50))
+        } else {
+            rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+        };
+        match event {
             Ok(paths) => bundler.add(Instant::now(), &paths),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
