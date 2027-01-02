@@ -47,6 +47,8 @@ export interface Settings {
   uiLanguage: UiLanguage;
   /** Ask GitHub for a new version at launch. */
   checkForUpdates: boolean;
+  /** Download a new version by itself and install it on quit; needs checkForUpdates. */
+  installUpdates: boolean;
   /** Edge of a grid cell in CSS pixels; set by the slider above the grid. */
   thumbSize: number;
   /** The same for the grid beside the map (#103), which has less room. */
@@ -84,6 +86,7 @@ const validators: { [K in keyof Settings]: (value: unknown) => value is Settings
   colourScheme: oneOf<ColourScheme>(COLOUR_SCHEMES),
   uiLanguage: oneOf<UiLanguage>(UI_LANGUAGES),
   checkForUpdates: isBoolean,
+  installUpdates: isBoolean,
   thumbSize: isCellSize,
   mapThumbSize: isCellSize,
   showInfo: isBoolean,
@@ -135,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colourScheme: "system",
   uiLanguage: "system",
   checkForUpdates: true,
+  installUpdates: true,
   thumbSize: CELL_DEFAULT,
   mapThumbSize: CELL_DEFAULT_MAP,
   showInfo: false,

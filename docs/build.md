@@ -205,7 +205,8 @@ ausdrücklich nicht geplant.
 Lichtkasten aktualisiert sich selbst (`tauri-plugin-updater`).
 Die App lädt beim Start
 `https://github.com/ma6/lichtkasten/releases/latest/download/latest.json`,
-vergleicht die Version und installiert auf Klick das Archiv daraus. Das
+vergleicht die Version, lädt das Archiv im Hintergrund und installiert es beim
+Beenden; ist das automatische Installieren aus, erst auf Klick. Das
 Plugin prüft die Signatur mit dem öffentlichen Schlüssel in
 `tauri.conf.json` (`plugins.updater.pubkey`).
 
@@ -276,5 +277,7 @@ npm run tauri build -- --bundles app --config "{\"version\":\"0.4.0\",$local}"  
 python3 -m http.server 8765 -d /tmp/upd
 ```
 
-Die 0.3.9 starten, im Hinweis „Installieren“ wählen: Sie lädt, prüft,
-ersetzt sich und startet als 0.4.0.
+Die 0.3.9 starten: Sie lädt im Hintergrund, der Hinweis sagt „wird beim
+Beenden installiert“. Beenden, neu starten: Es ist die 0.4.0. Ohne
+„Updates automatisch installieren“ im Hinweis „Installieren“ wählen: Sie lädt,
+prüft, ersetzt sich und startet als 0.4.0.

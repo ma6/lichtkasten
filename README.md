@@ -68,12 +68,14 @@ password.
 
 ### Updates
 
-Lichtkasten checks GitHub for a new version at launch. If there is one, a note
-at the bottom of the sidebar says so: **Install** downloads it, checks its
-signature, replaces the app and starts it again. **What’s New** opens the
-release notes.
+Lichtkasten checks GitHub for a new version at launch, downloads it in the
+background, checks its signature and installs it when you quit. A note at the
+bottom of the sidebar says so; **Restart Now** installs it right away.
+**What’s New** opens the release notes.
 
-**Settings → Updates** turns the check at launch off and has **Check Now**.
+**Settings → Updates** has a switch for installing automatically, one for the
+check at launch, and **Check Now**. With automatic installing off, the note
+offers **Install** instead.
 Lichtkasten must be in a folder you may write to, such as Applications; if it
 runs straight from the `.dmg`, drag it to Applications first.
 
@@ -802,8 +804,8 @@ them together with the photos in the Finder.
   Privacy → Sign Out** deletes both and tells the server; links you already
   sent stay valid until you delete them in Nextcloud.
 - At launch, it asks GitHub whether there is a new version
-  (`latest.json` of the newest release). Nothing about you is sent. Turn it
-  off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
+  (`latest.json` of the newest release) and downloads it. Nothing about you is
+  sent. Turn it off under **Settings → Updates**. Updates are signed; Lichtkasten installs only
   what its built-in key accepts.
 - The map loads its tiles from OpenFreeMap, but only after you chose
   **Load Map** once, for the big map and the small one in the details. The

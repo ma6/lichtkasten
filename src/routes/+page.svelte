@@ -11,7 +11,7 @@
   import { i18n, t } from "$lib/i18n/index.svelte";
   import { formatNumber, formatPercent } from "$lib/format";
   import { announce } from "$lib/announcer.svelte";
-  import { DAY_RANGES, DEFAULT_SETTINGS, loadSettings, setSetting, settings } from "$lib/settings.svelte";
+  import { DAY_RANGES, DEFAULT_SETTINGS, loadSettings, setSetting, settings, settingsMeta } from "$lib/settings.svelte";
   import { UPDATE_FOUND, UPDATE_INSTALL, updater } from "$lib/update/updater.svelte";
   import {
     closeFolder,
@@ -2158,6 +2158,13 @@
       if (settings.checkForUpdates && !import.meta.env.DEV) void updater.check(true);
     });
     return () => stops.forEach((stop) => void stop.then((f) => f()));
+  });
+
+  // Switched on or off in the settings, maybe with an update under way.
+  const automaticUpdates = $derived(settings.checkForUpdates && settings.installUpdates);
+  $effect(() => {
+    void automaticUpdates;
+    if (settingsMeta.loaded) untrack(() => void updater.automaticChanged());
   });
 
   // Tell the updater about work a restart would lose:

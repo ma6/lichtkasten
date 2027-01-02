@@ -237,12 +237,18 @@
       "label": "Beim Start nach Updates suchen",
       "hint": "Dafür fragt Lichtkasten bei GitHub nach der neuesten Version. Dabei wird nichts über dich gesendet."
     },
+    "installAuto": {
+      "label": "Updates automatisch installieren",
+      "hint": "Lichtkasten lädt neue Versionen im Hintergrund und installiert sie beim Beenden."
+    },
     "current": "Installiert: Version {version}",
     "checkNow": "Jetzt suchen",
     "checking": "Suche nach Updates …",
     "upToDate": "Lichtkasten ist aktuell.",
     "available": "Version {version} ist verfügbar",
     "install": "Installieren",
+    "onQuit": "Version {version} wird beim Beenden installiert",
+    "restartNow": "Jetzt neu starten",
     "notes": "Neuerungen",
     "downloading": "Version {version} wird geladen … {percent}",
     "restarting": "Update installiert. Lichtkasten startet neu.",

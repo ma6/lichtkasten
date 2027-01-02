@@ -32,6 +32,7 @@ mod trash;
 mod tray;
 mod video;
 mod video_trim;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -448,6 +449,7 @@ pub fn run() {
         })
         .manage(trash::TrashState::default())
         .manage(background::Background::default())
+        .manage(update::Prepared::default())
         .register_asynchronous_uri_scheme_protocol(thumbs::SCHEME, |ctx, request, responder| {
             thumbs::handle(ctx.app_handle(), request, responder)
         })
@@ -725,7 +727,9 @@ pub fn run() {
             intake::intake_again,
             intake::intake_forget,
             background::background_login,
-            background::background_login_repair
+            background::background_login_repair,
+            update::update_prepare,
+            update::update_discard
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -754,6 +758,7 @@ pub fn run() {
                 api.prevent_exit();
                 background::windows_gone(app);
             }
+            tauri::RunEvent::Exit => update::install_prepared(app),
             _ => {}
         });
 }
