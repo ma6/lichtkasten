@@ -26,6 +26,8 @@ export interface IntakeSettings {
   watching: boolean;
   /** Go on with the window closed (#119, macOS). */
   background: boolean;
+  /** ⌘Q goes on in the background without asking (#125). */
+  quitKeeps: boolean;
 }
 
 export const DEFAULT_INTAKE: IntakeSettings = {
@@ -37,6 +39,7 @@ export const DEFAULT_INTAKE: IntakeSettings = {
   watched: [],
   watching: false,
   background: false,
+  quitKeeps: false,
 };
 
 export type IntakeProblem = "noTarget" | "targetMissing" | "targetReadOnly" | "targetInSource" | "sourceMissing";

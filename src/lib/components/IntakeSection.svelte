@@ -288,6 +288,23 @@
             onchange={(e) => void saveBackground({ background: e.currentTarget.checked })}
           />
         </li>
+        {#if inBackground}
+          <li class="row">
+            <div class="row__text">
+              <label class="row__label" for="intake-quit">{t("intake.background.quit")}</label>
+              <p class="row__hint" id="intake-quit-hint">{t("intake.background.quitHint")}</p>
+            </div>
+            <input
+              id="intake-quit"
+              type="checkbox"
+              class="switch"
+              role="switch"
+              checked={s.quitKeeps}
+              aria-describedby="intake-quit-hint"
+              onchange={(e) => void saveIntake({ quitKeeps: e.currentTarget.checked })}
+            />
+          </li>
+        {/if}
       {/if}
       {#each s.watched as path (path)}
         <li class="row">

@@ -144,6 +144,7 @@ auftauchen.
 | Vergessen … (schon einsortierte Fotos) | Forget… | Lichtkasten vergisst, was schon einsortiert war; gelöschte Fotos kommen beim nächsten Mal wieder |
 | Neue Fotos automatisch einsortieren | Sort in new photos automatically | Switch unter Einstellungen › Einsortieren; überwacht die Ordner der Liste, solange Lichtkasten läuft |
 | Im Hintergrund einsortieren | Sort in with the window closed (Menü: Sort In with Window Closed) | Switch darunter und im Menü am Symbol in der Menüleiste (#119); „Menüleiste“ heißt der Streifen oben am Bildschirm, nicht „Tray“, denn das ist die Ablage |
+| Im Hintergrund weiterlaufen / Ganz beenden | Keep Running / Quit Completely | Antworten auf die Frage bei ⌘Q (#125); „Immer im Hintergrund weiterlaufen“ (Always keep running in the background), in den Einstellungen „Bei ⌘Q immer weiterlaufen“ (Always keep running after ⌘Q) |
 | Zielordner | target folder | wohin beim Einsortieren kopiert wird, gewählt unter Einstellungen › Einsortieren |
 | Originale danach: Behalten / In den Papierkorb legen | Originals afterwards: Keep / Move to Trash | was nach dem Einsortieren mit den Originalen geschieht; Standard ist Behalten |
 | Umbenennen … | Rename… | Menü „Datei“ und Kontextmenü; Feld unter dem Vorschaubild, die Endung bleibt |

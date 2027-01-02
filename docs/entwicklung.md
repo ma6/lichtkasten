@@ -151,7 +151,7 @@ src-tauri/               Rust-Kern
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/intake/            Einsortieren: Ziel und Namen (plan.rs, rein), Aufnahmedatum (date.rs), Kopieren und Prüfen (run.rs), Einstellungen, Worker, Befehle (mod.rs), überwachte Ordner (watch.rs)
-  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), Mitteilungen (notify.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
+  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), Mitteilungen (notify.rs), Frage bei ⌘Q (quit.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
@@ -184,7 +184,7 @@ Fenster brauchen ihr Label in `capabilities/default.json`.
 
 **Ohne Fenster weiterlaufen (#119, macOS):** Schließt das letzte Fenster und
 ist `background::active`, hält `lib.rs` das `ExitRequested` ohne Code auf und
-nimmt die App aus dem Dock (`ActivationPolicy::Accessory`). Beenden (⌘Q, Menü
+nimmt die App aus dem Dock (`ActivationPolicy::Accessory`). Beenden (Dock, Menü
 am Symbol) und der Neustart nach einem Update tragen einen Code oder kommen
 gar nicht erst als `ExitRequested`; sie werden nie aufgehalten. Jede Stelle,
 die ein Fenster baut, ruft vorher `background::window_opens`, sonst fehlt das
@@ -199,6 +199,14 @@ Threads, die im Leerlauf weiterlaufen, müssen blockierend warten, nicht in
 kurzen Abständen nachsehen. `awake::Working` hält macOS davon ab, einen
 Durchgang ohne Fenster zu drosseln. Das Symbol (`icons/menubar.png`) erzeugt
 `scripts/make-icons.sh`.
+
+**⌘Q (#125, macOS):** „Lichtkasten beenden“ ist ein eigener Menüeintrag
+(`menu::QUIT_ID`), der vorgefertigte ruft `terminate:` ohne Umweg.
+`background/quit.rs` fragt mit `NSAlert`, gestartet über
+`NSRunLoop.performBlock`, nicht aus dem Menüereignis heraus. „Ganz beenden“
+hat dort ⌘Q als Kürzel. Mit „immer“ bleibt die App nach dem Schließen noch
+1,2 s vorn (`linger`), damit ein zweites ⌘Q hier ankommt und nicht im
+Programm dahinter. Wiederholungen einer gehaltenen Taste zählen nicht.
 
 **Ordner öffnen:** Jeder Weg (Menü ⌘O, Button, „Zuletzt geöffnet“, später
 Drag-and-drop und „Öffnen mit“) endet in `open_folder` in `lib.rs`. Die

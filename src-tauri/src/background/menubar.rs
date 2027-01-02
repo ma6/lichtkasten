@@ -93,7 +93,7 @@ pub fn event(app: &AppHandle, id: &str) -> bool {
             crate::intake::store(app, &settings);
         }
         SETTINGS_ID => super::show_settings(app),
-        QUIT_ID => app.exit(0),
+        QUIT_ID => super::quit::now(app),
         _ => return false,
     }
     true

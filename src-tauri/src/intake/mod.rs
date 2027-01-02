@@ -49,6 +49,8 @@ pub struct Settings {
     pub watching: bool,
     /// Go on with the window closed (#119).
     pub background: bool,
+    /// ⌘Q goes on in the background without asking (#125).
+    pub quit_keeps: bool,
 }
 
 /// Saves the settings and lets everything that follows them know.
@@ -564,5 +566,6 @@ mod tests {
         assert_eq!(settings.naming, Naming::Date);
         assert!(!settings.trash_originals);
         assert!(!settings.background);
+        assert!(!settings.quit_keeps);
     }
 }

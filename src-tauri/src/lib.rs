@@ -504,6 +504,11 @@ pub fn run() {
             if background::menu_event(app, id) {
                 return;
             }
+            #[cfg(target_os = "macos")]
+            if id == menu::QUIT_ID {
+                background::quit_requested(app);
+                return;
+            }
             if id == menu::OPEN_FOLDER_ID {
                 show_folder_dialog(app);
             } else if let Some(index) = id.strip_prefix(menu::RECENT_PREFIX) {

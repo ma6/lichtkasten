@@ -889,6 +889,8 @@
     "background": {
       "label": "Sort in with the window closed",
       "hint": "Lichtkasten keeps running, starts with your Mac and shows an icon in the menu bar.",
+      "quit": "Always keep running after ⌘Q",
+      "quitHint": "Otherwise Lichtkasten asks when you quit. Pressing ⌘Q twice quits completely.",
       "loginOff": "Lichtkasten doesn't start with your Mac at the moment: it is switched off or removed under “Login Items” in System Settings.",
       "loginOn": "Turn On…",
       "trash": "Here too, originals go to the Trash afterwards."

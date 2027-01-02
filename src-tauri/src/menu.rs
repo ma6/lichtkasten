@@ -18,6 +18,10 @@ pub const SETTINGS_ID: &str = "settings";
 /// Our own About window: the standard panel cannot show the licence texts.
 pub const ABOUT_ID: &str = "about";
 pub const CLOSE_WINDOW_ID: &str = "close-window";
+/// Our own Quit on macOS: the predefined one ends the app without asking
+/// whether sorting in should go on (#125).
+#[cfg(target_os = "macos")]
+pub const QUIT_ID: &str = "quit";
 pub const OPEN_FOLDER_ID: &str = "open-folder";
 /// Followed by the index into the recent folders list.
 pub const RECENT_PREFIX: &str = "recent:";
@@ -551,7 +555,7 @@ pub fn build<R: Runtime>(
                 &PredefinedMenuItem::hide_others(app, Some(l.hide_others))?,
                 &PredefinedMenuItem::show_all(app, Some(l.show_all))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some(&l.quit))?,
+                &MenuItem::with_id(app, QUIT_ID, &l.quit, true, Some("CmdOrCtrl+Q"))?,
             ],
         )?;
         let file = Submenu::with_items(

@@ -88,8 +88,12 @@ eine Bibliothek wandert.
     sondern einen Hinweis mit Knopf beim Switch.
   - Jeder Start von Hand zeigt das Hauptfenster. Still ist nur der Start
     durch macOS beim Anmelden; im Zweifel öffnet sich das Fenster.
-  - ⌘Q beendet wirklich. Nur das Schließen des letzten Fensters lässt
-    Lichtkasten weiterlaufen.
+  - ⌘Q fragt, ob Lichtkasten weiterlaufen soll (#125), sonst schaltet man
+    das Einsortieren aus Gewohnheit ab. „Immer“ merkt sich das (Switch in
+    den Einstellungen nimmt es zurück). Zweimal ⌘Q beendet ganz, ebenso das
+    Symbol in der Menüleiste. Nicht gefragt wird über das Dock, beim
+    Abmelden und beim Neustart nach einem Update, damit die Frage nie das
+    Ausschalten aufhält.
   - Ausschalten ohne Fenster beendet die App nach dem laufenden Durchgang.
   - Mitteilungen nur ohne Hauptfenster, sonst genügt der Hinweis darin. Ein
     Klick öffnet den Zielordner, bei Problemen die Einstellungen. Ohne

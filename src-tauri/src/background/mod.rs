@@ -12,6 +12,8 @@ mod login;
 mod menubar;
 #[cfg(target_os = "macos")]
 mod notify;
+#[cfg(target_os = "macos")]
+mod quit;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -147,10 +149,33 @@ pub fn main_closed(app: &AppHandle) {
     crate::refresh_menu(app);
 }
 
-/// The last window closed and the app goes on: out of the Dock.
+/// Our own Quit item (⌘Q, #125): asks first if sorting in would go on.
+#[cfg(target_os = "macos")]
+pub fn quit_requested(app: &AppHandle) {
+    quit::requested(app);
+}
+
+/// The last window closed and the app goes on: out of the Dock. After ⌘Q a
+/// moment later, so a second ⌘Q still comes here.
 pub fn windows_gone(app: &AppHandle) {
     #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    match quit::linger() {
+        None => {
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
+        Some(wait) => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(wait);
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    if handle.webview_windows().is_empty() {
+                        let _ = handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                    }
+                });
+            });
+        }
+    }
     #[cfg(not(target_os = "macos"))]
     let _ = app;
 }
@@ -175,7 +200,10 @@ pub fn show_main(app: &AppHandle) {
 /// Call in setup, before the first window.
 pub fn start(app: &AppHandle) {
     #[cfg(target_os = "macos")]
-    notify::start(app);
+    {
+        notify::start(app);
+        quit::start();
+    }
     #[cfg(not(target_os = "macos"))]
     let _ = app;
 }

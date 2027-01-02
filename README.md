@@ -243,10 +243,16 @@ Notifications tell you about new photos (a click opens their folder) and
 about problems, such as a target disk that is not connected; macOS asks once
 whether to allow them. The icon's menu says what was sorted in last or what
 is in the way, opens Lichtkasten or its settings, and switches this off
-again. Starting
-Lichtkasten once more, from Spotlight, the Dock or the Finder, opens the
-window as usual. **Quit Lichtkasten** (⌘Q) really quits; new photos then
-wait until you open it again or restart your Mac. macOS lists Lichtkasten
+again. Starting Lichtkasten once more, from Spotlight, the Dock or the
+Finder, opens the window as usual.
+
+With this on, ⌘Q asks whether Lichtkasten should keep running in the
+background or quit completely. Press ⌘Q a second time to quit completely.
+Tick **Always keep running in the background** and it no longer asks; the
+switch **Always keep running after ⌘Q** in the settings takes that back.
+**Quit Lichtkasten** in the icon's menu always quits completely, as do
+quitting from the Dock and logging out. New photos then wait until you open
+Lichtkasten again or restart your Mac. macOS lists Lichtkasten
 under **System Settings → General → Login Items**; if you switch it off
 there, the settings say so. Without a window nothing else runs: people and
 contents are recognised the next time you open it.

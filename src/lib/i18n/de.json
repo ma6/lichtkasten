@@ -889,6 +889,8 @@
     "background": {
       "label": "Im Hintergrund einsortieren",
       "hint": "Auch wenn das Fenster geschlossen ist. Lichtkasten startet dann mit dem Mac und zeigt oben in der Menüleiste ein Symbol.",
+      "quit": "Bei ⌘Q immer weiterlaufen",
+      "quitHint": "Sonst fragt Lichtkasten beim Beenden nach. Zweimal ⌘Q beendet es ganz.",
       "loginOff": "Lichtkasten startet gerade nicht mit dem Mac: In den Systemeinstellungen ist es unter „Anmeldeobjekte“ ausgeschaltet oder entfernt.",
       "loginOn": "Einschalten …",
       "trash": "Auch dabei kommen die Originale danach in den Papierkorb."
