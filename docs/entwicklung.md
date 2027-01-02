@@ -152,7 +152,7 @@ src-tauri/               Rust-Kern
   src/tray.rs            Ablage (Pfade in state.json)
   src/files.rs           Umbenennen und Verschieben mit Begleitdateien
   src/intake/            Einsortieren: Ziel und Namen (plan.rs, rein), Aufnahmedatum (date.rs), Kopieren und Prüfen (run.rs), Einstellungen, Worker, Befehle (mod.rs), überwachte Ordner (watch.rs)
-  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), Mitteilungen (notify.rs), Frage bei ⌘Q (quit.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
+  src/background/        Einsortieren ohne Fenster (#119): wann die App weiterläuft (mod.rs), Symbol und Menü in der Menüleiste (menubar.rs), Start mit dem Mac (login.rs), Mitteilungen (notify.rs), Frage bei ⌘Q (quit.rs), stiller Neustart für ein Update (update.rs), letztes Ergebnis und offene Probleme (journal.rs, rein)
   src/folderfile.rs      Ordnerdatei .lichtkasten (Einstellungen des Ordners, z. B. Reihenfolge)
   src/watch.rs           Ordner überwachen (FSEvents über notify, gebündelt)
   src/index.rs           Index im Cache (SQLite): Aufnahmedaten, Tags, Alben über Ordner hinweg
@@ -200,6 +200,14 @@ Threads, die im Leerlauf weiterlaufen, müssen blockierend warten, nicht in
 kurzen Abständen nachsehen. `awake::Working` hält macOS davon ab, einen
 Durchgang ohne Fenster zu drosseln. Das Symbol (`icons/menubar.png`) erzeugt
 `scripts/make-icons.sh`.
+
+**Update ohne Fenster (#126, macOS):** Wartet ein geladenes Update aufs
+Beenden und die App läuft ohne Fenster weiter, startet
+`background/update.rs` sie 10 s nach dem letzten Fenster neu, sobald kein
+Einsortieren läuft; installiert wird dabei wie immer bei `RunEvent::Exit`. Die
+Datei `restart-quietly` im Datenordner sagt dem neuen Start, dass er kein
+Fenster öffnet. Sie gilt einmal und höchstens 60 s. Gesucht und geladen wird
+nur mit Hauptfenster.
 
 **⌘Q (#125, macOS):** „Lichtkasten beenden“ ist ein eigener Menüeintrag
 (`menu::QUIT_ID`), der vorgefertigte ruft `terminate:` ohne Umweg.

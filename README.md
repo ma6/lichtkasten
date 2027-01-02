@@ -76,6 +76,8 @@ bottom of the sidebar says so; **Restart Now** installs it right away.
 **Settings → Updates** has a switch for installing automatically, one for the
 check at launch, and **Check Now**. With automatic installing off, the note
 offers **Install** instead.
+While Lichtkasten keeps sorting in with the window closed, it installs a
+downloaded version shortly after you close the window.
 Lichtkasten must be in a folder you may write to, such as Applications; if it
 runs straight from the `.dmg`, drag it to Applications first.
 

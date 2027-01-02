@@ -14,6 +14,8 @@ mod menubar;
 mod notify;
 #[cfg(target_os = "macos")]
 mod quit;
+#[cfg(target_os = "macos")]
+mod update;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -61,11 +63,15 @@ pub fn changed(app: &AppHandle, was: &Settings, now: &Settings) {
     apply(app);
 }
 
-/// Whether to start without a window: started by macOS at login. Every
-/// other start is one by hand. Ask during setup only.
+/// Whether to start without a window: started by macOS at login, or by
+/// Lichtkasten itself after an update. Every other start is one by hand.
+/// Ask during setup only, once.
 pub fn starts_quietly(app: &AppHandle) -> bool {
     #[cfg(target_os = "macos")]
-    return login::launched_at_login() && active(app);
+    {
+        let after_update = update::restarted_quietly(app);
+        (after_update || login::launched_at_login()) && active(app)
+    }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = app;
@@ -176,6 +182,17 @@ pub fn windows_gone(app: &AppHandle) {
             });
         }
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    restart_for_update(app);
+}
+
+/// Without a window Lichtkasten may run for weeks: an update that waits for
+/// quitting is installed soon after the last window closed, with a restart
+/// that opens none. Does nothing if no update waits or a window is open.
+pub fn restart_for_update(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    update::restart_when_unused(app);
     #[cfg(not(target_os = "macos"))]
     let _ = app;
 }

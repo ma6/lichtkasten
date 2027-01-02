@@ -88,6 +88,8 @@ eine Bibliothek wandert.
     sondern einen Hinweis mit Knopf beim Switch.
   - Jeder Start von Hand zeigt das Hauptfenster. Still ist nur der Start
     durch macOS beim Anmelden; im Zweifel öffnet sich das Fenster.
+  - Ein geladenes Update wird kurz nach dem Schließen des letzten Fensters
+    installiert, mit einem Neustart ohne Fenster (#126).
   - ⌘Q fragt, ob Lichtkasten weiterlaufen soll (#125), sonst schaltet man
     das Einsortieren aus Gewohnheit ab. „Immer“ merkt sich das (Switch in
     den Einstellungen nimmt es zurück). Zweimal ⌘Q beendet ganz, ebenso das

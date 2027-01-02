@@ -55,6 +55,9 @@ pub async fn update_prepare(webview: Webview, rid: ResourceId) -> Result<bool, S
         return Ok(false);
     }
     slot.ready = Some((update, bytes));
+    drop(slot);
+    // The last window may have closed during the download.
+    crate::background::restart_for_update(&app);
     Ok(true)
 }
 
@@ -65,6 +68,11 @@ pub fn update_discard(app: AppHandle) {
     let mut slot = prepared.0.lock().expect("update lock");
     slot.run += 1;
     slot.ready = None;
+}
+
+/// Whether an update waits to be installed.
+pub fn ready(app: &AppHandle) -> bool {
+    app.state::<Prepared>().0.lock().expect("update lock").ready.is_some()
 }
 
 /// Replaces the app if an update is ready. Call at `RunEvent::Exit`, after
