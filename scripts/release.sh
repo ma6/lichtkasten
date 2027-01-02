@@ -133,7 +133,7 @@ brew install --cask ma6/tap/lichtkasten
 
 Or download \`Lichtkasten_${version}_aarch64.dmg\` below, open it and drag Lichtkasten into Applications.
 
-From then on, Lichtkasten checks for new versions at launch and installs them when you click **Install** in the sidebar. You can turn the check off under **Settings → Updates**.
+From then on, Lichtkasten checks for new versions at launch, downloads them in the background and installs them when you quit. You can turn this off under **Settings → Updates**.
 
 Lichtkasten is not notarised by Apple. The Homebrew cask removes the quarantine flag, so Lichtkasten opens without asking. With the \`.dmg\`, macOS blocks it the first time: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Lichtkasten.
 
